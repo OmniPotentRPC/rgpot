@@ -27,19 +27,22 @@
 //   ENGINE path            or an rgpot_engine_* library (UMA, Metatomic,
 //                          XTB, classical, ...)
 //   CONFIG path            the engine's Cap'n Proto params message
-//   CELL PERIODIC|NONE     the GROMACS box as the cell, or none
+//   CELL PERIODIC|XY|NONE  the GROMACS box as the cell, its x and y vectors
+//                          only (pbc = xy), or none
 //   EMBEDDING NONE         accept MM charges that do not act on QM atoms
 //
 // Errors cannot be returned through this API: the library prints
 // "rgpot-gromacs: ..." to stderr and to the output file GROMACS names, and
 // exits with status 1.
 
+#include "finite_result.hpp"
 #include "host_version.hpp"
 #include "libcp2k.h"
 #include "pot_spec.hpp"
 #include "qmmm_units.hpp"
 
 #include "rgpot/engine_c_abi.h"
+#include "rgpot/nlist/rgpot_minimage.h"
 
 #include <dlfcn.h>
 
@@ -54,6 +57,7 @@
 #include <cstring>
 #include <exception>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -73,7 +77,11 @@ namespace units = rgpot::gromacs;
 constexpr const char *kProg = "rgpot-gromacs";
 constexpr int kMaxEnvs = 16;
 
-enum class Cell { Default, Periodic, None };
+enum class Cell { Default, Periodic, Slab, None };
+
+const char *cellName(Cell cell) {
+  return cell == Cell::Periodic ? "PERIODIC" : cell == Cell::Slab ? "XY" : "NONE";
+}
 
 using EngineCreate = RgpotEnginePot *(*)(const void *, size_t, char *, size_t);
 using EngineDestroy = void (*)(RgpotEnginePot *);
@@ -282,10 +290,12 @@ void parseInput(Env *env, std::string *pdb_path) {
       const std::string v = upper(value);
       if (v == "PERIODIC") {
         env->cell = Cell::Periodic;
+      } else if (v == "XY") {
+        env->cell = Cell::Slab;
       } else if (v == "NONE") {
         env->cell = Cell::None;
       } else {
-        die(env, "&RGPOT CELL is PERIODIC or NONE, not %s", value.c_str());
+        die(env, "&RGPOT CELL is PERIODIC, XY or NONE, not %s", value.c_str());
       }
     } else if (key == "EMBEDDING") {
       if (upper(value) != "NONE") {
@@ -612,7 +622,7 @@ bool openPotential(Env *env) {
 
 void openBackend(Env *env) {
   env->periodic = env->engine_path.empty() ? openPotential(env) : openEngine(env);
-  if (env->cell == Cell::Periodic && !env->periodic) {
+  if ((env->cell == Cell::Periodic || env->cell == Cell::Slab) && !env->periodic) {
     die(env, "%s has free boundaries; use CELL NONE", env->backend.c_str());
   }
   if (env->charged_mm > 0 && !env->embedding_none) {
@@ -656,17 +666,84 @@ void scaled(const double inv[3][3], const double *x, double s[3]) {
   }
 }
 
-/// Moves x by the lattice vector that brings it nearest to ref.
-void nearestImage(const double rows[3][3], const double inv[3][3], const double *ref, double *x) {
+/// Moves x by the lattice vector that brings it nearest to ref, whatever the
+/// shape of the box. Returns the status of rgpot_minimage_nearest.
+std::int32_t nearestImage(const double rows[3][3], const double *ref, double *x) {
   double d[3] = {x[0] - ref[0], x[1] - ref[1], x[2] - ref[2]};
-  double s[3];
-  scaled(inv, d, s);
-  for (double &v : s) {
-    v = std::nearbyint(v);
+  constexpr std::int32_t kEveryAxis[3] = {1, 1, 1};
+  const std::int32_t status = rgpot_minimage_nearest(&rows[0][0], kEveryAxis, d, 1, d);
+  if (status != 0) {
+    return status;
   }
   for (int k = 0; k < 3; ++k) {
-    x[k] -= s[0] * rows[0][k] + s[1] * rows[1][k] + s[2] * rows[2][k];
+    x[k] = d[k] + ref[k];
   }
+  return 0;
+}
+
+/// Makes a split region whole. It grows from the first atom, and each time the
+/// atom closest to one already placed joins at the image nearest that atom. So
+/// a chain longer than half the box stays whole as long as its links are
+/// shorter than the gap to its own image.
+std::int32_t makeWhole(const double rows[3][3], std::vector<double> &xyz) {
+  const std::size_t n = xyz.size() / 3;
+  std::vector<double> best(n, std::numeric_limits<double>::infinity());
+  std::vector<double> at(xyz);
+  std::vector<bool> placed(n, false);
+  for (std::size_t step = 0, last = 0; step + 1 < n; ++step) {
+    placed[last] = true;
+    std::size_t next = n;
+    for (std::size_t j = 0; j < n; ++j) {
+      if (placed[j]) {
+        continue;
+      }
+      double x[3] = {xyz[3 * j], xyz[3 * j + 1], xyz[3 * j + 2]};
+      const std::int32_t status = nearestImage(rows, &xyz[3 * last], x);
+      if (status != 0) {
+        return status;
+      }
+      double r2 = 0.0;
+      for (int k = 0; k < 3; ++k) {
+        r2 += (x[k] - xyz[3 * last + k]) * (x[k] - xyz[3 * last + k]);
+      }
+      if (r2 < best[j]) {
+        best[j] = r2;
+        std::copy(x, x + 3, &at[3 * j]);
+      }
+      if (next == n || best[j] < best[next]) {
+        next = j;
+      }
+    }
+    std::copy_n(&at[3 * next], 3, &xyz[3 * next]);
+    last = next;
+  }
+  return 0;
+}
+
+/// Moves every atom to the image nearest its last position. Returns false
+/// when an atom lies further from there than an eighth of the least width of
+/// the box: the last position then no longer tells the image, as between the
+/// frames of mdrun -rerun.
+std::int32_t followLast(const double rows[3][3], const double inv[3][3],
+                        const std::vector<double> &prev, std::vector<double> &xyz,
+                        bool &followed) {
+  followed = false;
+  double width = std::numeric_limits<double>::infinity();
+  for (int a = 0; a < 3; ++a) {
+    width = std::min(width, 1.0 / std::hypot(inv[0][a], inv[1][a], inv[2][a]));
+  }
+  for (std::size_t i = 0; i < xyz.size(); i += 3) {
+    const std::int32_t status = nearestImage(rows, &prev[i], &xyz[i]);
+    if (status != 0) {
+      return status;
+    }
+    if (!(std::hypot(xyz[i] - prev[i], xyz[i + 1] - prev[i + 1], xyz[i + 2] - prev[i + 2]) <=
+          0.125 * width)) {
+      return 0;
+    }
+  }
+  followed = true;
+  return 0;
 }
 
 // --- one evaluation ---------------------------------------------------
@@ -686,11 +763,12 @@ void evaluate(Env *env) {
   if (env->cell == Cell::Default) {
     env->cell = env->periodic && env->have_cell ? Cell::Periodic : Cell::None;
     if (env->log != nullptr) {
-      std::fprintf(env->log, "cell %s\n", env->cell == Cell::Periodic ? "PERIODIC" : "NONE");
+      std::fprintf(env->log, "cell %s\n", cellName(env->cell));
     }
   }
-  if (env->cell == Cell::Periodic && !env->have_cell) {
-    die(env, "CELL PERIODIC needs a GROMACS box; use pbc = xyz or CELL NONE");
+  if (env->cell != Cell::None && !env->have_cell) {
+    die(env, "CELL %s needs a GROMACS box; use pbc = %s or CELL NONE", cellName(env->cell),
+        env->cell == Cell::Slab ? "xy" : "xyz");
   }
   for (std::size_t i = 0; i < nq; ++i) {
     const double *p = &env->pos[3 * static_cast<std::size_t>(env->qm_index[i])];
@@ -700,7 +778,29 @@ void evaluate(Env *env) {
   }
 
   double box[9] = {};
-  if (env->cell == Cell::Periodic) {
+  if (env->cell == Cell::Slab) {
+    // The third vector of the cell is one of the library's own: wider than
+    // twice the slab plus the cutoff, so no pair reaches a periodic image.
+    double lo = env->xyz[2];
+    double hi = lo;
+    for (std::size_t i = 0; i < nq; ++i) {
+      lo = std::min(lo, env->xyz[3 * i + 2]);
+      hi = std::max(hi, env->xyz[3 * i + 2]);
+    }
+    const double height = std::max(100.0, 2.0 * (hi - lo + env->cutoff) + 10.0);
+    for (std::size_t i = 0; i < nq; ++i) {
+      double *x = &env->xyz[3 * i];
+      const double b = std::floor(x[1] / rows[1][1]);
+      x[0] -= b * rows[1][0];
+      x[1] -= b * rows[1][1];
+      x[0] -= std::floor(x[0] / rows[0][0]) * rows[0][0];
+      x[2] += 0.5 * (height - lo - hi);
+    }
+    box[0] = rows[0][0];
+    box[3] = rows[1][0];
+    box[4] = rows[1][1];
+    box[8] = height;
+  } else if (env->cell == Cell::Periodic) {
     for (std::size_t i = 0; i < nq; ++i) {
       double s[3];
       scaled(inv, &env->xyz[3 * i], s);
@@ -718,19 +818,27 @@ void evaluate(Env *env) {
     }
   } else {
     // GROMACS puts every atom in the box, so a QM molecule can arrive split.
-    // Each atom follows the image nearest its last position; the first step
-    // makes the region whole about its first atom.
+    // The first step makes the region whole; then each atom follows the image
+    // nearest its last position, until one jumps too far for that.
     if (env->have_cell) {
-      for (std::size_t i = 0; i < nq; ++i) {
-        const double *ref = env->have_prev ? &env->prev[3 * i] : &env->xyz[0];
-        nearestImage(rows, inv, ref, &env->xyz[3 * i]);
+      bool followed = false;
+      std::int32_t status = 0;
+      if (env->have_prev) {
+        status = followLast(rows, inv, env->prev, env->xyz, followed);
+      }
+      if (status == 0 && !followed) {
+        status = makeWhole(rows, env->xyz);
+      }
+      if (status != 0) {
+        die(env, "step %ld: no nearest periodic image in the GROMACS box (status %d)",
+            env->evaluated, static_cast<int>(status));
       }
     }
     std::copy(env->xyz.begin(), env->xyz.end(), env->prev.begin());
     env->have_prev = true;
-    // Kernels apply the minimum image to the cell they are given. A cube
-    // wider than twice the region plus the cutoff keeps every real pair and
-    // no periodic image.
+    // Kernels are periodic in the cell they are given. A cube wider than
+    // twice the region plus the cutoff keeps every real pair and no periodic
+    // image.
     double lo[3] = {env->xyz[0], env->xyz[1], env->xyz[2]};
     double hi[3] = {lo[0], lo[1], lo[2]};
     for (std::size_t i = 0; i < nq; ++i) {
@@ -768,6 +876,9 @@ void evaluate(Env *env) {
       die(env, "step %ld: %s returned %d: %s", env->evaluated, env->backend.c_str(), status,
           text);
     }
+    if (const char *what = rgpot::spec::notFinite(energy, env->qm_forces.data(), nq)) {
+      die(env, "step %ld: %s: %s", env->evaluated, env->backend.c_str(), what);
+    }
   } else {
     rgpot::ForceInput in{nq, env->xyz.data(), env->qm_z.data(), box};
     rgpot::ForceOut out{env->qm_forces.data(), 0.0, 0.0, {}, 0};
@@ -780,9 +891,6 @@ void evaluate(Env *env) {
           env->backend.c_str());
     }
     energy = out.energy;
-  }
-  if (!std::isfinite(energy)) {
-    die(env, "step %ld: %s returned a non-finite energy", env->evaluated, env->backend.c_str());
   }
 
   std::fill(env->forces.begin(), env->forces.end(), 0.0);
@@ -836,7 +944,7 @@ void create(force_env_t *out, const char *input, const char *output) {
                  env->backend.c_str(), env->natoms, nq, env->nmm, env->charged_mm, env->charge,
                  env->multiplicity);
     if (env->cell != Cell::Default) {
-      std::fprintf(env->log, "cell %s\n", env->cell == Cell::Periodic ? "PERIODIC" : "NONE");
+      std::fprintf(env->log, "cell %s\n", cellName(env->cell));
     }
     std::fflush(env->log);
   }

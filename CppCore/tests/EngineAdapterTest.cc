@@ -9,6 +9,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -37,6 +38,8 @@ struct Stub {
                rgpot_engine_coord_transform, void *) = nullptr;
   int (*hvp)(RgpotEnginePot *, long, const double *, const int *,
              const double *, double *, const double *) = nullptr;
+  int (*hessian)(RgpotEnginePot *, long, const double *, const int *, double *,
+                 const double *) = nullptr;
   int (*force_batch)(RgpotEnginePot *, long, long, const double *, const int *,
                      double *, double *, double *, const double *,
                      rgpot_engine_coord_transform, void *) = nullptr;
@@ -50,17 +53,23 @@ struct Stub {
   size_t (*digest)(const RgpotEnginePot *, char *, size_t) = nullptr;
   int (*set_num_threads)(RgpotEnginePot *, int, int) = nullptr;
   int (*set_charge_spin)(RgpotEnginePot *, int, int) = nullptr;
+  int (*set_periodic)(RgpotEnginePot *, const int *) = nullptr;
   int (*select_orbitals)(RgpotEnginePot *, long long) = nullptr;
   int (*copy_orbitals)(RgpotEnginePot *, long long, long long) = nullptr;
   long (*last_components)(const RgpotEnginePot *, RgpotEngineComponent *,
                           double *, long) = nullptr;
   size_t (*component_name)(const RgpotEnginePot *, long, char *,
                            size_t) = nullptr;
+  long (*last_eval_flags)(const RgpotEnginePot *, uint64_t *, long) = nullptr;
+  int (*set_scc_rescue)(RgpotEnginePot *, int) = nullptr;
+  const char *(*source_revision)() = nullptr;
   long long (*orbital_key)() = nullptr;
   int (*max_concurrent)() = nullptr;
   void (*reset)() = nullptr;
   int (*charge)() = nullptr;
   int (*spin)() = nullptr;
+  long long (*hessian_calls)() = nullptr;
+  long long (*hvp_calls)() = nullptr;
 };
 
 template <typename Fn> Fn sym(void *h, const char *name) {
@@ -84,6 +93,7 @@ Stub &stub() {
     out.destroy = sym<decltype(out.destroy)>(h, "rgpot_engine_destroy");
     out.force = sym<decltype(out.force)>(h, "rgpot_engine_force");
     out.hvp = sym<decltype(out.hvp)>(h, "rgpot_engine_hvp");
+    out.hessian = sym<decltype(out.hessian)>(h, "rgpot_engine_hessian");
     out.force_batch = sym<decltype(out.force_batch)>(h, "rgpot_engine_force_batch");
     out.taylor_jet = sym<decltype(out.taylor_jet)>(h, "rgpot_engine_taylor_jet");
     out.stamp = sym<decltype(out.stamp)>(h, "rgpot_engine_abi_stamp");
@@ -96,6 +106,8 @@ Stub &stub() {
         sym<decltype(out.set_num_threads)>(h, "rgpot_engine_set_num_threads");
     out.set_charge_spin =
         sym<decltype(out.set_charge_spin)>(h, "rgpot_engine_set_charge_spin");
+    out.set_periodic =
+        sym<decltype(out.set_periodic)>(h, "rgpot_engine_set_periodic");
     out.select_orbitals =
         sym<decltype(out.select_orbitals)>(h, "rgpot_engine_select_orbitals");
     out.copy_orbitals =
@@ -104,11 +116,19 @@ Stub &stub() {
         h, "rgpot_engine_last_components");
     out.component_name =
         sym<decltype(out.component_name)>(h, "rgpot_engine_component_name");
+    out.last_eval_flags =
+        sym<decltype(out.last_eval_flags)>(h, "rgpot_engine_last_eval_flags");
+    out.set_scc_rescue =
+        sym<decltype(out.set_scc_rescue)>(h, "rgpot_engine_set_scc_rescue");
+    out.source_revision =
+        sym<decltype(out.source_revision)>(h, "rgpot_engine_source_revision");
     out.orbital_key = sym<long long (*)()>(h, "stub_orbital_key");
     out.max_concurrent = sym<int (*)()>(h, "stub_max_concurrent");
     out.reset = sym<void (*)()>(h, "stub_reset");
     out.charge = sym<int (*)()>(h, "stub_charge");
     out.spin = sym<int (*)()>(h, "stub_spin");
+    out.hessian_calls = sym<long long (*)()>(h, "stub_hessian_calls");
+    out.hvp_calls = sym<long long (*)()>(h, "stub_hvp_calls");
     return out;
   }();
   return s;
@@ -120,7 +140,7 @@ RgpotEnginePot *make(Stub &s, unsigned char reentrancy,
                      unsigned char with_hvp = 1,
                      unsigned char partial_jet = 0) {
   alignas(8) unsigned char cfg[8] = {reentrancy, no_hooks, model, with_hvp,
-                                     partial_jet, 0,       0,     0};
+                                     0, 0, partial_jet, 0};
   char err[256] = {0};
   RgpotEnginePot *pot = s.create(cfg, sizeof(cfg), err, sizeof(err));
   INFO(err);
@@ -160,6 +180,89 @@ void hammer(Stub &s, const std::vector<RgpotEnginePot *> &pots, int threads,
     t.join();
   }
   REQUIRE(failures == 0);
+}
+
+constexpr unsigned char kDenseOnly = 1;
+constexpr unsigned char kHvpOnly = 2;
+constexpr unsigned char kDenseAndHvp = 3;
+constexpr unsigned char kNoCurvature = 4;
+
+/// The anharmonic stub backend with the curvature hooks `mode` names.
+RgpotEnginePot *make_curved(Stub &s, unsigned char mode) {
+  alignas(8) unsigned char cfg[8] = {1, 0, 0, 0, 0, 0, 0, mode};
+  char err[256] = {0};
+  RgpotEnginePot *pot = s.create(cfg, sizeof(cfg), err, sizeof(err));
+  INFO(err);
+  REQUIRE(pot != nullptr);
+  return pot;
+}
+
+// Two atoms, Angstrom, away from the origin so the coupling term matters.
+const std::array<double, 6> kCurvedPos = {0.3, -0.2, 0.5, -0.4, 0.1, 0.25};
+constexpr std::size_t kCurvedDim = 6;
+
+/// The Hessian of E = sum_k (1 + k/4) p_k^2 / 2 + 0.3 (sum_k p_k^2)^2 / 4,
+/// worked out by hand rather than taken from the backend.
+std::vector<double> curved_reference(const std::array<double, 6> &p) {
+  constexpr double lambda = 0.3;
+  double s = 0.0;
+  for (double x : p) {
+    s += x * x;
+  }
+  std::vector<double> h(kCurvedDim * kCurvedDim);
+  for (std::size_t k = 0; k < kCurvedDim; ++k) {
+    for (std::size_t l = 0; l < kCurvedDim; ++l) {
+      const double diagonal =
+          k == l ? 1.0 + 0.25 * static_cast<double>(k) + lambda * s : 0.0;
+      h[k * kCurvedDim + l] = diagonal + 2.0 * lambda * p[k] * p[l];
+    }
+  }
+  return h;
+}
+
+/// Checks a dense Hessian from the engine against the closed form and
+/// against central differences of the engine's own forces.
+void require_curved_hessian(Stub &s, RgpotEnginePot *pot,
+                            const std::vector<double> &dense) {
+  const std::vector<double> exact = curved_reference(kCurvedPos);
+  for (std::size_t i = 0; i < dense.size(); ++i) {
+    INFO("entry " << i);
+    REQUIRE(dense[i] ==
+            Catch::Approx(exact[i]).epsilon(1e-12).margin(1e-12));
+  }
+  const double h = 1.0e-5;
+  for (std::size_t j = 0; j < kCurvedDim; ++j) {
+    std::array<double, 6> plus = kCurvedPos, minus = kCurvedPos;
+    plus[j] += h;
+    minus[j] -= h;
+    std::array<double, 6> f_plus{}, f_minus{};
+    double energy = 0.0;
+    REQUIRE(s.force(pot, 2, plus.data(), kZ.data(), f_plus.data(), &energy,
+                    nullptr, kBox.data(), nullptr, nullptr) == 0);
+    REQUIRE(s.force(pot, 2, minus.data(), kZ.data(), f_minus.data(), &energy,
+                    nullptr, kBox.data(), nullptr, nullptr) == 0);
+    for (std::size_t i = 0; i < kCurvedDim; ++i) {
+      INFO("row " << i << " column " << j);
+      const double numeric = -(f_plus[i] - f_minus[i]) / (2.0 * h);
+      REQUIRE(dense[i * kCurvedDim + j] ==
+              Catch::Approx(numeric).epsilon(1e-6).margin(1e-6));
+    }
+  }
+}
+
+std::vector<double> curved_hessian(Stub &s, RgpotEnginePot *pot) {
+  std::vector<double> dense(kCurvedDim * kCurvedDim, -7.0);
+  REQUIRE(s.hessian(pot, 2, kCurvedPos.data(), kZ.data(), dense.data(),
+                    kBox.data()) == RGPOT_ENGINE_OK);
+  REQUIRE(error_of(s, pot).empty());
+  return dense;
+}
+
+RgpotEngineCaps caps_of(Stub &s, RgpotEnginePot *pot) {
+  RgpotEngineCaps caps{};
+  caps.size = sizeof(caps);
+  REQUIRE(s.caps(pot, &caps) == 0);
+  return caps;
 }
 
 } // namespace
@@ -341,6 +444,95 @@ TEST_CASE("analytic HVP is capability-gated", "[engine][adapter]") {
   s.destroy(pot);
 }
 
+TEST_CASE("a dense-only backend serves the Hessian from its dense hook",
+          "[engine][adapter][hessian]") {
+  Stub &s = stub();
+  RgpotEnginePot *pot = make_curved(s, kDenseOnly);
+  const RgpotEngineCaps caps = caps_of(s, pot);
+  REQUIRE(caps.analytic_hessian == 1);
+  REQUIRE(caps.analytic_hvp == 0);
+
+  s.reset();
+  const std::vector<double> dense = curved_hessian(s, pot);
+  REQUIRE(s.hessian_calls() == 1);
+  REQUIRE(s.hvp_calls() == 0);
+  require_curved_hessian(s, pot, dense);
+
+  const double direction[6] = {0.2, -0.3, 0.4, 0.1, -0.5, 0.7};
+  double product[6] = {};
+  REQUIRE(s.hvp(pot, 2, kCurvedPos.data(), kZ.data(), direction, product,
+                kBox.data()) == RGPOT_ENGINE_ERR_UNSUPPORTED);
+  REQUIRE(s.hvp_calls() == 0);
+  s.destroy(pot);
+}
+
+TEST_CASE("an HVP-only backend serves the Hessian column by column",
+          "[engine][adapter][hessian]") {
+  Stub &s = stub();
+  RgpotEnginePot *pot = make_curved(s, kHvpOnly);
+  const RgpotEngineCaps caps = caps_of(s, pot);
+  REQUIRE(caps.analytic_hessian == 0);
+  REQUIRE(caps.analytic_hvp == 1);
+
+  s.reset();
+  const std::vector<double> dense = curved_hessian(s, pot);
+  REQUIRE(s.hessian_calls() == 0);
+  REQUIRE(s.hvp_calls() == static_cast<long long>(kCurvedDim));
+  require_curved_hessian(s, pot, dense);
+  s.destroy(pot);
+}
+
+TEST_CASE("a backend with both hooks serves the Hessian from the dense one",
+          "[engine][adapter][hessian]") {
+  Stub &s = stub();
+  RgpotEnginePot *pot = make_curved(s, kDenseAndHvp);
+  const RgpotEngineCaps caps = caps_of(s, pot);
+  REQUIRE(caps.analytic_hessian == 1);
+  REQUIRE(caps.analytic_hvp == 1);
+
+  s.reset();
+  const std::vector<double> dense = curved_hessian(s, pot);
+  REQUIRE(s.hessian_calls() == 1);
+  REQUIRE(s.hvp_calls() == 0);
+  require_curved_hessian(s, pot, dense);
+
+  // The two hooks are separate code; the product must match H v.
+  const double direction[6] = {0.2, -0.3, 0.4, 0.1, -0.5, 0.7};
+  double product[6] = {};
+  REQUIRE(s.hvp(pot, 2, kCurvedPos.data(), kZ.data(), direction, product,
+                kBox.data()) == RGPOT_ENGINE_OK);
+  REQUIRE(s.hvp_calls() == 1);
+  for (std::size_t i = 0; i < kCurvedDim; ++i) {
+    double expected = 0.0;
+    for (std::size_t j = 0; j < kCurvedDim; ++j) {
+      expected += dense[i * kCurvedDim + j] * direction[j];
+    }
+    REQUIRE(product[i] == Catch::Approx(expected).epsilon(1e-12).margin(1e-12));
+  }
+  s.destroy(pot);
+}
+
+TEST_CASE("a backend with neither curvature hook refuses the Hessian",
+          "[engine][adapter][hessian]") {
+  Stub &s = stub();
+  RgpotEnginePot *pot = make_curved(s, kNoCurvature);
+  const RgpotEngineCaps caps = caps_of(s, pot);
+  REQUIRE(caps.analytic_hessian == 0);
+  REQUIRE(caps.analytic_hvp == 0);
+
+  s.reset();
+  std::vector<double> dense(kCurvedDim * kCurvedDim, -7.0);
+  REQUIRE(s.hessian(pot, 2, kCurvedPos.data(), kZ.data(), dense.data(),
+                    kBox.data()) == RGPOT_ENGINE_ERR_UNSUPPORTED);
+  const std::string reason = error_of(s, pot);
+  REQUIRE(reason.find("no analytic Hessian") != std::string::npos);
+  REQUIRE(reason.find("Hessian-vector product") != std::string::npos);
+  REQUIRE(dense == std::vector<double>(kCurvedDim * kCurvedDim, -7.0));
+  REQUIRE(s.hessian_calls() == 0);
+  REQUIRE(s.hvp_calls() == 0);
+  s.destroy(pot);
+}
+
 TEST_CASE("the capabilities come from the backend", "[engine][adapter]") {
   Stub &s = stub();
   for (unsigned char r = 0; r < 3; ++r) {
@@ -421,9 +613,96 @@ TEST_CASE("charge, spin and thread settings reach the backend",
   REQUIRE(!error_of(s, bare).empty());
   REQUIRE(s.select_orbitals(bare, 1) == 3);
   REQUIRE(error_of(s, bare) == "backend has no orbital selection");
+  const std::array<int, 3> slab = {1, 1, 0};
+  const std::array<int, 3> all = {1, 1, 1};
+  REQUIRE(s.set_periodic(bare, slab.data()) == 3);
+  REQUIRE(error_of(s, bare) == "backend cannot leave a cell direction open");
+  REQUIRE(s.set_periodic(bare, all.data()) == 0);
   REQUIRE(s.copy_orbitals(bare, 1, 2) == 3);
   REQUIRE(error_of(s, bare) == "backend has no orbital copy");
   s.destroy(bare);
+}
+
+std::vector<uint64_t> flags_of(Stub &s, const RgpotEnginePot *pot) {
+  const long n = s.last_eval_flags(pot, nullptr, 0);
+  REQUIRE(n >= 0);
+  std::vector<uint64_t> out(static_cast<size_t>(n), ~uint64_t{0});
+  REQUIRE(s.last_eval_flags(pot, out.data(), n) == n);
+  return out;
+}
+
+TEST_CASE("a rescued SCC is flagged per system and fails with the rescue off",
+          "[engine][adapter][scc]") {
+  Stub &s = stub();
+  RgpotEnginePot *pot = make(s, 0);
+  REQUIRE(s.last_eval_flags(nullptr, nullptr, 0) == -1);
+  REQUIRE(flags_of(s, pot).empty());
+
+  const double pos[6] = {1, 0, 0, 0, 1, 0};
+  const std::vector<int> hard = {1000, 1};
+  double forces[6], energy = 0.0;
+  REQUIRE(s.force(pot, 2, pos, kZ.data(), forces, &energy, nullptr, kBox.data(),
+                  nullptr, nullptr) == 0);
+  REQUIRE(flags_of(s, pot) == std::vector<uint64_t>{0});
+  REQUIRE(s.force(pot, 2, pos, hard.data(), forces, &energy, nullptr,
+                  kBox.data(), nullptr, nullptr) == 0);
+  REQUIRE(flags_of(s, pot) ==
+          std::vector<uint64_t>{RGPOT_ENGINE_EVAL_SCC_RESCUED});
+
+  // A batch reads the flags of each system: the second one alone needs it.
+  const double two[12] = {1, 0, 0, 0, 1, 0, 2, 0, 0, 0, 2, 0};
+  std::vector<double> boxes;
+  for (int i = 0; i < 2; ++i) {
+    boxes.insert(boxes.end(), kBox.begin(), kBox.end());
+  }
+  double bforces[12], energies[2];
+  REQUIRE(s.force_batch(pot, 2, 2, two, hard.data(), bforces, energies, nullptr,
+                        boxes.data(), nullptr, nullptr) == 0);
+  REQUIRE(flags_of(s, pot) ==
+          std::vector<uint64_t>{RGPOT_ENGINE_EVAL_SCC_RESCUED,
+                                RGPOT_ENGINE_EVAL_SCC_RESCUED});
+  REQUIRE(energies[1] == Catch::Approx(4.0));
+
+  // A capacity smaller than the count copies a prefix and returns the total.
+  uint64_t first = 7;
+  REQUIRE(s.last_eval_flags(pot, &first, 1) == 2);
+  REQUIRE(first == RGPOT_ENGINE_EVAL_SCC_RESCUED);
+
+  REQUIRE(s.set_scc_rescue(pot, 0) == 0);
+  REQUIRE(s.force(pot, 2, pos, hard.data(), forces, &energy, nullptr,
+                  kBox.data(), nullptr, nullptr) == 2);
+  REQUIRE(error_of(s, pot).find("SCC rescue disabled") != std::string::npos);
+  REQUIRE(flags_of(s, pot).empty());
+  REQUIRE(s.force_batch(pot, 2, 2, two, hard.data(), bforces, energies, nullptr,
+                        boxes.data(), nullptr, nullptr) == 2);
+  REQUIRE(flags_of(s, pot).empty());
+  REQUIRE(s.force(pot, 2, pos, kZ.data(), forces, &energy, nullptr, kBox.data(),
+                  nullptr, nullptr) == 0);
+  REQUIRE(flags_of(s, pot) == std::vector<uint64_t>{0});
+
+  REQUIRE(s.set_scc_rescue(pot, 1) == 0);
+  REQUIRE(s.force(pot, 2, pos, hard.data(), forces, &energy, nullptr,
+                  kBox.data(), nullptr, nullptr) == 0);
+  REQUIRE(flags_of(s, pot) ==
+          std::vector<uint64_t>{RGPOT_ENGINE_EVAL_SCC_RESCUED});
+  REQUIRE(s.set_scc_rescue(nullptr, 0) == 1);
+  s.destroy(pot);
+}
+
+TEST_CASE("a backend without the SCC hooks reports no flags",
+          "[engine][adapter][scc]") {
+  Stub &s = stub();
+  RgpotEnginePot *bare = make(s, 0, 1);
+  REQUIRE(s.set_scc_rescue(bare, 0) == 3);
+  REQUIRE(error_of(s, bare) == "backend has no SCC rescue to switch");
+  const double pos[6] = {1, 0, 0, 0, 1, 0};
+  const std::vector<int> hard = {1000, 1};
+  double forces[6], energy = 0.0;
+  REQUIRE(s.force(bare, 2, pos, hard.data(), forces, &energy, nullptr,
+                  kBox.data(), nullptr, nullptr) == 0);
+  REQUIRE(flags_of(s, bare) == std::vector<uint64_t>{0});
+  s.destroy(bare);
+  REQUIRE(s.source_revision() != nullptr);
 }
 
 TEST_CASE("an orbital key reaches the backend that keeps one per call",

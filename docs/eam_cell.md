@@ -16,16 +16,26 @@ candidates out to the widest cutoff plus the skin for every atom. The
 minimum image is one half-box correction after the coordinates have been
 wrapped into the cell.
 
+The list keeps one image of each partner. That is the whole shell only in
+a cell at right angles with every edge beyond twice the widest cutoff,
+11.11 Angstrom. Any other cell sums every image within the cutoff
+(`rgpot::nlist::visitInclusiveHalfImages`) on one thread and keeps no
+list.
+
 The neighbour mode defaults to `Mode::Auto`, which stores the list when
 its index fits in memory and otherwise streams. `setNeighbourMode`
 selects a mode. With a stored list, below `EAM::kTeamMinAtoms` atoms, the
 force loop visits each atom's partners in increasing index order. That
 is the same arithmetic, on the same pairs, as the direct double loop,
-and the energy and forces match that loop bit for bit. A streaming
-evaluation walks the cells twice, once for the density and once for the
-forces, and stores no pair list. It evaluates the pair terms from cubic
-Hermite tables (`CppCore/rgpot/EAM/StreamSpline.hpp`) instead of
-`std::exp`, so it is not bit-identical to the direct loop.
+and the energy and forces match that loop bit for bit. Both evaluate
+`rgpot::eam::exp`. glibc `exp` matches that function.
+The MSVC Universal CRT `exp` is usually within one ulp of it, so a bit
+compare against `std::exp` fails there.
+A streaming evaluation walks the cells twice, once for the density and
+once for the forces, and stores no pair list. It evaluates the pair
+terms from cubic Hermite tables (`CppCore/rgpot/EAM/StreamSpline.hpp`)
+instead of `rgpot::eam::exp`, so it is not bit-identical to the direct
+loop.
 
 The stored list is the neighbours inside the cutoff plus the skin. On a
 bulk aluminium crystal that is a few dozen neighbours per atom, not one
@@ -101,19 +111,10 @@ rows are in `docs/neighbour_layer.md`.
 
 ## Reproduce
 
-`EAM.cpp` needs the neighbour layer, the slice helpers, the minimum image
-and the exact multiply-add sources at link time.
+Meson builds the program as the `eam_cell_bench` benchmark. A test build
+with `--buildtype=release` has it:
 
-<!-- rgpot-doc: syntax compiles for several seconds and runs the full benchmark -->
+<!-- rgpot-doc: syntax needs a Meson build with the tests and runs the full benchmark -->
 ```bash
-g++ -std=c++20 -O3 -DNDEBUG -fopenmp -I CppCore -I CppCore/rgpot/EAM \
-  -DEAM_STANDALONE \
-  CppCore/tests/eam_cell_bench.cc CppCore/rgpot/EAM/EAM.cpp \
-  CppCore/rgpot/nlist/Neighbours.cc CppCore/rgpot/nlist/MinimumImage.cpp \
-  CppCore/rgpot/Slices.cc \
-  CppCore/rgpot/simd/exact_fma_hw.cc CppCore/rgpot/simd/exp.cc \
-  -o eam_cell_bench
-./eam_cell_bench
+meson test -C build --benchmark eam_cell_bench --verbose
 ```
-
-Meson builds the same program as the `eam_cell_bench` benchmark.

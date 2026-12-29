@@ -17,10 +17,13 @@
 #include <iterator>
 #include <limits>
 #include <regex>
+#include <stdexcept>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <vector>
 
+#include "CoincidentAtoms.hpp"
 #include "rgpot/D3Pot/D3Pot.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
@@ -168,7 +171,7 @@ struct CapiDisp {
   std::vector<double> grad;
 };
 
-CapiDisp capi_d3_bj_pbe(const Octamer &g, bool atm, bool pass_sigma) {
+CapiDisp capi_d3_bj_pbe(const Octamer &g, bool atm) {
   dftd3_error err = dftd3_new_error();
   REQUIRE(err);
   std::vector<char> method{'p', 'b', 'e', '\0'};
@@ -202,10 +205,10 @@ CapiDisp capi_d3_bj_pbe(const Octamer &g, bool atm, bool pass_sigma) {
   REQUIRE(model);
 
   CapiDisp out;
-  out.grad.assign(n3, 123.0);
+  out.grad.assign(n3, 0.0);
   double sigma[9] = {};
   dftd3_get_dispersion(err, mol, model, param, &out.energy_ha, out.grad.data(),
-                       pass_sigma ? sigma : nullptr);
+                       sigma);
   REQUIRE(dftd3_check_error(err) == 0);
 
   dftd3_delete_param(&param);
@@ -345,10 +348,6 @@ TEST_CASE("D3Pot water-octamer forces match s-dftd3 C-API at sqrt(eps)",
   const double etol = 100.0 * std::numeric_limits<double>::epsilon() *
                       rgpot::units::HARTREE_TO_EV;
 
-  // s-dftd3 leaves the gradient sentinel untouched when sigma is NULL.
-  auto skipped = capi_d3_bj_pbe(geom, true, false);
-  REQUIRE(skipped.grad[0] == 123.0);
-
   rgpot::D3Config on;
   on.damping = rgpot::D3Damping::BJ;
   on.functional = "pbe";
@@ -363,8 +362,8 @@ TEST_CASE("D3Pot water-octamer forces match s-dftd3 C-API at sqrt(eps)",
   (void)v_on;
   (void)v_off;
 
-  auto capi_on = capi_d3_bj_pbe(geom, true, true);
-  auto capi_off = capi_d3_bj_pbe(geom, false, true);
+  auto capi_on = capi_d3_bj_pbe(geom, true);
+  auto capi_off = capi_d3_bj_pbe(geom, false);
 
   REQUIRE_THAT(e_on, WithinAbs(capi_on.energy_ha * rgpot::units::HARTREE_TO_EV,
                                etol));
@@ -414,4 +413,53 @@ TEST_CASE("D3Pot reads the species again when only the species change",
       REQUIRE_THAT(f_reused(i, k), WithinAbs(f_fresh(i, k), 1e-12));
     }
   }
+}
+
+TEST_CASE("D3Pot answers its last system after it refused another one",
+          "[d3]") {
+  AtomMatrix water(3, 3);
+  std::vector<int> atmtypes;
+  std::array<std::array<double, 3>, 3> box{};
+  fill_water(water, atmtypes, box);
+  rgpot::D3Pot pot;
+  const double want = std::get<0>(pot(water, atmtypes, box));
+
+  // Two atoms on one point stop at D3Pot's own check. These pass it, and the
+  // library refuses them.
+  AtomMatrix too_close(2, 3);
+  for (size_t j = 0; j < 3; ++j) {
+    too_close(0, j) = too_close(1, j) = 0.0;
+  }
+  too_close(1, 0) = 1e-10;
+  const std::vector<int> pair{8, 1};
+  REQUIRE_THROWS_AS(pot(too_close, pair, box), std::runtime_error);
+
+  CHECK_THAT(std::get<0>(pot(water, atmtypes, box)), WithinAbs(want, 1e-14));
+}
+
+TEST_CASE("D3Pot keys its results by every setting", "[d3][cache]") {
+  const auto key = [](const rgpot::D3Config &config) {
+    return rgpot::D3Pot(config).paramsKey();
+  };
+  const rgpot::D3Config base;
+  REQUIRE(key(base) == key(base));
+  REQUIRE(key(base) != 0);
+  auto other = base;
+  other.functional = "b3lyp";
+  CHECK(key(other) != key(base));
+  other = base;
+  other.atm = false;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.damping = rgpot::D3Damping::Zero;
+  CHECK(key(other) != key(base));
+}
+
+TEST_CASE("D3Pot refuses two atoms on one point", "[d3][coincident]") {
+  coincident::System water;
+  water.positions = {0.0, 0.0, 0.0, 0.96, 0.0, 0.0, -0.24, 0.93, 0.0};
+  water.numbers = {8, 1, 1};
+  water.box = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
+  coincident::requireAllRefused(
+      "D3Pot", [] { return std::make_unique<rgpot::D3Pot>(); }, water, false);
 }

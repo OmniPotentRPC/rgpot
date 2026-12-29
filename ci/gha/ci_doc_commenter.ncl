@@ -9,6 +9,8 @@ let P = S.pins in
       types = ["completed"],
     },
   },
+  # Read-only token. The preview job replaces this with comment scopes.
+  permissions = { contents = "read" },
   concurrency = S.concurrency_cancel,
   jobs = {
     pr_comment = {

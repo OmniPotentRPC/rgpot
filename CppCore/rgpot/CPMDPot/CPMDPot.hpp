@@ -7,6 +7,7 @@
  */
 
 #include "rgpot/Potential.hpp"
+#include "rgpot/rgpot_api.h"
 #include "rgpot/rpc/Potentials.capnp.h"
 
 #include <cstdint>
@@ -14,7 +15,7 @@
 
 namespace rgpot {
 
-class CPMDPot : public Potential<CPMDPot> {
+class RGPOT_API CPMDPot : public Potential<CPMDPot> {
 public:
   CPMDPot();
   explicit CPMDPot(const ::CPMDParams::Reader &params);

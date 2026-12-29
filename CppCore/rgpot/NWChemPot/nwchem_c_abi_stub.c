@@ -35,6 +35,15 @@ NWChemCResult nwchemc_energy_gradient(
   return r;
 }
 
+NWChemCResult nwchemc_analytic_hessian(
+    int n_atoms, const double *positions_ang, const int *atomic_numbers,
+    const void *params_capnp, size_t params_capnp_size_bytes,
+    double *hessian_h_bohr2) {
+  return nwchemc_energy_gradient(n_atoms, positions_ang, atomic_numbers,
+                                 params_capnp, params_capnp_size_bytes,
+                                 hessian_h_bohr2);
+}
+
 const char *nwchemc_version(void) { return STUB_VERSION; }
 
 int nwchemc_available(void) { return 0; }

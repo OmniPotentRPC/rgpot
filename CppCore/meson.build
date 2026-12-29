@@ -51,6 +51,7 @@ _rt_atoms = {
     'python': find_program('python3', required: false).found(),
     'water': has_water,
     'tblite': has_tblite,
+    'dxtb': has_dxtb,
     'dftd3': has_dftd3,
     'dftd4': has_dftd4,
     'long_range': has_long_range,
@@ -97,13 +98,11 @@ foreach _line : _fs.read('tests/registry.txt').split('\n')
     _workdir = _kind == 'unit' ? '.' : ''
     _env = {}
     _kw = {}
-    _has_timeout = false
     _first = true
     foreach _word : _words
         if _first
             _first = false
         elif _word.startswith('timeout=')
-            _has_timeout = true
             _kw += {'timeout': _word.substring(8).to_int() * _timeout_scale}
         elif _word.startswith('suite=')
             _kw += {'suite': _word.substring(6)}
@@ -130,9 +129,6 @@ foreach _line : _fs.read('tests/registry.txt').split('\n')
         _kw += {'workdir': meson.project_source_root()}
     elif _workdir != ''
         _kw += {'workdir': meson.project_source_root() / _workdir}
-    endif
-    if _has_timeout and _timeout_scale != 1
-        _env += {'RGPOT_TEST_TIMEOUT_SCALE': _timeout_scale.to_string()}
     endif
     if 'thread' in _sanitize and _kind != 'custom'
         _env += {'TSAN_OPTIONS': _tsan_options}
@@ -182,7 +178,9 @@ _args += ['-DRGPOT_BUILDING']
 _cxx_layout_hpp = _fs.read('rgpot/abi/CxxLayout.hpp')
 _cxx_so_parts = _cxx_layout_hpp.split('kCxxSoversion = ')
 if _cxx_so_parts.length() != 2
-    error('CxxLayout.hpp must contain exactly one "kCxxSoversion = " assignment')
+    error(
+        'CxxLayout.hpp must contain exactly one "kCxxSoversion = " assignment',
+    )
 endif
 rgpot_cxx_soversion = _cxx_so_parts[1].split(';')[0].strip()
 
@@ -223,6 +221,7 @@ _rgpot_srcs += files('rgpot/units.cc')
 _rgpot_srcs += files('rgpot/SumPot/SumPot.cc')
 _rgpot_srcs += files('rgpot/D2Pot/D2CpmdPot.cc', 'rgpot/D2Pot/D2Pot.cc')
 _rgpot_srcs += files('rgpot/abi/CxxLayout.cc')
+_rgpot_srcs += files('rgpot/detail/EngineNote.cc')
 _rgpot_srcs += files('rgpot/simd/dispatch.cc', 'rgpot/simd/scalar_kernels.cc')
 if have_highway
     _rgpot_srcs += files('rgpot/simd/hwy_kernels.cc')
@@ -515,14 +514,29 @@ linkcell_headers_dep = declare_dependency(
 minimage_headers_dep = declare_dependency(
     include_directories: include_directories('../third_party/minimage'),
 )
+# GPRPot calls gpridge through its C interface: the header gpridge_c.h at
+# the commit third_party/gpridge/PIN names, and the library at run time.
+gpridge_headers_dep = declare_dependency(
+    include_directories: include_directories('../third_party/gpridge'),
+)
+# Where the install puts librgpot, or its DLL, and the two libraries it
+# loads. A program that holds the loader itself (potserv, or a consumer of
+# a static librgpot) sits in another directory and looks here last.
+_rgpot_runtime_dir = get_option(host_system == 'windows' ? 'bindir' : 'libdir')
+_rgpot_loader_args = []
+if not meson.is_subproject()
+    _rgpot_loader_args = [
+        '-DRGPOT_INSTALL_LIBDIR="@0@/"'.format(
+            get_option('prefix') / _rgpot_runtime_dir,
+        ),
+    ]
+endif
 # Same contraction flag as the other numerical libraries. Plain _args
 # leaves these sources free to fuse, and GCC at -O3 -march=x86-64-v3
-# then emits vfmadd from NeighbourList.cc, Neighbours.cc and HalfShell.cc.
+# then emits vfmadd from NeighbourList.cc and Neighbours.cc.
 rgpot_halfshell = static_library(
     'rgpot_halfshell',
     files(
-        'rgpot/nlist/HalfShell.cc',
-        'rgpot/nlist/HalfShellWalk.cc',
         'rgpot/nlist/LinkcellClient.cc',
         'rgpot/nlist/MinimageClient.cc',
         'rgpot/nlist/MinimageWrap.cc',
@@ -530,7 +544,7 @@ rgpot_halfshell = static_library(
         'rgpot/nlist/Neighbours.cc',
     ),
     include_directories: _incdirs,
-    cpp_args: _args + _fp_contract_off,
+    cpp_args: _args + _fp_contract_off + _rgpot_loader_args,
     dependencies: rgpot_openmp_deps + [
         linkcell_headers_dep,
         minimage_headers_dep,
@@ -561,6 +575,12 @@ if _rpc_stack
     # same flag for engines and installed consumers.
     _args_before_pots = _args
     _args += _fp_contract_off
+    # The frontends call showEngineMessage. A client-only build has no core
+    # archive to take it from, so each of its frontends carries it.
+    _engine_note_srcs = []
+    if get_option('with_rpc_client_only')
+        _engine_note_srcs += files('rgpot/detail/EngineNote.cc')
+    endif
     subdir('rgpot/NWChemPot')  # 'nwchempot' frontend + no-op ABI stub
     subdir('rgpot/CPMDPot')  # 'cpmdpot' frontend + no-op ABI stub
     if has_cp2k
@@ -602,8 +622,8 @@ endif
 
 # ------------------------ Main library
 if not get_option('with_rpc_client_only')
-    # Filled when the build is given the runtime paths. The loader
-    # tests depend on the copies, so a test rebuild creates them.
+    # The two libraries librgpot loads, when the build has them. The
+    # loader tests depend on the copies, so a test rebuild creates them.
     _beside_copies = []
     # RGPOT_WITH_HIGHWAY stays on this archive. The installed dependency
     # does not pass it on, so a consumer's own Highway headers are untouched.
@@ -648,6 +668,13 @@ if not get_option('with_rpc_client_only')
     # construct the inline cutoff shifts.
     _args_before_pots = _args
     _args += _fp_contract_off
+    # The short-cell image units of the pair kernels. An unoptimised build
+    # compiles them at optimisation 3, because a debug server still runs
+    # the bridge stress test. Every other optimisation level is kept.
+    _images_override = []
+    if get_option('optimization') in ['0', 'g']
+        _images_override = ['optimization=3']
+    endif
     subdir('rgpot/LennardJones')  # 'lennard_jones': LJPot + LJClusterPot
     rgpotentials = [lennard_jones, rgpot_halfshell]
 
@@ -717,6 +744,9 @@ if not get_option('with_rpc_client_only')
     subdir('rgpot/SuttonChen')  # 'sutton_chen'
     rgpotentials += [sutton_chen]
 
+    subdir('rgpot/QSC')  # 'qsc'
+    rgpotentials += [qsc]
+
     # Unshifted cluster pairs. Separate from LJCluster, which is shifted.
     subdir('rgpot/ReducedPair')  # 'reduced_pair'
     rgpotentials += [reduced_pair]
@@ -729,28 +759,91 @@ if not get_option('with_rpc_client_only')
     subdir('rgpot/ORCACPot')  # 'orcacpot'
     rgpotentials += [orcacpot]
 
+    # Pure dlopen consumer of libgpridge.
+    subdir('rgpot/GPRPot')  # 'gprpot'
+    rgpotentials += [gprpot]
+
     subdir('rgpot/ExternalPot')  # lammps / gromacs / openmm constructors
     rgpotentials += [external_pot]
 
     subdir('rgpot/CuH2')  # 'cuh2': slab-geometry helpers
     rgpotentials += [cuh2]
 
+    # On Darwin these hold the private-external kernel object and the C++
+    # faces. Elsewhere they stay empty and the archives are link_wholed.
+    _fortran_private = []
+    _fortran_pot_objects = []
     if has_fortran
         subdir('rgpot/fortran')  # Fortran 2018 pot kernels + C entry points
-        rgpotentials += [fortran_pots, fortran_kernels]
-        # The kernel archive's symbols (module symbols and the bind(c)
-        # entries) stay local to librgpot: only the C++ faces above are
-        # part of the library's interface.
-        # vesin's Fortran interface is an implementation detail of the
-        # kernels and is hidden with them.
-        _fortran_hide_args = cppc.get_supported_link_arguments(
-            [
-                '-Wl,--exclude-libs,librgpot_fortran_kernels.a',
-                '-Wl,--exclude-libs,librgpot_sw_lib.a',
-                '-Wl,--exclude-libs,librgpot_sw_capi_lib.a',
-                '-Wl,--exclude-libs,libvesin_fortran.a',
-            ],
-        )
+        if host_system == 'darwin'
+            # gfortran leaves bind(c) procedures at default visibility, and
+            # ld64 rejects exclude-libs. Partial-link the kernel archives
+            # into this object. The export check reads the static archive,
+            # so an export list on the final link would not change it.
+            # ld -r turns private externals into local symbols unless
+            # -keep_private_externs is passed; FortranPots.cc calls the
+            # bind(c) names from another object and needs them to stay
+            # private external. One -arch, taken from the host cpu. A
+            # universal binary is a second build, not a second -arch here.
+            # libvesin_fortran.a is not an input: vesin_f_dep is unused,
+            # and no kernel source uses the vesin module. The C vesin
+            # objects enter through vesin_dep. exclude-libs names the
+            # Fortran archive on ELF in case that changes.
+            if (
+                meson.is_cross_build()
+                or host_machine.cpu_family() != build_machine.cpu_family()
+            )
+                error(
+                    'Darwin Fortran private link does not support cross or universal builds (' + 'host cpu ' + host_machine.cpu_family() + ', build cpu ' + build_machine.cpu_family() + ')',
+                )
+            endif
+            _darwin_arch = {'x86_64': 'x86_64', 'aarch64': 'arm64'}.get(
+                host_machine.cpu_family(),
+                '',
+            )
+            if _darwin_arch == ''
+                error(
+                    'Darwin Fortran private link has no -arch for cpu ' + host_machine.cpu_family(),
+                )
+            endif
+            _fortran_private = [
+                custom_target(
+                    'rgpot_fortran_private',
+                    input: [fortran_kernels, rgpot_sw_lib, rgpot_sw_capi_lib],
+                    output: 'rgpot_fortran_private.o',
+                    command: [
+                        find_program('python3'),
+                        meson.project_source_root() / 'scripts' / 'darwin_fortran_private_object.py',
+                        '--arch',
+                        _darwin_arch,
+                        '--cc',
+                        cppc.cmd_array(),
+                        '--',
+                        '@OUTPUT@',
+                        '@INPUT@',
+                    ],
+                ),
+            ]
+            _fortran_pot_objects = [
+                fortran_pots.extract_all_objects(recursive: false),
+            ]
+            _fortran_hide_args = []
+        else
+            rgpotentials += [fortran_pots, fortran_kernels]
+            # The kernel archive's symbols (module symbols and the bind(c)
+            # entries) stay local to librgpot: only the C++ faces above are
+            # part of the library's interface.
+            # vesin's Fortran interface is an implementation detail of the
+            # kernels and is hidden with them.
+            _fortran_hide_args = cppc.get_supported_link_arguments(
+                [
+                    '-Wl,--exclude-libs,librgpot_fortran_kernels.a',
+                    '-Wl,--exclude-libs,librgpot_sw_lib.a',
+                    '-Wl,--exclude-libs,librgpot_sw_capi_lib.a',
+                    '-Wl,--exclude-libs,libvesin_fortran.a',
+                ],
+            )
+        endif
     endif
 
     # XTBDlopen frontend always (no libxtb). Linked pot + engine when has_xtb.
@@ -758,6 +851,10 @@ if not get_option('with_rpc_client_only')
     _linkto += [xtb_dlopen]
     if has_xtb
         rgpotentials += [xtbpot]
+    endif
+
+    if has_dxtb
+        subdir('rgpot/DxtbPot')
     endif
 
     if has_xckernel
@@ -847,9 +944,9 @@ if not get_option('with_rpc_client_only')
     # Create the umbrella library: every pot and the core ship inside one
     # versioned SONAME. link_whole keeps all symbols even where nothing in
     # librgpot itself references them (consumers do).
-    # vesin objects and the Fortran runtime enter here, once, rather than
-    # through the convenience archives (see the vesin_hdr_dep note).
-    rgpot_deps = _deps_sans_core + [vesin_dep] + fortran_rt_deps + _msvc_nodefault
+    # The Fortran runtime enters here, once, rather than through the
+    # convenience archives.
+    rgpot_deps = _deps_sans_core + fortran_rt_deps + _msvc_nodefault
     _rpc_whole = []
     if _rpc_stack
         # link_whole, not link_with: the RPC entry points are called by
@@ -861,6 +958,25 @@ if not get_option('with_rpc_client_only')
     if has_fortran
         _rgpot_link_args += _fortran_hide_args
     endif
+    # The bundled dispersion libraries stay local too: another copy in the same
+    # process, such as tblite's, exports the same module symbols.
+    # ld64 rejects exclude-libs, so a Darwin build still exports them.
+    _dftd_hide_args = []
+    if has_dftd3 or has_dftd4
+        foreach _dftd_lib : [
+            's-dftd3',
+            'dftd4',
+            'multicharge',
+            'mctc-lib',
+            'toml-f',
+            'jonquil',
+        ]
+            _dftd_hide_args += cppc.get_supported_link_arguments(
+                '-Wl,--exclude-libs,lib@0@.a'.format(_dftd_lib),
+            )
+        endforeach
+    endif
+    _rgpot_link_args += _dftd_hide_args
     # The Rust archive's public object (meson.build). The archive stays on
     # the link line for the other targets; rgpot_so_exports fails if the
     # umbrella still pulls a member from it.
@@ -874,26 +990,65 @@ if not get_option('with_rpc_client_only')
             '-DMESON_PROJECT_VERSION="@0@"'.format(meson.project_version()),
         ]
     endif
-    rgpot = library(
-        'rgpot',
-        _rgpot_srcs + _rgpot_core_obj,
-        dependencies: rgpot_deps,
-        cpp_args: _rgpot_cpp_args,
-        link_args: _rgpot_link_args,
-        build_rpath: _metatomic_build_rpath,
-        include_directories: _incdirs,
-        link_whole: [rgpot_core] + _linkto + _rpc_whole,
-        version: meson.project_version(),
-        soversion: rgpot_cxx_soversion,
-        install: not meson.is_subproject(),
+    # A loadable plugin cannot embed a static umbrella: that would give it a
+    # private Neighbours generation counter. Every build of the umbrella also
+    # builds the engines/ plugins, so a static build also builds a shared
+    # umbrella for them, while normal consumers continue to link the
+    # requested static library.
+    _needs_plugin_umbrella = (
+        get_option('default_library') == 'static'
+        and host_system != 'windows'
     )
+    if _needs_plugin_umbrella
+        _rgpot_both = both_libraries(
+            'rgpot',
+            _rgpot_srcs + _rgpot_core_obj + _fortran_private,
+            objects: _fortran_pot_objects,
+            dependencies: rgpot_deps,
+            cpp_args: _rgpot_cpp_args,
+            link_args: _rgpot_link_args,
+            build_rpath: _metatomic_build_rpath,
+            include_directories: _incdirs,
+            link_whole: [rgpot_core] + _linkto + _rpc_whole,
+            version: meson.project_version(),
+            soversion: rgpot_cxx_soversion,
+            install: not meson.is_subproject(),
+        )
+        rgpot = _rgpot_both.get_static_lib()
+        rgpot_plugin_umbrella = _rgpot_both.get_shared_lib()
+    else
+        rgpot = library(
+            'rgpot',
+            _rgpot_srcs + _rgpot_core_obj + _fortran_private,
+            objects: _fortran_pot_objects,
+            dependencies: rgpot_deps,
+            cpp_args: _rgpot_cpp_args,
+            link_args: _rgpot_link_args,
+            build_rpath: _metatomic_build_rpath,
+            include_directories: _incdirs,
+            link_whole: [rgpot_core] + _linkto + _rpc_whole,
+            version: meson.project_version(),
+            soversion: rgpot_cxx_soversion,
+            install: not meson.is_subproject(),
+        )
+        rgpot_plugin_umbrella = rgpot
+    endif
+
+    # Outside the link_whole above, where the names of the private object
+    # would be there twice. The programs that link the archives need them.
+    if has_fortran and host_system == 'darwin'
+        _linkto += [fortran_pots, fortran_kernels]
+    endif
 
     # The loaders open liblinkcell and libminimage from the directory of
-    # the librgpot that was loaded. This output is that file. A custom
-    # target in python/ cannot name it: an output must not contain a path
-    # segment. Removing the file rebuilds this command. The source library
-    # is an input, so a change to that file rebuilds it too.
+    # the librgpot that was loaded, so each library is put there in the
+    # build tree and in the prefix. The library is the file its variable
+    # names. With no variable, neighbour_libs decides whether the commit
+    # third_party/<name>/PIN names is built with cargo. python/ copies the
+    # same targets into the wheel.
     _beside_py = find_program('python3', required: true)
+    _beside_scripts = meson.project_source_root() / 'scripts'
+    _beside_opt = get_option('neighbour_libs')
     _beside_libs = [
         ['RGPOT_LINKCELL_LIBRARY', 'linkcell'],
         ['RGPOT_MINIMAGE_LIBRARY', 'minimage'],
@@ -922,7 +1077,7 @@ if not get_option('with_rpc_client_only')
         # Z: drive. When os.name is nt the path is left alone.
         _beside_probe = run_command(
             _beside_py,
-            meson.project_source_root() / 'scripts' / 'host_library_path.py',
+            _beside_scripts / 'host_library_path.py',
             _beside_env,
             check: false,
         )
@@ -932,21 +1087,81 @@ if not get_option('with_rpc_client_only')
             )
         endif
         _beside_path = _beside_probe.stdout().strip()
+        _beside_input = []
+        _beside_command = []
         if _beside_path != ''
+            # The library is an input, so a change to it renews the copy.
+            _beside_input = files(_beside_path)
+            _beside_command = [
+                _beside_py,
+                '-c',
+                'import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])',
+                '@INPUT@',
+                '@OUTPUT@',
+            ]
+        elif not _beside_opt.disabled()
+            _beside_work = meson.current_build_dir() / 'neighbour-libs'
+            if meson.is_subproject()
+                _beside_why = 'rgpot is a subproject'
+            elif get_option('wrap_mode') == 'nodownload'
+                _beside_why = 'wrap_mode is nodownload'
+            elif meson.is_cross_build() and rust_target == ''
+                _beside_why = 'the cross file names no rust_target'
+            else
+                _beside_ready = run_command(
+                    _beside_py,
+                    _beside_scripts / 'neighbour_libs.py',
+                    'prepare',
+                    _beside_stem,
+                    _beside_work,
+                    rust_target,
+                    check: false,
+                )
+                _beside_why = _beside_ready.stdout().strip()
+                if _beside_ready.returncode() != 0 and _beside_why == ''
+                    _beside_why = _beside_ready.stderr().strip()
+                endif
+            endif
+            if _beside_why == ''
+                message(_beside_name + ': built with cargo at the pinned commit')
+                _beside_input = files(
+                    '../third_party' / _beside_stem / 'PIN',
+                    '../ci/gha/build-' + _beside_stem + '.sh',
+                    '../scripts/neighbour_libs.py',
+                )
+                _beside_command = [
+                    _beside_py,
+                    _beside_scripts / 'neighbour_libs.py',
+                    'build',
+                    _beside_stem,
+                    _beside_work,
+                    '@OUTPUT@',
+                    rust_target,
+                ]
+            elif _beside_opt.enabled()
+                error('cannot build ' + _beside_name + ': ' + _beside_why)
+            elif not meson.is_subproject()
+                warning(
+                    _beside_name + ' is not installed: ' + _beside_why + '. A periodic potential stops with an error until ' + _beside_env + ' names the library.',
+                )
+            endif
+        endif
+        if _beside_command.length() > 0
+            # The wheel leaves this installed copy out (pyproject.toml) and
+            # takes the one python/meson.build installs.
             _beside_copies += [
                 custom_target(
                     'rgpot_beside_' + _beside_stem,
-                    input: files(_beside_path),
+                    input: _beside_input,
                     output: _beside_name,
-                    command: [
-                        _beside_py,
-                        '-c',
-                        'import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])',
-                        '@INPUT@',
-                        '@OUTPUT@',
-                    ],
+                    command: _beside_command,
                     depends: rgpot,
                     build_by_default: true,
+                    console: _beside_path == '',
+                    install: not meson.is_subproject() and not _beside_opt.disabled(),
+                    install_dir: _rgpot_runtime_dir,
+                    install_mode: 'rwxr-xr-x',
+                    install_tag: 'runtime',
                 ),
             ]
         endif
@@ -969,12 +1184,12 @@ if not get_option('with_rpc_client_only')
         )
     endif
 
-    # The rgpot_* exports of the umbrella: 79 from the C++ side (two
+    # The rgpot_* exports of the umbrella: 80 from the C++ side (two
     # Muller-Brown entry points, three collinear LEPS entry points, 22 MD
-    # session entry points, rgpot_lammpc_potential, rgpot_minimage_wrap and
-    # rgpot_meam_energy_forces among them), plus the public C ABI of
-    # rgpot-core when the public object above is linked: 133 in all,
-    # 141 with rpc. No other name of the Rust archive is exported.
+    # session entry points, rgpot_lammpc_potential, rgpot_minimage_wrap,
+    # rgpot_minimage_nearest and rgpot_meam_energy_forces among them), plus
+    # the public C ABI of rgpot-core when the public object above is linked:
+    # 134 in all, 142 with rpc. No other name of the Rust archive is exported.
     if (
         get_option('with_rust_core')
         and host_machine.system() in ['linux', 'darwin']
@@ -1016,11 +1231,20 @@ if not get_option('with_rpc_client_only')
             'default_library',
         ) != 'static'
             _cuh2_exports = {'vs_module_defs': 'rgpot/fortran/rgpot_cuh2.def'}
+        elif host_system == 'darwin'
+            # The names of the Windows .def file, as in the CMake build.
+            _cuh2_names = []
+            foreach _name : _fs.read('rgpot/fortran/rgpot_cuh2.def').split()
+                if _name.startswith('rgpot_')
+                    _cuh2_names += '-Wl,-exported_symbol,_' + _name
+                endif
+            endforeach
+            _cuh2_exports = {'link_args': _cuh2_names}
         endif
-        rgpot_cuh2 = library(
+        rgpot_cuh2 = shared_library(
             'rgpot_cuh2',
             rgpot_cuh2_sources,
-            link_with: rgpot,
+            link_with: rgpot_plugin_umbrella,
             # C++ is the link language so Meson does not add the Fortran
             # runtime. fortran_rt_deps is the same search the umbrella uses
             # for _gfortran_* and the flang equivalents.
@@ -1028,6 +1252,7 @@ if not get_option('with_rpc_client_only')
             dependencies: _fortran_nlist_omp_link + fortran_rt_deps,
             fortran_args: _cuh2_plugin_args,
             install: not meson.is_subproject(),
+            install_rpath: _rgpot_lib_rpath,
             gnu_symbol_visibility: 'default',
             kwargs: _cuh2_exports,
         )
@@ -1052,13 +1277,13 @@ if not get_option('with_rpc_client_only')
                 meson.project_version(),
             ),
         ]
-        # Fortran water-H calls rgpot_minimage_wrap, which librgpot exports.
+        # Fortran water-H calls rgpot_minimage_wrap and rgpot_minimage_nearest,
+        # which librgpot exports.
         _engine_deps = _deps_sans_core + [
-            vesin_dep,
             capnp_rpc_dep,
             ptlrpc_dep,
         ] + fortran_rt_deps
-        _classical_whole = [lennard_jones, morse, zbl, model_pots]
+        _classical_whole = [lennard_jones, morse, zbl, qsc, model_pots]
         if has_cbe
             _classical_whole += [cbe_pot]
         endif
@@ -1066,18 +1291,28 @@ if not get_option('with_rpc_client_only')
             _classical_whole += [water_pots]
         endif
         if has_fortran
-            _classical_whole += [cuh2, fortran_pots, fortran_kernels]
+            if host_system == 'darwin'
+                # The kernel definitions already sit in rgpot as private
+                # externals. link_whole of the raw archives would define
+                # the same names again. The C++ faces are objects so their
+                # static registration is not dropped from a static rgpot.
+                _classical_whole += [cuh2]
+            else
+                _classical_whole += [cuh2, fortran_pots, fortran_kernels]
+            endif
         endif
         classical_engine = shared_library(
             'classical_engine',
-            [_engine_common, files('rgpot/engine/ClassicalEngine.cc')],
+            [_engine_common, files('rgpot/engine/ClassicalEngine.cc')] + _fortran_private,
+            objects: _fortran_pot_objects,
             dependencies: _engine_deps,
-            link_with: [rgpot],
+            link_with: [rgpot_plugin_umbrella],
             link_whole: _classical_whole,
             cpp_args: _engine_args,
             include_directories: _incdirs,
             gnu_symbol_visibility: 'default',
             install: not meson.is_subproject(),
+            install_rpath: _rgpot_lib_rpath,
         )
         _composite_whole = [lennard_jones, morse, zbl, cpmdpot]
         if has_dftd4
@@ -1087,34 +1322,38 @@ if not get_option('with_rpc_client_only')
             'composite_engine',
             [_engine_common, files('rgpot/engine/CompositeEngine.cc')],
             dependencies: _engine_deps + [cpmd_dl_dep],
-            link_with: [rgpot],
+            link_with: [rgpot_plugin_umbrella],
             link_whole: _composite_whole,
             cpp_args: _engine_args,
+            link_args: _dftd_hide_args,
             include_directories: _incdirs,
             gnu_symbol_visibility: 'default',
             install: not meson.is_subproject(),
+            install_rpath: _rgpot_lib_rpath,
         )
         mopac_engine = shared_library(
             'mopac_engine',
             [_engine_common, files('rgpot/engine/MopacEngine.cc')],
             dependencies: _engine_deps + [mopac_dl_dep],
-            link_with: [rgpot],
+            link_with: [rgpot_plugin_umbrella],
             link_whole: [mopacpot],
             cpp_args: _engine_args,
             include_directories: _incdirs,
             gnu_symbol_visibility: 'default',
             install: not meson.is_subproject(),
+            install_rpath: _rgpot_lib_rpath,
         )
         nwchem_engine = shared_library(
             'nwchem_engine',
             [_engine_common, files('rgpot/engine/NWChemEngine.cc')],
             dependencies: _engine_deps + [nwchem_dl_dep],
-            link_with: [rgpot],
+            link_with: [rgpot_plugin_umbrella],
             link_whole: [nwchempot],
             cpp_args: _engine_args,
             include_directories: _incdirs,
             gnu_symbol_visibility: 'default',
             install: not meson.is_subproject(),
+            install_rpath: _rgpot_lib_rpath,
             # NWChem keeps MPI and Fortran runtime state; a dlclose of the engine
             # must not unmap it.
             link_args: meson.get_compiler('cpp').get_supported_link_arguments(
@@ -1132,24 +1371,37 @@ if not get_option('with_rpc_client_only')
             'cpmd_engine',
             [_engine_common, files('rgpot/engine/CpmdEngine.cc')],
             dependencies: _engine_deps + [_cpmd_dl],
-            link_with: [rgpot_core],
+            link_with: [rgpot],
             link_whole: [cpmdpot],
             cpp_args: _engine_args,
             include_directories: _incdirs,
             gnu_symbol_visibility: 'default',
             install: not meson.is_subproject(),
         )
+        gpr_model_engine = shared_library(
+            'gpr_model_engine',
+            [_engine_common, files('rgpot/engine/GprModelEngine.cc')],
+            dependencies: _engine_deps + [mopac_dl_dep],
+            link_with: [rgpot],
+            link_whole: [gprpot],
+            cpp_args: _engine_args,
+            include_directories: _incdirs,
+            gnu_symbol_visibility: 'default',
+            install: not meson.is_subproject(),
+            install_rpath: _rgpot_lib_rpath,
+        )
         if has_skala
             skala_engine = shared_library(
                 'skala_engine',
                 [_engine_common, files('rgpot/engine/SkalaEngine.cc')],
                 dependencies: _engine_deps + [nwchem_dl_dep],
-                link_with: [rgpot],
+                link_with: [rgpot_plugin_umbrella],
                 link_whole: [nwchempot, skala],
                 cpp_args: _engine_args,
                 include_directories: _incdirs,
                 gnu_symbol_visibility: 'default',
                 install: not meson.is_subproject(),
+                install_rpath: _rgpot_lib_rpath,
                 # NWChem keeps MPI and Fortran runtime state; a dlclose of the
                 # engine must not unmap it.
                 link_args: meson.get_compiler('cpp').get_supported_link_arguments(
@@ -1162,7 +1414,7 @@ if not get_option('with_rpc_client_only')
     # Subproject consumers (eOn's wrap fallback) take the umbrella through
     # this variable; pkg-config consumers get the same surface from
     # rgpot.pc.
-    _rgpot_consumer_deps = _deps_sans_core + [vesin_dep] + fortran_rt_deps
+    _rgpot_consumer_deps = _deps_sans_core + fortran_rt_deps
     if _rpc_stack
         _rgpot_consumer_deps += [ptlrpc_hdr_dep]
     endif
@@ -1182,9 +1434,7 @@ if not get_option('with_rpc_client_only')
     # The same list built from the dependencies taken before OpenMP joined
     # _deps, so nothing has to be told apart by name afterwards. A static
     # librgpot still needs the runtime library on the consumer's link line.
-    _rgpot_consumer_deps_no_openmp = _deps_sans_openmp + [
-        vesin_dep,
-    ] + fortran_rt_deps + rgpot_openmp_runtime_deps
+    _rgpot_consumer_deps_no_openmp = _deps_sans_openmp + fortran_rt_deps + rgpot_openmp_runtime_deps
     if _rpc_stack
         _rgpot_consumer_deps_no_openmp += [ptlrpc_hdr_dep]
     endif
@@ -1258,7 +1508,6 @@ if rpc_enabled and not get_option('with_rpc_client_only')
         dependencies: _deps + [
             capnp_rpc_dep,
             ptlrpc_hdr_dep,
-            vesin_dep,
         ] + _mta_engine_deps + fortran_rt_deps,
         cpp_args: _args,
         build_rpath: _metatomic_build_rpath,
@@ -1274,7 +1523,6 @@ if rpc_enabled and not get_option('with_rpc_client_only')
             dependencies: _deps + [
                 capnp_rpc_dep,
                 ptlrpc_hdr_dep,
-                vesin_dep,
                 _mpi_dep,
             ] + _mta_engine_deps + fortran_rt_deps,
             cpp_args: _args + ['-DRGPOT_POTSERV_MPI'],
@@ -1287,7 +1535,7 @@ if rpc_enabled and not get_option('with_rpc_client_only')
             'nwchem_mpi_force_host',
             ['tools/nwchem_mpi_force_host.cc'],
             link_with: [ptlrpc, _linkto],
-            dependencies: _deps + [ptlrpc_hdr_dep, vesin_dep, _mpi_dep] + fortran_rt_deps,
+            dependencies: _deps + [ptlrpc_hdr_dep, _mpi_dep] + fortran_rt_deps,
             cpp_args: _args,
             build_rpath: _metatomic_build_rpath,
             include_directories: _incdirs,
@@ -1302,7 +1550,9 @@ endif
 if get_option('with_examples') and not get_option('with_rpc_client_only')
     example_array = []
     if has_fortran
-        example_array += [['CallCuH2Pot', 'cuh2_call', 'call_cuh2.cc', '']]
+        example_array += [
+            ['CallCuH2Pot', 'cuh2_call', 'call_cuh2.cc', ''],
+        ]
     endif
     if has_eigen
         example_array += [
@@ -1328,7 +1578,7 @@ if get_option('with_examples') and not get_option('with_rpc_client_only')
     executable(
         'time_lj_force',
         sources: ['examples/time_lj_force.cc'],
-        dependencies: _deps + [vesin_dep] + fortran_rt_deps,
+        dependencies: _deps + fortran_rt_deps,
         link_with: _linkto,
         cpp_args: _args,
     )
@@ -1336,28 +1586,28 @@ if get_option('with_examples') and not get_option('with_rpc_client_only')
     executable(
         'time_pair_scaling',
         sources: ['examples/time_pair_scaling.cc'],
-        dependencies: _deps + [vesin_dep] + fortran_rt_deps,
+        dependencies: _deps + fortran_rt_deps,
         link_with: _linkto,
         cpp_args: _args,
     )
     executable(
         'time_sutton_chen',
         sources: ['examples/time_sutton_chen.cc'],
-        dependencies: _deps + [vesin_dep] + fortran_rt_deps,
+        dependencies: _deps + fortran_rt_deps,
         link_with: _linkto,
         cpp_args: _args,
     )
     executable(
         'time_reduced_lj',
         sources: ['examples/time_reduced_lj.cc'],
-        dependencies: _deps + [vesin_dep] + fortran_rt_deps,
+        dependencies: _deps + fortran_rt_deps,
         link_with: _linkto,
         cpp_args: _args + _fp_contract_off,
     )
     executable(
         'relax_sutton_chen',
         sources: ['examples/relax_sutton_chen.cc'],
-        dependencies: _deps + [vesin_dep] + fortran_rt_deps,
+        dependencies: _deps + fortran_rt_deps,
         link_with: _linkto,
         cpp_args: _args,
     )
@@ -1376,7 +1626,7 @@ if get_option('with_examples') and not get_option('with_rpc_client_only')
         executable(
             'time_calculator_share',
             sources: ['examples/time_calculator_share.cc'],
-            dependencies: _deps + [vesin_dep, rgpot_mpi_dep] + fortran_rt_deps,
+            dependencies: _deps + [rgpot_mpi_dep] + fortran_rt_deps,
             link_with: _linkto,
             cpp_args: _args,
         )
@@ -1387,7 +1637,7 @@ if get_option('with_examples') and not get_option('with_rpc_client_only')
             executable(
                 example.get(1),
                 sources: ['examples/' + example.get(2)],
-                dependencies: _deps + [vesin_dep] + fortran_rt_deps,
+                dependencies: _deps + fortran_rt_deps,
                 link_with: _linkto,
                 cpp_args: _args,
                 build_rpath: _metatomic_build_rpath,
@@ -1430,7 +1680,7 @@ if get_option('with_tests')
             override_options: ['cpp_std=c++20'],
         ),
     )
-    test_deps = _deps + [vesin_dep] + fortran_rt_deps + _msvc_nodefault
+    test_deps = _deps + fortran_rt_deps + _msvc_nodefault
     if has_metatomic
         test_deps += _mta_engine_deps
     endif
@@ -1943,6 +2193,31 @@ if get_option('with_tests')
             depends: _uma_fix_pkgs + [_uma_provenance],
             workdir: meson.source_root(),
         )
+        if _rpc_stack
+            _uma_engine_provenance_env = environment()
+            _uma_engine_provenance_env.prepend('LD_LIBRARY_PATH', _torch_libdir)
+            _uma_engine_provenance_env.set(
+                'RGPOT_UMA_ENGINE',
+                uma_engine.full_path(),
+            )
+            _uma_engine_provenance_env.set('RGPOT_CACHE_DIR', _uma_cache_dir)
+            _uma_engine_provenance_env.set(
+                'UMA_PROVENANCE_PT2',
+                _uma_provenance[0].full_path(),
+            )
+            _uma_engine_provenance_env.set(
+                'UMA_PROVENANCE_WEIGHTS',
+                _uma_provenance[1].full_path(),
+            )
+            test(
+                'UmaEngineProvenance',
+                uma_engine_test,
+                args: ['[provenance]'],
+                env: _uma_engine_provenance_env,
+                depends: [uma_engine, _uma_provenance],
+                workdir: meson.source_root(),
+            )
+        endif
     endif
     # NWChem/CPMD frontend tests (need ptlrpc + frontends from _rpc_stack)
     if _rpc_stack and not get_option('with_rpc_client_only')
@@ -2059,6 +2334,28 @@ if get_option('with_tests')
         )
         cpmdc_fake_env = environment()
         cpmdc_fake_env.set('RGPOT_CPMD_ENGINE', cpmdc_fake_engine.full_path())
+        frontend_consumer_env = environment()
+        frontend_consumer_env.set(
+            'RGPOT_NWCHEM_ENGINE',
+            nwchemc_fake_engine.full_path(),
+        )
+        frontend_consumer_env.set(
+            'RGPOT_CPMD_ENGINE',
+            cpmdc_fake_engine.full_path(),
+        )
+        test(
+            'FrontendConsumerTest',
+            executable(
+                'frontend_consumer_test',
+                sources: ['tests/FrontendConsumerTest.cc'],
+                dependencies: [rgpot_dep],
+                link_language: 'cpp',
+                build_rpath: _metatomic_build_rpath,
+            ),
+            env: frontend_consumer_env,
+            depends: [nwchemc_fake_engine, cpmdc_fake_engine],
+            kwargs: _rt_kw['FrontendConsumerTest'],
+        )
         cpmdc_gradient_engine = shared_library(
             'cpmdc_gradient_engine',
             sources: ['tests/cpmdc_gradient_engine.cc'],
@@ -2119,6 +2416,69 @@ if get_option('with_tests')
             env: cpmdc_fake_env,
             depends: cpmdc_fake_engine,
             kwargs: _rt_kw['CPMDPotMessageAbiTest'],
+        )
+        # name is the generation the fake reports; see the gate sources.
+        cpmdc_gate_env = environment()
+        cpmdc_gate_libs = []
+        nwchemc_gate_env = environment()
+        nwchemc_gate_libs = []
+        foreach mode : ['MATCH', 'MISMATCH', 'ABSENT']
+            cpmdc_gate_lib = shared_library(
+                'cpmdc_gate_' + mode.to_lower(),
+                sources: ['tests/cpmdc_abi_gate_engine.c'],
+                include_directories: include_directories('rgpot/CPMDPot'),
+                c_args: ['-DGATE_ABI_' + mode],
+                install: false,
+            )
+            cpmdc_gate_libs += cpmdc_gate_lib
+            cpmdc_gate_env.set(
+                'RGPOT_CPMDC_GATE_' + mode,
+                cpmdc_gate_lib.full_path(),
+            )
+            nwchemc_gate_lib = shared_library(
+                'nwchemc_gate_' + mode.to_lower(),
+                sources: ['tests/nwchemc_abi_gate_engine.c'],
+                include_directories: include_directories('rgpot/NWChemPot'),
+                c_args: ['-DGATE_ABI_' + mode],
+                install: false,
+            )
+            nwchemc_gate_libs += nwchemc_gate_lib
+            nwchemc_gate_env.set(
+                'RGPOT_NWCHEMC_GATE_' + mode,
+                nwchemc_gate_lib.full_path(),
+            )
+        endforeach
+        test(
+            'CPMDAbiGateTest',
+            executable(
+                'cpmd_abi_gate_test',
+                sources: ['tests/CPMDAbiGateTest.cc'],
+                dependencies: test_deps + [ptlrpc_dep],
+                include_directories: _incdirs + ['.'],
+                cpp_args: test_args,
+                link_with: _linkto,
+                link_language: 'cpp',
+                build_rpath: _metatomic_build_rpath,
+            ),
+            env: cpmdc_gate_env,
+            depends: cpmdc_gate_libs,
+            kwargs: _rt_kw['CPMDAbiGateTest'],
+        )
+        test(
+            'NWChemAbiGateTest',
+            executable(
+                'nwchem_abi_gate_test',
+                sources: ['tests/NWChemAbiGateTest.cc'],
+                dependencies: test_deps + [ptlrpc_dep],
+                include_directories: _incdirs + ['.'],
+                cpp_args: test_args,
+                link_with: _linkto,
+                link_language: 'cpp',
+                build_rpath: _metatomic_build_rpath,
+            ),
+            env: nwchemc_gate_env,
+            depends: nwchemc_gate_libs,
+            kwargs: _rt_kw['NWChemAbiGateTest'],
         )
         if has_cp2k
             cp2kc_fake_engine = shared_library(
@@ -2482,7 +2842,7 @@ if get_option('with_tests')
         lammpc_fake_variants = {
             'lammpc_fake_engine': [],
             'lammpc_fake_engine_nostress': ['-DLAMMPC_FAKE_NO_STRESS'],
-            'lammpc_fake_engine_abi2': ['-DLAMMPC_FAKE_BRIDGE_ABI_MAJOR=2'],
+            'lammpc_fake_engine_protocol2': ['-DLAMMPC_FAKE_PROTOCOL_MAJOR=2'],
         }
         lammpc_fake_libs = {}
         lammpc_fake_targets = []
@@ -2530,8 +2890,8 @@ if get_option('with_tests')
             lammpc_fake_libs['lammpc_fake_engine_nostress'].full_path(),
         )
         lammpc_fake_env.set(
-            'RGPOT_LAMMPC_ABI2_ENGINE',
-            lammpc_fake_libs['lammpc_fake_engine_abi2'].full_path(),
+            'RGPOT_LAMMPC_PROTOCOL2_ENGINE',
+            lammpc_fake_libs['lammpc_fake_engine_protocol2'].full_path(),
         )
         test(
             'LammpcPotTest',
@@ -2712,6 +3072,59 @@ if get_option('with_tests')
             ),
             kwargs: _rt_kw['test_mopac_abi'],
         )
+        # GPRPot over a stand-in for libgpridge, and over gpridge itself where
+        # GPRIDGE_LIBRARY or the dynamic linker names one. One thread keeps
+        # the sums of two fits in the same order.
+        if host_system != 'windows'
+            gpridge_fake_paths = {}
+            gpridge_fakes = []
+            foreach variant, defines : {
+                '': [],
+                '_MAJOR2': [
+                    '-DGPRIDGE_FAKE_ABI_MAJOR=2',
+                    '-DGPRIDGE_FAKE_ABI_MINOR=0',
+                ],
+                '_MINOR12': ['-DGPRIDGE_FAKE_ABI_MINOR=12'],
+                '_LACKING': ['-DGPRIDGE_FAKE_LACKS_ACTION'],
+                '_OTHER': ['-DGPRIDGE_FAKE_EMPTY'],
+            }
+                gpridge_fake = shared_library(
+                    'gpridge_fake' + variant.to_lower(),
+                    sources: ['tests/gpridge_fake_library.cc'],
+                    dependencies: gpridge_headers_dep,
+                    cpp_args: defines,
+                    install: false,
+                )
+                gpridge_fakes += gpridge_fake
+                gpridge_fake_paths += {
+                    'RGPOT_GPRIDGE_FAKE' + variant: gpridge_fake.full_path(),
+                }
+            endforeach
+            gpridge_fake_env = environment(
+                gpridge_fake_paths + {
+                    'OMP_NUM_THREADS': '1',
+                    'OPENBLAS_NUM_THREADS': '1',
+                },
+            )
+            test(
+                'GPRPotTest',
+                executable(
+                    'gpr_pot_test',
+                    sources: [
+                        'tests/GPRPotTest.cc',
+                        'tests/GPRPotGpridgeTest.cc',
+                    ],
+                    dependencies: test_deps + [gpridge_headers_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                ),
+                env: gpridge_fake_env,
+                depends: gpridge_fakes,
+                kwargs: _rt_kw['GPRPotTest'],
+            )
+        endif
     endif
 
     # asv loads this shared library and times one force call per method.
@@ -2748,7 +3161,7 @@ if get_option('with_tests')
             continue
         endif
         # The fused-scan oracles are plain multiplies and adds, the same
-        # form as the cluster kernel and the Fortran 26-image wrap. Apple
+        # form as the cluster kernel. Apple
         # Clang fuses those products unless contraction is off, and the
         # sums then miss by an ulp. ReducedPair.cc is built unfused, and
         # its test compares exactly against the same expressions.
@@ -2806,6 +3219,9 @@ if get_option('with_tests')
             # declarations must not name DLL import thunks.
             case_args += ['-DRGPOT_MODEL_BUILD']
         endif
+        if _rt[0] == 'LinkcellLoaderTest' or _rt[0] == 'MinimageLoaderTest'
+            case_args += _rgpot_loader_args
+        endif
         if _rt[0] == 'MdProjectedLangevinTest' and get_option('b_coverage')
             # b_coverage defines RGPOT_COVERAGE, so trajectory() in the
             # test cuts the free-energy case to a quarter of its steps.
@@ -2833,7 +3249,7 @@ if get_option('with_tests')
         if _rt[0] == 'LinkcellLoaderTest' or _rt[0] == 'MinimageLoaderTest'
             _case_depends += _beside_copies
         endif
-        if _rt[0] == 'PotservBuckinghamTest'
+        if _rt[0].startswith('Potserv') or _rt[0] == 'RpcClientBatchTest'
             _case_depends += [server]
             _case_env = _case_kw.get('env', {}) + {
                 'RGPOT_POTSERV': server.full_path(),
@@ -2884,7 +3300,11 @@ if get_option('with_tests')
             endif
         endif
     endforeach
-    _nlist_link = [rgpot_halfshell, rgpot_minimage, rgpot_exact_fma]
+    _nlist_link = [
+        rgpot_halfshell,
+        rgpot_minimage,
+        rgpot_exact_fma,
+    ]
     if not get_option('with_rpc_client_only')
         _nlist_link += [rgpot_core]
     endif
@@ -3134,7 +3554,7 @@ if get_option('with_tests')
         simd_env = executable(
             'simd_env',
             sources: ['tests/simd_env.cc'],
-            dependencies: _deps + [vesin_dep] + fortran_rt_deps,
+            dependencies: _deps + fortran_rt_deps,
             include_directories: _incdirs + ['.'],
             cpp_args: _args,
             link_with: _linkto,
@@ -3176,6 +3596,7 @@ if get_option('with_tests')
                 ],
                 include_directories: _incdirs + ['.'],
                 cpp_args: test_args + _fp_contract_off + [
+                    '-DRGPOT_ENGINE_BUILD',
                     '-DRGPOT_ENGINE_PROJECT_VERSION="@0@"'.format(
                         meson.project_version(),
                     ),
@@ -3287,6 +3708,7 @@ if get_option('with_tests')
                 'MOPAC',
                 'NWCHEM',
                 'CPMD',
+                'GPR_MODEL',
             ]
             engine_table_depends = [
                 classical_engine,
@@ -3295,7 +3717,9 @@ if get_option('with_tests')
                 nwchem_engine,
                 cpmd_engine,
                 cpmdc_fake_engine,
-            ]
+                mopacc_fake_engine,
+                gpr_model_engine,
+            ] + gpridge_fakes
             engine_table_env.set(
                 'RGPOT_ENGINE_CLASSICAL',
                 classical_engine.full_path(),
@@ -3305,6 +3729,14 @@ if get_option('with_tests')
                 composite_engine.full_path(),
             )
             engine_table_env.set('RGPOT_ENGINE_MOPAC', mopac_engine.full_path())
+            if get_option('default_library') != 'static'
+                engine_table_env.set('RGPOT_LIBRGPOT', rgpot.full_path())
+                engine_table_depends += [rgpot]
+            endif
+            engine_table_env.set(
+                'RGPOT_MOPACC_ENGINE',
+                mopacc_fake_engine.full_path(),
+            )
             engine_table_env.set(
                 'RGPOT_ENGINE_NWCHEM',
                 nwchem_engine.full_path(),
@@ -3317,6 +3749,13 @@ if get_option('with_tests')
                 'RGPOT_CPMD_ENGINE',
                 cpmdc_fake_engine.full_path(),
             )
+            engine_table_env.set(
+                'RGPOT_ENGINE_GPR_MODEL',
+                gpr_model_engine.full_path(),
+            )
+            foreach _name, _path : gpridge_fake_paths
+                engine_table_env.set(_name, _path)
+            endforeach
             if has_skala
                 engine_table_expect += ['SKALA']
                 engine_table_depends += [skala_engine]
@@ -3329,6 +3768,21 @@ if get_option('with_tests')
                 engine_table_expect += ['XTB']
                 engine_table_depends += [xtb_engine]
                 engine_table_env.set('RGPOT_ENGINE_XTB', xtb_engine.full_path())
+                # As for XTBtest: spinning OpenMP threads slow each rescued
+                # SCC case about tenfold, past the default test timeout.
+                engine_table_env.set('OMP_NUM_THREADS', '1')
+            endif
+            if has_dxtb
+                engine_table_expect += ['DXTB']
+                engine_table_depends += [dxtb_engine]
+                engine_table_env.set(
+                    'RGPOT_ENGINE_DXTB',
+                    dxtb_engine.full_path(),
+                )
+                engine_table_env.set(
+                    'RGPOT_DXTB_PYTHON',
+                    dxtb_python.full_path(),
+                )
             endif
             if has_metatomic
                 engine_table_expect += ['METATOMIC']
@@ -3389,11 +3843,19 @@ if get_option('with_tests')
                 depends: engine_table_depends,
                 workdir: meson.source_root(),
             )
-            # makePotential over the classical engine (plugin arm) and a
-            # stand-in liborcac ABI 1 (orca arm).
+            # makePotential over the classical engine (plugin arm), a
+            # stand-in for the released liborcac, and a stand-in that still
+            # exports the older struct calls.
             orcac_fake_engine = shared_library(
                 'orcac_fake_engine',
                 sources: ['tests/orcac_fake_engine.c'],
+                include_directories: _incdirs,
+                gnu_symbol_visibility: 'hidden',
+                install: false,
+            )
+            orcac_legacy_engine = shared_library(
+                'orcac_legacy_engine',
+                sources: ['tests/orcac_legacy_engine.c'],
                 include_directories: _incdirs,
                 gnu_symbol_visibility: 'hidden',
                 install: false,
@@ -3407,7 +3869,15 @@ if get_option('with_tests')
                 'RGPOT_FACTORY_ORCAC_FAKE',
                 orcac_fake_engine.full_path(),
             )
-            potential_factory_depends = [classical_engine, orcac_fake_engine]
+            potential_factory_env.set(
+                'RGPOT_FACTORY_ORCAC_LEGACY',
+                orcac_legacy_engine.full_path(),
+            )
+            potential_factory_depends = [
+                classical_engine,
+                orcac_fake_engine,
+                orcac_legacy_engine,
+            ]
             _orcac_exports = [
                 files('../scripts/check_engine_exports.py'),
                 files('tests/orcac_abi1_exports.txt'),
@@ -3425,13 +3895,15 @@ if get_option('with_tests')
                     kwargs: _rt_kw['OrcacFakeExports'],
                 )
             endif
-            # -Dorcac_main=enabled builds liborcac from the orcac commit of
-            # subprojects/orcac.wrap (the commit orcac.h.pin names) and runs
-            # the orca arm against it and orcac's fake_orca.sh replay.
+            # -Dorcac_main=enabled builds liborcac from the archive in
+            # subprojects/orcac.wrap and runs the orca arm against it and
+            # that tree's tests/data/fake_orca.sh replay.
+            # schema_sync fetches a second archive only to compare the
+            # schema; the library builds without it.
             _orcac_main = subproject(
                 'orcac',
                 required: get_option('orcac_main'),
-                default_options: ['with_tests=false'],
+                default_options: ['with_tests=false', 'schema_sync=disabled'],
             )
             if _orcac_main.found()
                 _orcac_wrap = _fs.read('../subprojects/orcac.wrap')
@@ -3443,7 +3915,7 @@ if get_option('with_tests')
                 )
                 potential_factory_env.set(
                     'RGPOT_FACTORY_ORCAC_DATA',
-                    meson.global_source_root() / 'subprojects' / _orcac_tree / 'tests' / 'data' / 'orca',
+                    meson.global_source_root() / 'subprojects' / _orcac_tree / 'tests' / 'data',
                 )
                 potential_factory_depends += [_liborcac_main]
                 if _orcac_exports_py.found()
@@ -3479,6 +3951,94 @@ if get_option('with_tests')
                 depends: potential_factory_depends,
                 kwargs: _rt_kw['PotentialFactoryTest'],
             )
+            # EnginePot over an engine that learns from its calls.
+            learning_engine_fake = shared_library(
+                'learning_engine_fake',
+                sources: ['tests/learning_engine_fake.c'],
+                include_directories: _incdirs,
+                c_args: ['-DRGPOT_ENGINE_BUILD'],
+                install: false,
+            )
+            test(
+                'LearningEngineTest',
+                executable(
+                    'learning_engine_test',
+                    sources: ['tests/LearningEngineTest.cc'],
+                    dependencies: test_deps + [_dl_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                    build_rpath: _metatomic_build_rpath,
+                ),
+                env: {
+                    'RGPOT_LEARNING_ENGINE': learning_engine_fake.full_path(),
+                },
+                depends: [learning_engine_fake],
+                kwargs: _rt_kw['LearningEngineTest'],
+            )
+            # The gpr arm of a PotentialConfig over the stand-in of GPRPotTest.
+            test(
+                'GprArmTest',
+                executable(
+                    'gpr_arm_test',
+                    sources: ['tests/GprArmTest.cc'],
+                    dependencies: test_deps + [capnp_rpc_dep, ptlrpc_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                    build_rpath: _metatomic_build_rpath,
+                ),
+                env: gpridge_fake_env,
+                depends: gpridge_fakes,
+                kwargs: _rt_kw['GprArmTest'],
+            )
+            # The same arm through the RPC server.
+            potserv_gpr_env = gpridge_fake_env
+            potserv_gpr_env.set('RGPOT_POTSERV', server.full_path())
+            test(
+                'PotservGprTest',
+                executable(
+                    'potserv_gpr_test',
+                    sources: ['tests/PotservGprTest.cc'],
+                    dependencies: test_deps + [capnp_rpc_dep, ptlrpc_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                    build_rpath: _metatomic_build_rpath,
+                ),
+                env: potserv_gpr_env,
+                depends: gpridge_fakes + [server],
+                kwargs: _rt_kw['PotservGprTest'],
+            )
+            # The message of an engine at a client of potserv.
+            test(
+                'PotservEngineMessageTest',
+                executable(
+                    'potserv_engine_message_test',
+                    sources: ['tests/PotservEngineMessageTest.cc'],
+                    dependencies: test_deps + [
+                        capnp_rpc_dep,
+                        ptlrpc_dep,
+                        pot_bridge_dep,
+                    ],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                    build_rpath: _metatomic_build_rpath,
+                ),
+                env: environment(
+                    {
+                        'RGPOT_NWCHEM_ENGINE': nwchemc_fake_engine.full_path(),
+                        'RGPOT_POTSERV': server.full_path(),
+                    },
+                ),
+                depends: [nwchemc_fake_engine, server],
+                kwargs: _rt_kw['PotservEngineMessageTest'],
+            )
             if has_qmc
                 # QMCPot over a stand-in libqmcpackc: the thirteen profile
                 # symbols with the engine's session semantics, no QMCPACK.
@@ -3511,7 +4071,44 @@ if get_option('with_tests')
                     depends: qmcpackc_fake_engine,
                     kwargs: _rt_kw['QMCPotTest'],
                 )
-                # -Dqmcpackc_main=enabled builds libqmcpackc from the commit
+                # What every frontend does with a message on a successful
+                # result. QMCPot is the last of them to get its stand-in.
+                engine_note_env = environment(
+                    {
+                        'RGPOT_NOTE_MOPACC': mopacc_fake_engine.full_path(),
+                        'RGPOT_NWCHEM_ENGINE': nwchemc_fake_engine.full_path(),
+                        'RGPOT_NOTE_CPMDC': cpmdc_fake_engine.full_path(),
+                        'RGPOT_NOTE_CPMDC_GRADIENT': cpmdc_gradient_engine.full_path(),
+                        'RGPOT_ORCAC_ENGINE': orcac_fake_engine.full_path(),
+                        'RGPOT_LAMMPC_ENGINE': lammpc_fake_libs['lammpc_fake_engine'].full_path(),
+                        'RGPOT_QMCPACKC_ENGINE': qmcpackc_fake_engine.full_path(),
+                    },
+                )
+                test(
+                    'EngineNoteTest',
+                    executable(
+                        'engine_note_test',
+                        sources: ['tests/EngineNoteTest.cc'],
+                        dependencies: test_deps + [ptlrpc_dep],
+                        include_directories: _incdirs + ['.'],
+                        cpp_args: test_args,
+                        link_with: _linkto,
+                        link_language: 'cpp',
+                        build_rpath: _metatomic_build_rpath,
+                    ),
+                    env: engine_note_env,
+                    depends: [
+                        mopacc_fake_engine,
+                        nwchemc_fake_engine,
+                        cpmdc_fake_engine,
+                        cpmdc_gradient_engine,
+                        orcac_fake_engine,
+                        lammpc_fake_libs['lammpc_fake_engine'],
+                        qmcpackc_fake_engine,
+                    ],
+                    kwargs: _rt_kw['EngineNoteTest'],
+                )
+                # -Dqmcpackc_main=enabled builds libqmcpackc from the archive
                 # of subprojects/qmcpackc.wrap and runs QMCPot over it, with
                 # the engine's own stand-in for the qmcpack executable and
                 # its helium templates.
@@ -3565,6 +4162,33 @@ if get_option('with_tests')
                 endif
             endif
         endif
+        if has_dxtb
+            dxtb_test_env = environment()
+            dxtb_test_env.set(
+                'RGPOT_ENGINE_DXTB',
+                dxtb_engine.full_path(),
+            )
+            dxtb_test_env.set(
+                'RGPOT_DXTB_PYTHON',
+                dxtb_python.full_path(),
+            )
+            dxtb_test_depends = [dxtb_engine]
+            if has_xtb
+                dxtb_test_env.set(
+                    'RGPOT_ENGINE_XTB',
+                    xtb_engine.full_path(),
+                )
+                dxtb_test_depends += [xtb_engine]
+            endif
+            test(
+                'DxtbEngineTest',
+                dxtb_python,
+                args: ['-m', 'pytest', '-s', files('tests/test_dxtb_engine.py')],
+                env: dxtb_test_env,
+                depends: dxtb_test_depends,
+                kwargs: _rt_kw['DxtbEngineTest'],
+            )
+        endif
         python3_prog = find_program('python3', required: false)
         if python3_prog.found()
             cxx_layout_stamp = executable(
@@ -3575,41 +4199,40 @@ if get_option('with_tests')
                 cpp_args: _args,
                 link_language: 'cpp',
             )
-            _soversion_args = [
+            # engines/meson.build registers CxxSoversion once it has added
+            # its own plugins to these lists.
+            cxx_soversion_prog = python3_prog
+            cxx_soversion_args = [
                 files('tests/check_cxx_soversion.py'),
                 rgpot_cxx_soversion,
-                rgpot.full_path(),
+                rgpot_plugin_umbrella.full_path(),
                 cxx_layout_stamp.full_path(),
             ]
-            _soversion_depends = [rgpot, cxx_layout_stamp]
+            cxx_soversion_depends = [rgpot_plugin_umbrella, cxx_layout_stamp]
             if has_fortran and host_system != 'windows'
-                _soversion_args += [rgpot_cuh2.full_path()]
-                _soversion_depends += [rgpot_cuh2]
+                cxx_soversion_args += [rgpot_cuh2.full_path()]
+                cxx_soversion_depends += [rgpot_cuh2]
             endif
             if _rpc_stack and host_system != 'windows'
-                _soversion_args += [
+                cxx_soversion_args += [
                     classical_engine.full_path(),
                     composite_engine.full_path(),
                     mopac_engine.full_path(),
                     nwchem_engine.full_path(),
+                    gpr_model_engine.full_path(),
                 ]
-                _soversion_depends += [
+                cxx_soversion_depends += [
                     classical_engine,
                     composite_engine,
                     mopac_engine,
                     nwchem_engine,
+                    gpr_model_engine,
                 ]
                 if has_skala
-                    _soversion_args += [skala_engine.full_path()]
-                    _soversion_depends += [skala_engine]
+                    cxx_soversion_args += [skala_engine.full_path()]
+                    cxx_soversion_depends += [skala_engine]
                 endif
             endif
-            test(
-                'CxxSoversion',
-                python3_prog,
-                args: _soversion_args + ['--exe-wrapper'] + exe_wrapper_args,
-                depends: _soversion_depends,
-            )
         endif
     endif
     if _mpi_dep.found() and not is_disabler(calculator_group_test_exe)
@@ -3708,6 +4331,14 @@ if get_option('with_tests')
         # OpenMP threads spin while waiting. Beside other tests they slow a
         # hot cluster SCC by more than a hundredfold.
         xtb_test_env.set('OMP_NUM_THREADS', '1')
+        # xtb before 6.8.0 reads the parameters of GFN0 from a file and looks
+        # for it in XTBPATH, which the conda package does not set.
+        if xtb_dep.version().version_compare('<6.8')
+            xtb_test_env.set(
+                'XTBPATH',
+                xtb_dep.get_variable('prefix') / 'share' / 'xtb',
+            )
+        endif
         # Glibc and dyld snapshot the loader path at exec. setenv inside a
         # Catch process does not make the bare soname visible, so the test
         # environment (and the binary rpath below) publish xtb_engine_dir
@@ -3742,6 +4373,37 @@ if get_option('with_tests')
             suite: 'xtb',
             # Hot Si13 frames whose SCC runs out its iterations, twice.
             timeout: 120,
+        )
+        # On its own, because GFN0 changes an old xtb for the whole process.
+        xtb_after_gfn0_test = executable(
+            'xtb_after_gfn0_test',
+            sources: ['tests/XTBAfterGfn0Test.cc'],
+            dependencies: test_deps,
+            include_directories: _incdirs + ['.'],
+            cpp_args: test_args,
+            link_with: _linkto,
+            link_language: 'cpp',
+            build_rpath: _xtb_test_rpath,
+        )
+        test(
+            'XTBAfterGfn0Test',
+            xtb_after_gfn0_test,
+            args: ['[loaded]'],
+            env: xtb_test_env,
+            depends: [xtb_engine],
+            workdir: meson.source_root(),
+            suite: 'xtb',
+        )
+        test(
+            'XTBWithoutGfn0FileTest',
+            xtb_after_gfn0_test,
+            args: ['[no_file]'],
+            env: {
+                'OMP_NUM_THREADS': '1',
+                'XTBPATH': meson.current_build_dir() / 'no-xtb-parameters',
+            },
+            workdir: meson.source_root(),
+            suite: 'xtb',
         )
         if get_option('with_rust_core')
             test(
@@ -3965,6 +4627,18 @@ if get_option('with_tests')
             workdir: meson.source_root(),
             timeout: 0,
         )
+        pair_loop_bench = executable(
+            'pair_loop_bench',
+            sources: ['tests/pair_loop_bench.cc'],
+            dependencies: test_deps,
+            include_directories: _incdirs + ['.'],
+            cpp_args: test_args,
+            link_with: _linkto,
+            link_language: 'cpp',
+            build_rpath: _metatomic_build_rpath,
+            install: false,
+        )
+        benchmark('pair_loop_bench', pair_loop_bench, timeout: 0)
         meam_stress_bench = executable(
             'meam_stress_bench',
             sources: ['tests/meam_stress_bench.cc'],
@@ -4154,15 +4828,16 @@ if not meson.is_subproject()
     # Headers: #include "rgpot/NWChemPot/..." with -I${prefix}/include
     # install_subdir matches exclude_files against each file's path
     # relative to rgpot/. A glob is not such a path, so '*.cc' drops
-    # nothing and PotHelpers.cc, EMT/EMTPot.cc and the other
-    # implementation files are installed. Pass every implementation path
-    # literally. The rpc/*.capnp schema files stay out because
-    # rpc/meson.build installs them next to the generated headers.
+    # nothing. Pass the path of every file that is not a .h or .hpp
+    # literally: sources, build files, tables, notes. The rpc/*.capnp
+    # schema files are among them because rpc/meson.build installs them
+    # next to the generated headers. units_table.hpp stays out because
+    # only units.cc and its test read it.
     _install_py = find_program('python3', required: false)
     if not _install_py.found()
-        error('installing headers needs python3 to list implementation sources')
+        error('installing headers needs python3 to list the other files')
     endif
-    _install_impl = run_command(
+    _install_others = run_command(
         _install_py,
         meson.current_source_dir() / 'tests' / 'check_installed_sources.py',
         '--list',
@@ -4171,8 +4846,8 @@ if not meson.is_subproject()
     ).stdout().strip().split(
         '\n',
     )
-    _install_exclude = ['rpc/Potentials.capnp', 'rpc/common.capnp']
-    foreach _rel : _install_impl
+    _install_exclude = ['units_table.hpp']
+    foreach _rel : _install_others
         if _rel != ''
             _install_exclude += [_rel]
         endif
@@ -4183,7 +4858,9 @@ if not meson.is_subproject()
         exclude_directories: [
             '__pycache__',
             'rpc/local',
+            'rpc/__pycache__',
             'ExternalPot/detail',
+            'GPRPot/detail',
             'nlist/detail',
             'Morse/detail',
             'SuttonChen/detail',

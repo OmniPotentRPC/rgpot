@@ -12,6 +12,8 @@
 #include <limits>
 #include <map>
 #include <new>
+#include <numeric>
+#include <unordered_map>
 #include <optional>
 #include <random>
 #include <stdexcept>
@@ -1261,6 +1263,144 @@ void cellPoint(const double cell[9], double f0, double f1, double f2,
   out[2] = f0 * cell[2] + f1 * cell[5] + f2 * cell[8];
 }
 
+// Pairs whose minimum image is within cutoff. Each atom is inserted at the
+// 27 images of shifts -1, 0 and 1, and a search reads the bins within two
+// steps of the atom. A pair inside the cutoff is in that stencil only when
+// both checks below pass. The cutoff is shorter than half of every cell
+// height, so the close image is one of those 27 shifts. The stored
+// positions span less than one lattice step on every axis, so that shift
+// is taken from the stored coordinates and not from a farther copy. A
+// common translation does not change the span. The span is measured from
+// the first atom, where the displacements stay small. The extra bin covers
+// a rounding step. The fold is the same one an all-pairs scan would apply.
+std::vector<std::pair<std::int32_t, std::int32_t>>
+foldedPairsWithin(const std::vector<double> &pos, const double cell[9],
+                  double cutoff) {
+  const rgpot::nlist::MinimumImage mi(cell, {true, true, true});
+  const auto &inv = mi.inverse();
+  for (int axis = 0; axis < 3; ++axis) {
+    const double dual =
+        std::hypot(inv[static_cast<std::size_t>(axis)],
+                   std::hypot(inv[static_cast<std::size_t>(3 + axis)],
+                              inv[static_cast<std::size_t>(6 + axis)]));
+    REQUIRE(dual > 0.0);
+    REQUIRE(cutoff * dual < 0.5);
+  }
+  // Span of the fractional coordinates. Height alone is not enough: a
+  // side-10 cell and cutoff 3 still drop atoms at 0 and 20, whose
+  // minimum-image distance is 0, because the close copy is two steps away.
+  const std::size_t n = pos.size() / 3;
+  REQUIRE(n > 0);
+  const double x0 = pos[0];
+  const double y0 = pos[1];
+  const double z0 = pos[2];
+  const auto frac = [&](double x, double y, double z, int axis) {
+    return x * inv[static_cast<std::size_t>(axis)] +
+           y * inv[static_cast<std::size_t>(3 + axis)] +
+           z * inv[static_cast<std::size_t>(6 + axis)];
+  };
+  double lo[3];
+  double hi[3];
+  for (int axis = 0; axis < 3; ++axis) {
+    const double f = frac(0.0, 0.0, 0.0, axis);
+    REQUIRE(std::isfinite(f));
+    lo[axis] = f;
+    hi[axis] = f;
+  }
+  for (std::size_t i = 1; i < n; ++i) {
+    const double dx = pos[3 * i] - x0;
+    const double dy = pos[3 * i + 1] - y0;
+    const double dz = pos[3 * i + 2] - z0;
+    for (int axis = 0; axis < 3; ++axis) {
+      const double f = frac(dx, dy, dz, axis);
+      REQUIRE(std::isfinite(f));
+      if (f < lo[axis]) {
+        lo[axis] = f;
+      }
+      if (f > hi[axis]) {
+        hi[axis] = f;
+      }
+    }
+  }
+  for (int axis = 0; axis < 3; ++axis) {
+    REQUIRE(hi[axis] - lo[axis] < 1.0);
+  }
+  const double cut2 = cutoff * cutoff;
+  struct Key {
+    std::int64_t x;
+    std::int64_t y;
+    std::int64_t z;
+    bool operator==(const Key &other) const {
+      return x == other.x && y == other.y && z == other.z;
+    }
+  };
+  struct KeyHash {
+    std::size_t operator()(const Key &key) const {
+      std::size_t h = static_cast<std::size_t>(key.x) * 1315423911u;
+      h ^= static_cast<std::size_t>(key.y) + 0x9e3779b97f4a7c15ULL + (h << 6) +
+           (h >> 2);
+      h ^= static_cast<std::size_t>(key.z) + 0x9e3779b97f4a7c15ULL + (h << 6) +
+           (h >> 2);
+      return h;
+    }
+  };
+  const auto bin_of = [&](double x, double y, double z) {
+    return Key{static_cast<std::int64_t>(std::floor(x / cutoff)),
+               static_cast<std::int64_t>(std::floor(y / cutoff)),
+               static_cast<std::int64_t>(std::floor(z / cutoff))};
+  };
+  std::unordered_map<Key, std::vector<std::int32_t>, KeyHash> bins;
+  bins.reserve(n * 2);
+  for (std::size_t i = 0; i < n; ++i) {
+    for (int a = -1; a <= 1; ++a) {
+      for (int b = -1; b <= 1; ++b) {
+        for (int c = -1; c <= 1; ++c) {
+          double shift[3];
+          cellPoint(cell, static_cast<double>(a), static_cast<double>(b),
+                    static_cast<double>(c), shift);
+          const Key key =
+              bin_of(pos[3 * i] + shift[0], pos[3 * i + 1] + shift[1],
+                     pos[3 * i + 2] + shift[2]);
+          bins[key].push_back(static_cast<std::int32_t>(i));
+        }
+      }
+    }
+  }
+  std::vector<std::pair<std::int32_t, std::int32_t>> out;
+  for (std::size_t i = 0; i < n; ++i) {
+    const Key origin =
+        bin_of(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]);
+    for (int ox = -2; ox <= 2; ++ox) {
+      for (int oy = -2; oy <= 2; ++oy) {
+        for (int oz = -2; oz <= 2; ++oz) {
+          const auto found =
+              bins.find(Key{origin.x + ox, origin.y + oy, origin.z + oz});
+          if (found == bins.end()) {
+            continue;
+          }
+          for (const std::int32_t j : found->second) {
+            if (j <= static_cast<std::int32_t>(i)) {
+              continue;
+            }
+            double dx = pos[3 * i] - pos[3 * static_cast<std::size_t>(j)];
+            double dy =
+                pos[3 * i + 1] - pos[3 * static_cast<std::size_t>(j) + 1];
+            double dz =
+                pos[3 * i + 2] - pos[3 * static_cast<std::size_t>(j) + 2];
+            mi.fold(dx, dy, dz);
+            if (dx * dx + dy * dy + dz * dz <= cut2) {
+              out.emplace_back(static_cast<std::int32_t>(i), j);
+            }
+          }
+        }
+      }
+    }
+  }
+  std::sort(out.begin(), out.end());
+  out.erase(std::unique(out.begin(), out.end()), out.end());
+  return out;
+}
+
 void tiltedCell(double scale, double cell[9]) {
   const double side = 10.0 * scale;
   const double tilt = 6.0 * scale;
@@ -2368,7 +2508,8 @@ TEST_CASE("skewed-cell large translations match brute force on serial and "
   }
 
   // 3. Large system (n >= kTeamMinAtoms) exercising buildStored's OpenMP
-  // gather path as well as forCellTeam and forRowTeam under 1e6, 1e9, and
+  // gather path. The serial walk, the threaded walk, forCellTeam, and
+  // forRowTeam are each compared with the reference under 1e6, 1e9, and
   // near-lattice-vector translations.
   {
     const double L = 42.0;
@@ -2438,6 +2579,23 @@ TEST_CASE("skewed-cell large translations match brute force on serial and "
       std::sort(out.begin(), out.end());
       return out;
     };
+    auto collect_rows = [&](const rgpot::nlist::Neighbours &nb) {
+      std::vector<PairVec> slices(4);
+      nb.forRowTeam(4, [&](int s, std::int32_t i, std::int32_t j, double,
+                           double, double, double r2) {
+        if (r2 <= cutoff * cutoff) {
+          slices[static_cast<std::size_t>(s)].emplace_back(std::min(i, j),
+                                                           std::max(i, j));
+        }
+      });
+      PairVec out;
+      for (const auto &part : slices) {
+        out.insert(out.end(), part.begin(), part.end());
+      }
+      std::sort(out.begin(), out.end());
+      out.erase(std::unique(out.begin(), out.end()), out.end());
+      return out;
+    };
 
     const std::vector<std::array<double, 3>> big_offsets = {
         {0.0, 0.0, 0.0},
@@ -2445,68 +2603,43 @@ TEST_CASE("skewed-cell large translations match brute force on serial and "
         {1.0e9, 1.2e9, -0.8e9},
         latticePlusDelta(cell, 2.0e7, -1.5e7, 1.0e7, {0.15, -0.22, 0.31}),
     };
+    // The oracle folds every pair. On MinGW at -O0 that fold is
+    // fma_soft: the hardware body is not inlined, and mingw-w64's
+    // fma is not fused, so the instruction is not used. Four
+    // translations of 8192 atoms take about 800s and the debug wine
+    // job kills the test at 360s. fma_insn takes fma_soft only when
+    // __OPTIMIZE__ is undefined, so a GCC or Clang build without it
+    // checks the complete rows, partners on both sides, of every
+    // 31st atom. 31 is coprime to the 4 * gz atoms of each (ix, iy)
+    // column, so the sampled atoms take every basis site and every z
+    // layer, and with them every cell face and its periodic images.
+    // The stored list is still built at kTeamMinAtoms, and
+    // the OpenMP gather, forCellTeam and the half walk still run on
+    // every atom. An optimized build checks every row.
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(__OPTIMIZE__)
+    constexpr std::size_t row_stride = 31;
+#else
+    constexpr std::size_t row_stride = 1;
+#endif
+    static_assert(std::gcd(row_stride, std::size_t{4 * gz}) == 1,
+                  "oracle rows must cycle through every basis site and layer");
+    auto in_sample = [](std::size_t k) { return k % row_stride == 0; };
+    auto sampled = [&](const PairVec &pairs) {
+      if (row_stride == 1) {
+        return pairs;
+      }
+      PairVec kept;
+      for (const auto &pair : pairs) {
+        if (in_sample(static_cast<std::size_t>(pair.first)) ||
+            in_sample(static_cast<std::size_t>(pair.second))) {
+          kept.push_back(pair);
+        }
+      }
+      return kept;
+    };
     for (const auto &off : big_offsets) {
       const auto pos = translateCoords(base, off);
-      const rgpot::nlist::MinimumImage mi(cell, {true, true, true});
-      PairVec brute;
-      // Four translations of this cell are about 1.3e8 folds, and a
-      // third of them search images. MSVC takes the software fused
-      // multiply-add: fma_hw_active() is a runtime check and stays false
-      // there, and the walk is several minutes on one thread. No
-      // compile-time macro names that path. A public windows-2022 runner
-      // has four vCPUs, so the team is four. Every other build keeps the
-      // serial loop. A fixed team of four oversubscribes a macOS job,
-      // which has three vCPUs and already runs tests together. The pairs
-      // do not depend on order. collect_sorted sorts before the
-      // comparison.
-#if defined(_OPENMP) && defined(_MSC_VER) && !defined(__clang__)
-      {
-        std::vector<PairVec> parts;
-#pragma omp parallel num_threads(4)
-        {
-#pragma omp single
-          parts.resize(static_cast<std::size_t>(omp_get_num_threads()));
-#pragma omp for schedule(dynamic, 32)
-          for (int i = 0; i < static_cast<int>(n); ++i) {
-            PairVec &local =
-                parts[static_cast<std::size_t>(omp_get_thread_num())];
-            const std::size_t ii = static_cast<std::size_t>(i);
-            for (std::size_t j = ii + 1; j < n; ++j) {
-              double dx = pos[3 * ii] - pos[3 * j];
-              double dy = pos[3 * ii + 1] - pos[3 * j + 1];
-              double dz = pos[3 * ii + 2] - pos[3 * j + 2];
-              mi.fold(dx, dy, dz);
-              if (dx * dx + dy * dy + dz * dz <= cutoff * cutoff) {
-                local.emplace_back(static_cast<std::int32_t>(ii),
-                                   static_cast<std::int32_t>(j));
-              }
-            }
-          }
-        }
-        std::size_t total = 0;
-        for (const auto &part : parts) {
-          total += part.size();
-        }
-        brute.reserve(total);
-        for (auto &part : parts) {
-          brute.insert(brute.end(), part.begin(), part.end());
-        }
-      }
-#else
-      for (std::size_t i = 0; i < n; ++i) {
-        for (std::size_t j = i + 1; j < n; ++j) {
-          double dx = pos[3 * i] - pos[3 * j];
-          double dy = pos[3 * i + 1] - pos[3 * j + 1];
-          double dz = pos[3 * i + 2] - pos[3 * j + 2];
-          mi.fold(dx, dy, dz);
-          if (dx * dx + dy * dy + dz * dz <= cutoff * cutoff) {
-            brute.emplace_back(static_cast<std::int32_t>(i),
-                               static_cast<std::int32_t>(j));
-          }
-        }
-      }
-#endif
-      std::sort(brute.begin(), brute.end());
+      const PairVec brute = sampled(foldedPairsWithin(pos, cell, cutoff));
       REQUIRE_FALSE(brute.empty());
 
       rgpot::nlist::Spec spec;
@@ -2520,15 +2653,17 @@ TEST_CASE("skewed-cell large translations match brute force on serial and "
       rgpot::nlist::Neighbours serial_nb;
       serial_nb.update(pos.data(), n, cell, spec);
       REQUIRE_FALSE(serial_nb.streaming());
-      REQUIRE(collect_sorted(serial_nb, false) == brute);
+      const auto serial_pairs = collect_sorted(serial_nb, false);
+      REQUIRE(sampled(serial_pairs) == brute);
 
       setThreads("4");
       rgpot::nlist::Neighbours omp_nb;
       omp_nb.update(pos.data(), n, cell, spec);
       REQUIRE_FALSE(omp_nb.streaming());
       REQUIRE(omp_nb.slots() == serial_nb.slots());
-      REQUIRE(collect_sorted(omp_nb, false) == brute);
-      REQUIRE(collect_sorted(omp_nb, true) == brute);
+      REQUIRE(collect_sorted(omp_nb, false) == serial_pairs);
+      REQUIRE(collect_sorted(omp_nb, true) == serial_pairs);
+      REQUIRE(sampled(collect_rows(omp_nb)) == brute);
     }
   }
   setThreads("");
@@ -3709,4 +3844,275 @@ TEST_CASE("a row walk keeps the order of forRowHalf on shuffled atoms that cross
   cells.update(block6.data(), n, six_box, spec);
   REQUIRE(cells.streaming());
   CHECK(forHalfRows(cells, n) == teamRows(cells, n, 3));
+}
+
+namespace {
+
+/// The stored rows of `cells` against their definition: atom `i` lists
+/// every `j` whose own distance is at most the search radius, in index
+/// order. The energy and the forces of a pair function that does not go
+/// to zero at the radius are summed both ways, so a pair on the wrong side
+/// of the radius shows there too.
+void checkStoredRows(const std::vector<double> &pos, const double *cell,
+                     const rgpot::nlist::Spec &spec) {
+  rgpot::nlist::Neighbours cells;
+  const std::size_t n = pos.size() / 3;
+  cells.update(pos.data(), n, cell, spec);
+  REQUIRE(cells.mode() == rgpot::nlist::Mode::Stored);
+  const double search2 = (spec.cutoff + spec.skin) * (spec.cutoff + spec.skin);
+
+  std::vector<std::int32_t> off(1, 0);
+  std::vector<std::vector<std::int32_t>> rows(n);
+  double energy = 0.0;
+  std::vector<double> force(3 * n, 0.0);
+  auto add = [](double &e, std::vector<double> &f, std::int32_t i, std::int32_t j,
+                const double (&d)[3], double r2) {
+    e += 1.0 / r2;
+    for (std::size_t c = 0; c < 3; ++c) {
+      f[3 * static_cast<std::size_t>(i) + c] += 2.0 * d[c] / (r2 * r2);
+      f[3 * static_cast<std::size_t>(j) + c] -= 2.0 * d[c] / (r2 * r2);
+    }
+  };
+  for (std::size_t i = 0; i < n; ++i) {
+    for (std::size_t j = i + 1; j < n; ++j) {
+      double d[3];
+      double r2 = 0.0;
+      const auto a = static_cast<std::int32_t>(i);
+      const auto b = static_cast<std::int32_t>(j);
+      cells.pairGeometry(a, b, d[0], d[1], d[2], r2);
+      if (r2 <= search2) {
+        rows[i].push_back(b);
+        rows[j].push_back(a);
+        add(energy, force, a, b, d, r2);
+      }
+    }
+  }
+  std::vector<std::int32_t> nbr;
+  for (auto &row : rows) {
+    std::sort(row.begin(), row.end());
+    nbr.insert(nbr.end(), row.begin(), row.end());
+    off.push_back(static_cast<std::int32_t>(nbr.size()));
+  }
+  REQUIRE(!nbr.empty());
+  REQUIRE(cells.offsets() == off);
+  REQUIRE(cells.neighbours() == nbr);
+
+  double walked = 0.0;
+  std::vector<double> pull(3 * n, 0.0);
+  cells.forHalf(0, static_cast<std::int64_t>(n),
+                [&](std::int32_t i, std::int32_t j, double dx, double dy, double dz, double r2) {
+                  add(walked, pull, i, j, {dx, dy, dz}, r2);
+                });
+  REQUIRE(bits(walked) == bits(energy));
+  REQUIRE(pull == force);
+}
+
+} // namespace
+
+TEST_CASE("a stored list keeps exactly the pairs its own distance puts inside the search",
+          "[nlist][boundary]") {
+  using rgpot::nlist::Image;
+  setThreads("1");
+  // Whole shells of an fcc lattice lie on the search radius, and atoms
+  // carried off by whole cells land on either side of it in the last bits.
+  const double a = 3.6;
+  const double side = 4 * a;
+  const auto lattice = fcc(4, a);
+  const double cube[9] = {side, 0, 0, 0, side, 0, 0, 0, side};
+  const double sheared[9] = {side, 0, 0, a, side, 0, -a, a, side};
+  auto carry = [&](const double *cell) {
+    auto pos = lattice;
+    for (std::size_t k = 0; k < pos.size(); ++k) {
+      for (std::size_t v = 0; v < 3; ++v) {
+        pos[k] += cell[3 * v + k % 3] * static_cast<double>(static_cast<int>((k / 3 + 2 * v) % 7) - 3);
+      }
+    }
+    return pos;
+  };
+  const auto carried = carry(cube);
+  const auto carried_sheared = carry(sheared);
+  const double none = 0.0;
+  const double inf = std::numeric_limits<double>::infinity();
+  // The second and the fourth shell, and half the cell.
+  for (const double shell : {a, a * std::sqrt(2.0), 0.5 * side}) {
+    for (const double cutoff : {std::nextafter(shell, none), shell, std::nextafter(shell, inf)}) {
+      for (const auto &periodic :
+           {std::array<bool, 3>{true, true, true}, std::array<bool, 3>{true, true, false},
+            std::array<bool, 3>{false, true, false}}) {
+        INFO("cutoff " << cutoff << " open axes " << !periodic[0] << !periodic[1] << !periodic[2]);
+        rgpot::nlist::Spec spec;
+        spec.cutoff = cutoff;
+        spec.mode = rgpot::nlist::Mode::Stored;
+        spec.periodic = periodic;
+        for (const auto image : {Image::Round, Image::Half, Image::General}) {
+          spec.image = image;
+          checkStoredRows(lattice, cube, spec);
+          checkStoredRows(carried, cube, spec);
+        }
+        checkStoredRows(lattice, sheared, spec);
+        checkStoredRows(carried_sheared, sheared, spec);
+      }
+    }
+  }
+
+  // A cell shorter than twice the search on one side, where a partner is
+  // met through more than one image.
+  const auto slab = fccBlock(2, 4, 4, a);
+  const double thin[9] = {2 * a, 0, 0, 0, side, 0, 0, 0, side};
+  rgpot::nlist::Spec spec;
+  spec.cutoff = a * std::sqrt(2.0);
+  spec.mode = rgpot::nlist::Mode::Stored;
+  for (const auto image : {Image::Round, Image::Half, Image::General}) {
+    spec.image = image;
+    checkStoredRows(slab, thin, spec);
+  }
+
+  // Enough atoms for a team, which reads each row on its own.
+  const auto many = fcc(13, a);
+  const double wide = 13 * a;
+  const double large[9] = {wide, 0, 0, 0, wide, 0, 0, 0, wide};
+  spec.image = Image::Round;
+  spec.cutoff = a;
+  for (const char *threads : {"1", "4"}) {
+    setThreads(threads);
+    checkStoredRows(many, large, spec);
+  }
+  setThreads("");
+}
+
+TEST_CASE("a stored list of a nearly right-angled cell keeps no pair outside the search",
+          "[nlist][boundary]") {
+  // The search radius is the nearest shell of the unsheared crystal. The shear
+  // moves part of that shell out, and a distance that ignores it misses that.
+  const double a = 3.6;
+  const double tilt = 3.0e-11;
+  for (const int cells : {4, 13}) {
+    const double side = cells * a;
+    const double cell[9] = {side, tilt, tilt, tilt, side, tilt, tilt, tilt, side};
+    auto pos = fcc(cells, a);
+    for (std::size_t k = 0; k < pos.size(); k += 3) {
+      const double f[3] = {pos[k] / side, pos[k + 1] / side, pos[k + 2] / side};
+      for (std::size_t c = 0; c < 3; ++c) {
+        pos[k + c] = f[0] * cell[c] + f[1] * cell[3 + c] + f[2] * cell[6 + c];
+      }
+    }
+    rgpot::nlist::Spec spec;
+    spec.cutoff = a * std::sqrt(0.5);
+    spec.mode = rgpot::nlist::Mode::Stored;
+    // The larger crystal has enough atoms for a team.
+    for (const char *threads : {"1", "4"}) {
+      setThreads(threads);
+      INFO("cells " << cells << " threads " << threads);
+      checkStoredRows(pos, cell, spec);
+    }
+  }
+  setThreads("");
+}
+
+TEST_CASE("a stored list outlives a box whose images stay out of reach",
+          "[nlist][skin]") {
+  using rgpot::nlist::Image;
+  using rgpot::nlist::Mode;
+  setThreads("1");
+  const double a = 3.6;
+  const double side = 4 * a;
+  auto pos = fcc(4, a);
+  for (std::size_t k = 0; k < pos.size(); ++k) {
+    pos[k] += 0.05 * std::sin(1.7 * static_cast<double>(k));
+  }
+  const std::size_t n = pos.size() / 3;
+  rgpot::nlist::Spec spec;
+  spec.cutoff = 5.0;
+  spec.skin = 1.0;
+
+  // The next update of `warm`, against a list built for it alone.
+  auto check = [&](rgpot::nlist::Neighbours &warm, const std::array<double, 9> &box,
+                   bool reused) {
+    const auto builds = warm.builds();
+    const auto generation = warm.hasGeneration() ? warm.generation() : 0;
+    warm.update(pos.data(), n, box.data(), spec);
+    REQUIRE(warm.reused() == reused);
+    REQUIRE(warm.builds() == builds + (reused || spec.mode == Mode::Stream ? 0 : 1));
+    REQUIRE((warm.generation() == generation) == reused);
+    rgpot::nlist::Neighbours fresh;
+    fresh.update(pos.data(), n, box.data(), spec);
+    const Walks got = walk(warm, n, spec.cutoff);
+    const Walks want = walk(fresh, n, spec.cutoff);
+    REQUIRE(!want.half.empty());
+    REQUIRE(got.half == want.half);
+    REQUIRE(got.team == want.team);
+    REQUIRE(got.atom == want.atom);
+  };
+  auto jiggle = [&](double by) {
+    for (std::size_t k = 0; k < pos.size(); ++k) {
+      pos[k] += by * std::cos(0.9 * static_cast<double>(k));
+    }
+  };
+  auto cube = [](double x, double y, double z) {
+    return std::array<double, 9>{x, 0, 0, 0, y, 0, 0, 0, z};
+  };
+  const auto start = pos;
+
+  for (const auto image : {Image::Round, Image::Half, Image::General}) {
+    pos = start;
+    spec.image = image;
+    spec.mode = Mode::Stored;
+
+    // An open axis takes any length, alone or with a small move.
+    spec.periodic = {true, true, false};
+    rgpot::nlist::Neighbours slab;
+    check(slab, cube(side, side, side), false);
+    check(slab, cube(side, side, 3 * side), true);
+    check(slab, cube(side, side, 0.5 * side), true);
+    jiggle(0.1);
+    check(slab, cube(side, side, 2 * side), true);
+    // A periodic edge that images cross does not.
+    check(slab, cube(1.01 * side, side, 2 * side), false);
+    check(slab, cube(1.01 * side, side, side), true);
+    jiggle(0.6);
+    check(slab, cube(1.01 * side, side, 2 * side), false);
+
+    // Every axis periodic, in a box padded around the atoms.
+    spec.periodic = {true, true, true};
+    rgpot::nlist::Neighbours cluster;
+    const double pad = side + 12.0;
+    check(cluster, cube(pad, pad, pad), false);
+    check(cluster, cube(pad + 0.3, pad - 0.2, pad + 7.0), true);
+    jiggle(0.1);
+    check(cluster, cube(pad, pad + 1.0, pad), true);
+    // An image comes inside the search, and then leaves it again. A list
+    // that holds pairs through an image serves the longer box too.
+    check(cluster, cube(pad, pad, side + 1.5), false);
+    check(cluster, cube(pad, pad, pad), true);
+    check(cluster, cube(pad, pad, side + 1.5), false);
+    // An atom carried off by a cell of the new box has not moved.
+    check(cluster, cube(pad, pad, pad), true);
+    pos[0] += pad;
+    check(cluster, cube(pad, pad, pad), true);
+    pos[0] -= pad;
+
+    // A stream reads the bins of the old box only for the same atoms.
+    spec.mode = Mode::Stream;
+    rgpot::nlist::Neighbours stream;
+    check(stream, cube(pad, pad, pad), false);
+    check(stream, cube(pad, pad, pad + 2.0), true);
+    jiggle(0.1);
+    check(stream, cube(pad, pad, pad), false);
+  }
+
+  // A sheared slab: the open vector may take any direction.
+  pos = start;
+  spec.image = Image::Round;
+  spec.mode = Mode::Stored;
+  spec.periodic = {true, true, false};
+  rgpot::nlist::Neighbours sheared;
+  check(sheared, {side, 0, 0, a, side, 0, 0, 0, side}, false);
+  check(sheared, {side, 0, 0, a, side, 0, 0, 0, 4 * side}, true);
+  check(sheared, {side, 0, 0, a, side, 0, a, -a, 2 * side}, true);
+  check(sheared, {side, 0, 0, 2 * a, side, 0, a, -a, 2 * side}, false);
+  // A box the search refuses leaves the list as it was.
+  const std::array<double, 9> flat{side, 0, 0, 2 * a, side, 0, 0, 0, 0};
+  REQUIRE_THROWS_AS(sheared.update(pos.data(), n, flat.data(), spec), std::invalid_argument);
+  check(sheared, {side, 0, 0, 2 * a, side, 0, a, -a, 2 * side}, true);
+  setThreads("");
 }

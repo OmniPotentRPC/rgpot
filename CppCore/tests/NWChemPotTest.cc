@@ -273,3 +273,19 @@ TEST_CASE("NWChemPot water B3LYP/6-31G* when real engine present",
   REQUIRE(e1 != 0.0);
   REQUIRE(e2 != 0.0);
 }
+
+TEST_CASE("NWChemPot keys its results by its parameters", "[nwchem][cache]") {
+  capnp::MallocMessageBuilder message;
+  auto params = message.initRoot<::NWChemParams>();
+  params.setCharge(0);
+  rgpot::NWChemPot pot(params.asReader());
+  const auto neutral = pot.paramsKey();
+  REQUIRE(neutral != 0);
+  params.setCharge(1);
+  (void)pot.setParams(params.asReader());
+  const auto cation = pot.paramsKey();
+  CHECK(cation != neutral);
+  params.setBasis("6-31g*");
+  (void)pot.setParams(params.asReader());
+  CHECK(pot.paramsKey() != cation);
+}

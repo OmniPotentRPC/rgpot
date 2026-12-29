@@ -30,7 +30,7 @@
 use std::os::raw::c_void;
 use std::ptr::NonNull;
 
-use crate::eindir::{rgpot_potential_free_eindir, rgpot_potential_new_eindir};
+use crate::eindir::{new_handle, rgpot_potential_free_eindir};
 use crate::status::rgpot_status_t;
 use crate::types::{rgpot_force_input_t, rgpot_force_out_t, rgpot_stress_out_t};
 
@@ -77,26 +77,21 @@ unsafe impl Send for PotentialImpl {}
 
 impl PotentialImpl {
     /// Create a new potential from a callback, user data, and optional destructor.
-    #[allow(clippy::not_unsafe_ptr_arg_deref)]
     pub fn new(
         callback: PotentialCallback,
         user_data: *mut c_void,
         free_fn: Option<FreeFn>,
     ) -> Self {
-        let handle = unsafe {
-            rgpot_potential_new_eindir(
+        Self {
+            handle: new_handle(
                 callback,
                 user_data,
                 free_fn,
-                0,
-                std::ptr::null(),
-                std::ptr::null(),
-                std::ptr::null(),
-                std::ptr::null(),
-            )
-        };
-        Self {
-            handle: NonNull::new(handle).expect("zero-atom potential allocation failed"),
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+                [0.0; 9],
+            ),
         }
     }
 

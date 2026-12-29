@@ -296,7 +296,7 @@ def _pinned(tmp: Path) -> Path:
     pin = L.read_pin(ROOT)
     try:
         schema, common = L.fetch_pinned(pin)
-    except (OSError, subprocess.CalledProcessError) as exc:
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         if os.environ.get("CI"):
             raise
         raise unittest.SkipTest(f"cannot fetch {pin.url} at {pin.revision}: {exc}") from exc

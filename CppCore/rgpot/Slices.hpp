@@ -179,6 +179,11 @@ namespace detail {
 [[nodiscard]] int teamFor(int wanted) noexcept;
 /// Counts a region for teamsOpened.
 void countTeam() noexcept;
+#if defined(__MINGW32__) && defined(_OPENMP) && _OPENMP >= 201511
+/// Records the calling OpenMP worker so process exit waits for detached
+/// libgomp threads to finish winpthreads teardown.
+void trackOpenmpWorker() noexcept;
+#endif
 
 #if defined(RGPOT_GOMP_TSAN)
 /// libgomp's uninstrumented fork does not give TSan a happens-before edge.
@@ -248,6 +253,11 @@ template <typename Body> void forEachSlice(int nslices, Body &&body) {
 #endif
 #pragma omp parallel num_threads(request)
     {
+#if defined(__MINGW32__) && _OPENMP >= 201511
+      if (omp_get_thread_num() > 0 || omp_get_level() > 1) {
+        detail::trackOpenmpWorker();
+      }
+#endif
 #if defined(RGPOT_TSAN_ACTIVE)
 #pragma omp master
       tsan_fork_epoch.fetch_add(1, std::memory_order_acq_rel);
@@ -317,6 +327,11 @@ void forEachSlicePhase(int nphases, int nslices, Body &&body) {
 #endif
 #pragma omp parallel num_threads(request)
     {
+#if defined(__MINGW32__) && _OPENMP >= 201511
+      if (omp_get_thread_num() > 0 || omp_get_level() > 1) {
+        detail::trackOpenmpWorker();
+      }
+#endif
 #if defined(RGPOT_TSAN_ACTIVE)
 #pragma omp master
       tsan_fork_epoch.fetch_add(1, std::memory_order_acq_rel);
@@ -400,6 +415,11 @@ template <typename Body>
 #endif
 #pragma omp parallel num_threads(nranks)
   {
+#if defined(__MINGW32__) && _OPENMP >= 201511
+    if (omp_get_thread_num() > 0 || omp_get_level() > 1) {
+      detail::trackOpenmpWorker();
+    }
+#endif
 #if defined(RGPOT_TSAN_ACTIVE)
 #pragma omp master
     tsan_fork_epoch.fetch_add(1, std::memory_order_acq_rel);

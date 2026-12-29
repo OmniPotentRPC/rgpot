@@ -32,7 +32,7 @@ exclude_path = [
 exclude = [
   "localhost",
   "127.0.0.1",
-  "0.0.0.0",
+  '0\.0\.0\.0',
   "example.com",
   # Forward-looking towncrier / release anchors (valid only after cut).
   "github.com/OmniPotentRPC/rgpot/issues/",
@@ -45,6 +45,18 @@ exclude = [
   # with 403 for non-browser clients. The patterns are this paper only.
   'doi\.org/10\.1002/jcc\.20495',
   'onlinelibrary\.wiley\.com/doi/(?:abs/|full/|pdf/)?10\.1002/jcc\.20495',
+  # AIP answers this one DOI, and the pubs.aip.org page it redirects to,
+  # with 403 for non-browser clients.
+  'doi\.org/10\.1063/5\.0304911',
+  'pubs\.aip\.org/jcp/article/164/6/064113/3379260',
+  # doi.org redirects these ORCA DOIs to Wiley and AIP pages that answer
+  # non-browser clients with 403.
+  'doi\.org/10\.1002/wcms\.1606',
+  'doi\.org/10\.1002/wcms\.70019',
+  'doi\.org/10\.1002/wcms\.81(?:$|[^0-9])',
+  'wires\.onlinelibrary\.wiley\.com/doi/10\.1002/wcms\.(?:1606|70019|81(?:$|[^0-9]))',
+  'doi\.org/10\.1063/5\.0004608',
+  'pubs\.aip\.org/jcp/article/152/22/224108/1061982',
 ]
 
 include_mail = false

@@ -16,7 +16,7 @@ jobs:
       uses: ./.github/actions/restore-ci-tools
       with:
         artifact-name: ${{ env.CI_TOOLS_ARTIFACT }}
-    - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+    - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
       with:
         activate-environment: true
         cache: true
@@ -35,9 +35,10 @@ jobs:
       name: Cog bump dry-run (workflow_dispatch)
       run: potctl ci cog-bump-dry-run --bump ${{ inputs.bump }}
     - name: Cog check (commits after the baseline)
-      run: potctl ci cog-check --from d971c8ac243d126a9f86562901b8ab103df6fc83
+      run: potctl ci cog-check --from 5185e13da3a0fa531ed1322ac66b156a8fd122dc
     timeout-minutes: 10
   tools:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,6 +68,11 @@ on:
     - .github/workflows/release-prepare.yml
     - .github/actions/**
     - ci/gha/**
+    types:
+    - opened
+    - synchronize
+    - reopened
+    - closed
   workflow_dispatch:
     inputs:
       bump:

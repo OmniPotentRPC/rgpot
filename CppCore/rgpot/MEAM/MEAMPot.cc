@@ -16,7 +16,10 @@
 
 #include "rgpot/MEAM/MEAMReader.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/ClosedInput.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/MultiImage.hpp"
+#include "rgpot/nlist/ReducedCell.hpp"
 #include "rgpot/stress.hpp"
 
 namespace rgpot {
@@ -166,8 +169,16 @@ void build_list(const double *pos, std::size_t n, const double *box,
                 bool periodic, double radius, FullList *list) {
   std::vector<Point> pts;
   pts.reserve(n);
+  nlist::ReducedCell reduced;
   if (periodic) {
     reject_singular_cell(box);
+    // The list keeps vectors and atoms, not images, so it can be built in
+    // the vectors that need the fewest of them.
+    reduced = nlist::reduceCell(box, {true, true, true});
+    if (reduced.refused) {
+      bad(nlist::kRefusedCell);
+    }
+    box = reduced.box.data();
     double inv[9];
     static_cast<void>(nlist::detail::invertColumns(box, inv));
     double pad[3];
@@ -180,6 +191,12 @@ void build_list(const double *pos, std::size_t n, const double *box,
         bad("periodic image count is too large for the cell");
       }
       extent[k] = static_cast<int>(e);
+    }
+    // A cell that is small on every side stays below the limit per axis and
+    // would still make millions of points for each atom.
+    if (reduced.images(radius) >
+        static_cast<double>(nlist::detail::kMaxImageCount)) {
+      bad("periodic image count is too large for the cell");
     }
     for (std::size_t a = 0; a < n; ++a) {
       double f[3];
@@ -382,6 +399,14 @@ void MEAMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (in.nAtoms > 0 && out->F == nullptr) {
     bad("null force buffer");
   }
+  if (m_periodic) {
+    const nlist::ClosedInput closed(in, m_model.screening_radius());
+    if (closed.changed()) {
+      forceImpl(closed.get(), out);
+      clearStress(out);
+      return;
+    }
+  }
   if (in.nAtoms > 0 && m_periodic && in.box != nullptr) {
     reject_singular_cell(in.box);
   }
@@ -399,6 +424,7 @@ void MEAMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
       (in.box == nullptr && (m_periodic || m_stress))) {
     bad("null input buffer");
   }
+  requireFinitePositions(in, "MEAMPot");
 
   const MEAMModel &m = m_model;
   const int ne = static_cast<int>(m.size());
@@ -440,6 +466,8 @@ void MEAMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
 
   FullList list;
   build_list(in.pos, n, in.box, m_periodic, m.screening_radius(), &list);
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, m_periodic ? in.box : nullptr,
+                              "MEAM: the force is undefined for coincident atoms");
 
   // Pairs, their screening and the radial cutoff.
   std::vector<Bond> bonds;

@@ -23,6 +23,12 @@ engines_rgpot = declare_dependency(
     link_with: rgpot,
     dependencies: _rgpot_consumer_deps + _rgpot_openmp_consumer,
 )
+# A loadable plugin links the shared umbrella, which a static build also
+# builds, so that it does not embed a private Neighbours generation counter.
+engines_rgpot_plugin = declare_dependency(
+    link_with: rgpot_plugin_umbrella,
+    dependencies: _rgpot_consumer_deps + _rgpot_openmp_consumer,
+)
 # lj_eval and pot_spec build in-tree potentials, which are C++ classes. A
 # Windows DLL exports the C ABI (RGPOT_API) and only a few C++ members, and
 # its import library would define those beside the archives. So there
@@ -30,9 +36,10 @@ engines_rgpot = declare_dependency(
 # made of in place of the DLL, and RGPOT_STATIC.
 engines_cxx_args = []
 engines_rgpot_cxx = engines_rgpot
+engines_rgpot_cxx_plugin = engines_rgpot_plugin
 if host_system == 'windows'
     engines_cxx_args = ['-DRGPOT_STATIC']
-    _engines_leaf_deps = _deps_sans_core + [vesin_dep] + fortran_rt_deps
+    _engines_leaf_deps = _deps_sans_core + fortran_rt_deps
     if _rpc_stack
         # CPMDPot references schema data supplied by this archive.
         _engines_leaf_deps += [ptlrpc_dep]
@@ -42,6 +49,7 @@ if host_system == 'windows'
         dependencies: _engines_leaf_deps,
         compile_args: engines_cxx_args,
     )
+    engines_rgpot_cxx_plugin = engines_rgpot_cxx
 endif
 python3_runner = find_program('python3', required: true)
 engine_exports_script = files('../scripts/check_engine_exports.py')
@@ -176,23 +184,32 @@ if potlibc_dep.found()
     )
 endif
 
+# Potential.hpp reaches rocksdb/db.h when the result cache is on.
+engines_cache_hdr_deps = []
+if is_variable('rocksdb_dep')
+    engines_cache_hdr_deps += rocksdb_dep.partial_dependency(
+        compile_args: true,
+        includes: true,
+    )
+endif
+
 lj_lib = static_library(
     'rgpot_lj_eval',
     files('lj_eval.cpp'),
     include_directories: [engines_inc, rgpot_inc],
     # LJPot.hpp reaches fmt through base_types.hpp unless pure_lib.
-    dependencies: [dl_dep] + (has_fmt ? [fmt_dep] : []),
+    dependencies: [dl_dep] + engines_cache_hdr_deps + (has_fmt ? [fmt_dep] : []),
     cpp_args: rgpot_consumer_args + engines_cxx_args,
     pic: true,
 )
 lj_dep = declare_dependency(
     link_with: lj_lib,
     include_directories: [engines_inc, rgpot_inc],
-    dependencies: has_fmt ? [fmt_dep] : [],
+    dependencies: engines_cache_hdr_deps + (has_fmt ? [fmt_dep] : []),
 )
 
 # pot_spec.cpp reaches fmt through base_types.hpp unless pure_lib.
-pot_spec_deps = has_fmt ? [fmt_dep] : []
+pot_spec_deps = engines_cache_hdr_deps + (has_fmt ? [fmt_dep] : [])
 if dl_dep.found()
     pot_spec_deps += [dl_dep]
 endif
@@ -230,6 +247,7 @@ if mdi_enabled
             engines_rgpot_cxx,
         ],
         install: not meson.is_subproject(),
+        install_rpath: _rgpot_bin_rpath,
     )
 endif
 rgpot_eval = executable(
@@ -261,6 +279,7 @@ if has_ipi
         files('rgpot_ipi_driver.cpp'),
         dependencies: [pot_spec_dep, engines_rgpot_cxx],
         install: not meson.is_subproject(),
+        install_rpath: _rgpot_bin_rpath,
     )
     # Not a meson test: the timings in docs/orgmode/howto/ipi.org come from it.
     executable(
@@ -278,13 +297,19 @@ rgpot_lj = executable(
     include_directories: rgpot_inc,
     cpp_args: rgpot_consumer_args,
     install: not meson.is_subproject(),
+    install_rpath: _rgpot_bin_rpath,
 )
 test(
     'lj_eval',
     executable(
         'test_lj_eval',
         files('test_lj_eval.cpp'),
-        dependencies: [lj_dep, engines_rgpot_cxx, mingw_omp_join_dep],
+        dependencies: [
+            lj_dep,
+            pot_spec_dep,
+            engines_rgpot_cxx,
+            mingw_omp_join_dep,
+        ],
         cpp_args: rgpot_consumer_args,
     ),
     timeout: 60,
@@ -369,10 +394,11 @@ endif
 lj_engine = shared_library(
     'lj_engine',
     [files('lj_engine.cpp'), engine_abi_stamp_source],
-    dependencies: [lj_dep, engines_rgpot_cxx],
+    dependencies: [lj_dep, engines_rgpot_cxx_plugin],
     include_directories: rgpot_inc,
     cpp_args: rgpot_consumer_args + ['-DRGPOT_ENGINE_BUILD'],
     install: not meson.is_subproject(),
+    install_rpath: _rgpot_lib_rpath,
 )
 standalone_engine_plugins = [lj_engine]
 if potlibc_dep.found()
@@ -390,6 +416,7 @@ test(
         cpp_args: rgpot_consumer_args,
     ),
     args: [lj_engine.full_path()],
+    depends: lj_engine,
     timeout: 60,
 )
 
@@ -483,6 +510,7 @@ if has_ipi and python3_engines.found()
                 files('ipi/test_ipi_driver.py'),
             ],
             env: ipi_env,
+            depends: rgpot_ipi_driver,
             workdir: meson.current_build_dir(),
             timeout: 600,
         )
@@ -508,6 +536,7 @@ if lammps_opt.allowed() and python3_engines.found()
     endif
     if lammps_py.returncode() == 0
         lammps_args = [rgpot_lj.full_path()]
+        lammps_targets = [rgpot_lj]
         lammps_src = get_option('lammps_src')
         if lammps_src != ''
             # -DLAMMPS_SMALLBIG matches the default LAMMPS integer layout.
@@ -540,7 +569,7 @@ if lammps_opt.allowed() and python3_engines.found()
             pair_plugin = shared_library(
                 'pair_rgpot',
                 files('lammps/pair_rgpot.cpp'),
-                dependencies: [lj_dep, pot_spec_dep, engines_rgpot_cxx] + (
+                dependencies: [lj_dep, pot_spec_dep, engines_rgpot_cxx_plugin] + (
                     lammps_dep.found() ? [lammps_dep] : []
                 ),
                 include_directories: include_directories(
@@ -557,6 +586,7 @@ if lammps_opt.allowed() and python3_engines.found()
             )
             if lammps_exe != ''
                 lammps_args += [pair_plugin.full_path(), lammps_exe]
+                lammps_targets += pair_plugin
                 lammps_pytest = run_command(
                     python3_engines,
                     '-c',
@@ -599,6 +629,7 @@ if lammps_opt.allowed() and python3_engines.found()
                             files('lammps/test_pair_rgpot.py'),
                         ],
                         env: pair_env,
+                        depends: [pair_plugin, rgpot_eval, lj_engine],
                         workdir: meson.current_build_dir(),
                         timeout: 900,
                     )
@@ -613,6 +644,7 @@ if lammps_opt.allowed() and python3_engines.found()
             'lammps_lj',
             python3_engines,
             args: [files('lammps/run_lammps.py')] + lammps_args,
+            depends: lammps_targets,
             timeout: 180,
         )
     endif
@@ -636,10 +668,11 @@ if plumed_opt.allowed()
         plumed_lib = shared_library(
             'RgpotPlumed',
             files('plumed/RgpotColvar.cpp'),
-            dependencies: plumed_link + [pot_spec_dep, engines_rgpot_cxx],
+            dependencies: plumed_link + [pot_spec_dep, engines_rgpot_cxx_plugin],
             include_directories: [engines_inc, rgpot_inc],
             name_prefix: 'lib',
             install: not meson.is_subproject(),
+            install_rpath: _rgpot_lib_rpath,
         )
         plumed_exe = find_program('plumed', required: false)
         if python3_engines.found() and plumed_exe.found()
@@ -668,6 +701,10 @@ if plumed_opt.allowed()
                     name,
                     python3_engines,
                     args: [plumed_script] + head + tail,
+                    depends: [plumed_lib, rgpot_lj, rgpot, potlibc_spec_fixture],
+                    env: {
+                        'RGPOT_POTLIBC_ENGINE': potlibc_spec_fixture.full_path(),
+                    },
                     workdir: meson.current_build_dir(),
                     timeout: 600,
                 )
@@ -695,6 +732,7 @@ if gromacs_opt.allowed()
                 meson.current_build_dir() / 'gromacs-work',
                 rgpot_eval.full_path(),
             ],
+            depends: [rgpot_lj, plumed_lib, rgpot_eval],
             timeout: 300,
         )
     elif gromacs_opt.enabled()
@@ -886,6 +924,7 @@ test(
     'abi_symbols',
     abi_python,
     args: [abi_script, rgpot.full_path(), abi_baselines],
+    depends: rgpot,
     timeout: 30,
 )
 # abi_symbols above reads only the kind of librgpot this build makes. A
@@ -960,6 +999,7 @@ if openmm_opt.allowed() and python3_engines.found()
             'openmm_lj',
             python3_engines,
             args: [files('openmm/run_openmm.py'), rgpot_lj.full_path()],
+            depends: rgpot_lj,
             timeout: 120,
         )
     endif
@@ -974,10 +1014,11 @@ endif
 native_lj_engine = shared_library(
     'native_lj_engine',
     [files('native_lj_engine.cpp'), engine_abi_stamp_source],
-    dependencies: [lj_dep, engines_rgpot_cxx],
+    dependencies: [lj_dep, engines_rgpot_cxx_plugin],
     include_directories: rgpot_inc,
     cpp_args: rgpot_consumer_args + ['-DRGPOT_ENGINE_BUILD'],
     install: not meson.is_subproject(),
+    install_rpath: _rgpot_lib_rpath,
 )
 standalone_engine_plugins += native_lj_engine
 # Loads liblj_engine.dll and libnative_lj_engine.dll, which import
@@ -989,7 +1030,16 @@ external_pot_test = executable(
     include_directories: rgpot_inc,
     cpp_args: rgpot_consumer_args,
 )
+not_finite_engine = shared_library(
+    'not_finite_engine',
+    [files('not_finite_engine.c'), engine_abi_stamp_source],
+    include_directories: rgpot_inc,
+    c_args: rgpot_consumer_args + ['-DRGPOT_ENGINE_BUILD'],
+    cpp_args: rgpot_consumer_args + ['-DRGPOT_ENGINE_BUILD'],
+    install: false,
+)
 external_env = environment()
+external_targets = [lj_engine, native_lj_engine, not_finite_engine]
 if openmm_opt.allowed() and python3_engines.found()
     _openmm_where = run_command(
         python3_engines,
@@ -1031,11 +1081,13 @@ if openmm_opt.allowed() and python3_engines.found()
                     engine_abi_stamp_source,
                 ],
                 link_with: openmm_session_lib,
-                dependencies: [openmm_lib, engines_rgpot],
+                dependencies: [openmm_lib, engines_rgpot_plugin],
                 include_directories: [rgpot_inc, openmm_inc],
                 cpp_args: rgpot_consumer_args + ['-DRGPOT_ENGINE_BUILD'],
                 build_rpath: openmm_libdir,
-                install_rpath: openmm_libdir,
+                install_rpath: ':'.join([_rgpot_lib_rpath, openmm_libdir]).strip(
+                    ':',
+                ),
                 install: not meson.is_subproject(),
                 # OpenMM platforms keep CUDA and OpenCL contexts and loaded
                 # plugins alive; a dlclose of the engine must not unmap them.
@@ -1045,6 +1097,7 @@ if openmm_opt.allowed() and python3_engines.found()
             )
             standalone_engine_plugins += openmm_engine
             external_env.set('RGPOT_OPENMM_ENGINE', openmm_engine.full_path())
+            external_targets += openmm_engine
             external_env.set('OPENMM_PLUGIN_DIR', openmm_libdir / 'plugins')
             openmm_session_test = executable(
                 'test_openmm_session',
@@ -1059,6 +1112,7 @@ if openmm_opt.allowed() and python3_engines.found()
                 'openmm_session',
                 openmm_session_test,
                 env: external_env,
+                depends: openmm_engine,
                 timeout: 120,
             )
             openmm_session_review_test = executable(
@@ -1087,12 +1141,13 @@ if openmm_opt.allowed() and python3_engines.found()
                 openmm_analytic_test,
                 args: [openmm_engine.full_path()],
                 env: external_env,
+                depends: openmm_engine,
                 timeout: 300,
             )
             openmm_abi_test = executable(
                 'test_openmm_abi',
                 files('openmm/test_openmm_abi.cpp'),
-                dependencies: [openmm_lib, engines_rgpot],
+                dependencies: [openmm_lib, engines_rgpot, thread_dep],
                 include_directories: [rgpot_inc, openmm_inc],
                 cpp_args: rgpot_consumer_args,
                 build_rpath: openmm_libdir,
@@ -1102,6 +1157,7 @@ if openmm_opt.allowed() and python3_engines.found()
                 openmm_abi_test,
                 args: [openmm_engine.full_path()],
                 env: external_env,
+                depends: openmm_engine,
                 timeout: 120,
             )
             if have_nblib_engine
@@ -1121,6 +1177,7 @@ if openmm_opt.allowed() and python3_engines.found()
                         openmm_engine.full_path(),
                     ],
                     env: external_env,
+                    depends: [nblib_engine, openmm_engine],
                     timeout: 300,
                 )
                 engine_analytic = executable(
@@ -1143,6 +1200,7 @@ if openmm_opt.allowed() and python3_engines.found()
                         openmm_engine.full_path(),
                     ],
                     env: external_env,
+                    depends: [nblib_engine, openmm_engine],
                     timeout: 600,
                 )
             endif
@@ -1155,12 +1213,15 @@ if openmm_opt.allowed() and python3_engines.found()
                 'wall-multi-bounce',
                 'off-plane-force',
                 'openmm-constraints',
+                'nve-velocity-verlet',
+                'nve-constraints',
             ]
                 test(
                     'openmm_review_' + review_case,
                     openmm_session_review_test,
                     args: [review_case],
                     env: external_env,
+                    depends: openmm_engine,
                     timeout: 180,
                 )
             endforeach
@@ -1170,8 +1231,13 @@ endif
 test(
     'external_potentials',
     external_pot_test,
-    args: [lj_engine.full_path(), native_lj_engine.full_path()],
+    args: [
+        lj_engine.full_path(),
+        native_lj_engine.full_path(),
+        not_finite_engine.full_path(),
+    ],
     env: external_env,
+    depends: external_targets,
     timeout: 120,
 )
 standalone_engine_paths = []
@@ -1262,6 +1328,39 @@ if (
             timeout: 900,
         )
     endif
+    # The fixed Gaussian-process model, over the stand-in for libgpridge. The
+    # test writes a GprParams message, so the crate compiles the schema, and
+    # that takes the capnp program.
+    if (
+        get_option('with_tests')
+        and _rpc_stack
+        and find_program('capnp', required: false).found()
+    )
+        test(
+            'gpr_model_engine_rust_loader',
+            engine_test_cargo,
+            args: [
+                'test',
+                '--locked',
+                '--manifest-path',
+                project_root / 'rgpot-core' / 'Cargo.toml',
+                '--target-dir',
+                meson.project_build_root() / 'cargo-engine-test-target',
+                '--features',
+                'engine,schema',
+                '--test',
+                'gpr_model_engine',
+                '--',
+                '--ignored',
+            ],
+            env: {
+                'GPRIDGE_LIBRARY': gpridge_fake_paths['RGPOT_GPRIDGE_FAKE'],
+                'RGPOT_TEST_GPR_MODEL_ENGINE': gpr_model_engine.full_path(),
+            },
+            depends: [gpr_model_engine] + gpridge_fakes,
+            timeout: 900,
+        )
+    endif
 endif
 
 # Optional header for gromacs_unit_reference. A conda or pip prefix has an
@@ -1327,5 +1426,31 @@ if gromacs_unit_ready
             cpp_args: rgpot_consumer_args,
         ),
         timeout: 30,
+    )
+endif
+
+# CxxSoversion also checks the plugins here, which link librgpot, for a
+# private copy of the Neighbours generation counter.
+if is_variable('cxx_soversion_args')
+    if host_system != 'windows'
+        foreach _plugin_name : [
+            'lj_engine',
+            'native_lj_engine',
+            'openmm_engine',
+            'pair_plugin',
+            'plumed_lib',
+        ]
+            if is_variable(_plugin_name)
+                _plugin = get_variable(_plugin_name)
+                cxx_soversion_args += [_plugin.full_path()]
+                cxx_soversion_depends += [_plugin]
+            endif
+        endforeach
+    endif
+    test(
+        'CxxSoversion',
+        cxx_soversion_prog,
+        args: cxx_soversion_args + ['--exe-wrapper'] + exe_wrapper_args,
+        depends: cxx_soversion_depends,
     )
 endif

@@ -8,7 +8,9 @@
 #include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/ExternalPot/md_units.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
-#include "rgpot/nlist/detail/OrthorhombicCell.hpp"
+#include "rgpot/detail/EngineNote.hpp"
+#include "rgpot/nlist/ClosedInput.hpp"
+#include "rgpot/nlist/detail/SkewCell.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/MDSession/ProjectedLangevin.hpp"
 #include "rgpot/engine_c_abi.h"
@@ -63,6 +65,7 @@ using EngineForce = int (*)(RgpotEnginePot *, long, const double *, const int *,
                             rgpot_engine_coord_transform, void *);
 using NativeForce = int (*)(void *, long, const double *, const int *, double *,
                             double *, double *, const double *);
+using EngineLastError = size_t (*)(const RgpotEnginePot *, char *, size_t);
 
 void require_lj(const ExternalLjConfig &config) {
   const auto usable = [](double v) { return v > 0.0 && std::isfinite(v); };
@@ -197,6 +200,7 @@ struct Loaded {
   EngineDestroy destroy = nullptr;
   EngineForce force = nullptr;
   NativeForce native = nullptr;
+  EngineLastError last_error = nullptr;
   RgpotEnginePot *pot = nullptr;
 
   ~Loaded() {
@@ -211,12 +215,13 @@ struct Loaded {
   Loaded(Loaded &&other) noexcept
       : library(std::move(other.library)), anchor(other.anchor),
         create(other.create), destroy(other.destroy), force(other.force),
-        native(other.native), pot(other.pot) {
+        native(other.native), last_error(other.last_error), pot(other.pot) {
     other.anchor = nullptr;
     other.create = nullptr;
     other.destroy = nullptr;
     other.force = nullptr;
     other.native = nullptr;
+    other.last_error = nullptr;
     other.pot = nullptr;
   }
   Loaded &operator=(Loaded &&other) noexcept {
@@ -230,12 +235,14 @@ struct Loaded {
       destroy = other.destroy;
       force = other.force;
       native = other.native;
+      last_error = other.last_error;
       pot = other.pot;
       other.anchor = nullptr;
       other.create = nullptr;
       other.destroy = nullptr;
       other.force = nullptr;
       other.native = nullptr;
+      other.last_error = nullptr;
       other.pot = nullptr;
     }
     return *this;
@@ -417,6 +424,8 @@ void bind_symbols(Loaded &loaded, bool native) {
   } else {
     loaded.force = dyn::loadSym<EngineForce>(as_dyn(handle), "rgpot_engine_force");
   }
+  loaded.last_error =
+      dyn::loadSym<EngineLastError>(as_dyn(handle), "rgpot_engine_last_error");
 }
 
 bool have_symbols(const Loaded &loaded, bool native) {
@@ -507,6 +516,31 @@ void create_engine(Loaded &loaded, const void *config, size_t bytes) {
   }
 }
 
+// Two atoms on one point can give NaN with status 0. A NaN compares false with
+// every threshold, so a host would go on with it.
+void require_finite(const ForceOut &out, size_t n_atoms) {
+  if (!std::isfinite(out.energy)) {
+    throw std::runtime_error("the engine energy is not finite");
+  }
+  for (size_t i = 0; i < 3 * n_atoms; ++i) {
+    if (!std::isfinite(out.F[i])) {
+      throw std::runtime_error("the engine force on atom " +
+                               std::to_string(i / 3) + " is not finite");
+    }
+  }
+}
+
+// The function that failed and, when the engine exports its last error, why.
+[[noreturn]] void throw_refused(const Loaded &loaded, const char *function) {
+  std::string message = std::string(function) + " failed";
+  char reason[512] = {};
+  if (loaded.last_error != nullptr &&
+      loaded.last_error(loaded.pot, reason, sizeof(reason)) > 0) {
+    message += std::string(": ") + reason;
+  }
+  throw std::runtime_error(message);
+}
+
 void check_geometry(const ForceInput &in, const ForceOut *out) {
   if (out == nullptr || out->F == nullptr || in.box == nullptr ||
       (in.nAtoms > 0 && (in.pos == nullptr || in.atmnrs == nullptr))) {
@@ -514,115 +548,35 @@ void check_geometry(const ForceInput &in, const ForceOut *out) {
   }
 }
 
-double cell_determinant(const double box[9]) {
-  return box[0] * (box[4] * box[8] - box[5] * box[7]) -
-         box[1] * (box[3] * box[8] - box[5] * box[6]) +
-         box[2] * (box[3] * box[7] - box[4] * box[6]);
-}
-
-// Bound on |det| after each row is scaled to unit Euclidean length.
-//
-// The unnormalized expansion is bounded by 32 * eps * n0 * n1 * n2, where
-// n0, n1, n2 are the Euclidean row norms and eps is
-// numeric_limits<double>::epsilon(). Each of the six triple products is at
-// most that product N, so their absolute sum is at most 6N. One product is
-// rounded five times. With unit roundoff u = eps/2 the forward error is at
-// most gamma_5 * 6N, and gamma_5 * 6 is less than 16 * eps. A rank-1 row
-// stored as a rounded scalar multiple, or a rank-2 row stored as a rounded
-// combination of the other two, perturbs at most nine entries. One entry
-// moves the determinant by at most 2*u*N, and nine entries are 9 * eps * N.
-// The expansion and the perturbations together are under 25 * eps * N. The
-// factor 32 leaves margin over that sum. Dividing each row by its norm
-// makes N equal to 1, so the bound on the normalized determinant is
-// 32 * eps. The same residual that the unnormalized test meant to catch is
-// then independent of a uniform scale.
-//
-// Each row is divided by its largest absolute entry before the hypotenuse,
-// so a finite row of size 1e200 does not overflow the norm. A zero row, or
-// a scale that is not finite, returns a quiet NaN.
-constexpr double k_normalized_bound =
-    32.0 * std::numeric_limits<double>::epsilon();
-
-double row_normalized_det(const double box[9]) {
-  double rows[9];
-  for (int row = 0; row < 3; ++row) {
-    const int b = 3 * row;
-    const double maxabs =
-        std::max(std::abs(box[b]),
-                 std::max(std::abs(box[b + 1]), std::abs(box[b + 2])));
-    if (!(maxabs > 0.0) || !std::isfinite(maxabs)) {
-      return std::numeric_limits<double>::quiet_NaN();
-    }
-    const double x = box[b] / maxabs;
-    const double y = box[b + 1] / maxabs;
-    const double z = box[b + 2] / maxabs;
-    const double norm = std::hypot(x, y, z);
-    if (!(norm > 0.0) || !std::isfinite(norm)) {
-      return std::numeric_limits<double>::quiet_NaN();
-    }
-    rows[b] = x / norm;
-    rows[b + 1] = y / norm;
-    rows[b + 2] = z / norm;
-  }
-  return cell_determinant(rows);
-}
-
-// Largest sum of absolute values in a row. An overflowing sum is infinite.
-double cell_inf_norm(const double box[9]) {
-  double norm = 0.0;
-  for (int row = 0; row < 3; ++row) {
-    const int b = 3 * row;
-    const double sum =
-        (std::abs(box[b]) + std::abs(box[b + 1])) + std::abs(box[b + 2]);
-    if (sum > norm) {
-      norm = sum;
-    }
-  }
-  return norm;
-}
-
-bool zero_row(const double box[9]) {
-  for (int row = 0; row < 3; ++row) {
-    const int b = 3 * row;
-    if (std::hypot(box[b], box[b + 1], box[b + 2]) == 0.0) {
-      return true;
-    }
-  }
-  return false;
-}
-
 // Two or more atoms are checked here, before the neighbour list and before
 // a native engine. Fewer than two atoms returns before any of the throws.
-// The function throws in four places.
+// The accept or reject decision is nlist::detail::singularSkewGate.
+// The one-atom Lennard-Jones image walk calls that same decision.
+// The function throws in two places.
 //
 // An entry that is not finite is rejected first. That finite-entry
 // check is what rejects a diagonal of positive infinity. The cell is
 // orthorhombic, so the later skew checks do not see it. Without the
 // finite-entry throw the call raises linkcell: singular or
 // non-positive cell. An orthorhombic cell whose entries are finite,
-// including a zero row, is left for the kernel. In process, a volume
+// a box of zeros included, is left for the kernel. In process, a volume
 // that is not positive records no stress. A native engine is still
 // called for that orthorhombic cell and also records no stress.
 //
-// A skew cell is singular in three cases. The three throws below are
-// those cases. The stored cofactor determinant is not one of them. An
-// infinite value, or a value that is not a number, does not make this
-// function reject a cell whose row sums are finite and whose
-// row-normalized determinant is finite and larger than the bound.
-// The cell with rows (1e-200, 0, 0), (0, 0, 1e200) and (0, 1e200, 0)
-// meets that test, so this function accepts it. MinimumImage then
-// rejects it. Scaling that cell by its infinity norm underflows the
-// first row to zero. In process the message is periodic cell must be
-// nonsingular. A native engine reports that rgpot_md_native_force
-// failed.
+// A skew cell is singular in two cases. Both share one throw. The
+// stored cofactor determinant is not one of them. An infinite value, or
+// a value that is not a number, does not make this function reject a
+// cell whose row sums are finite and whose row-normalized determinant
+// is finite and larger than the bound. The cell with rows (1e-200, 0,
+// 0), (0, 0, 1e200) and (0, 1e200, 0) meets that test, so this function
+// accepts it. MinimumImage then rejects it. Scaling that cell by its
+// infinity norm underflows the first row to zero. In process the
+// message is periodic cell must be nonsingular. A native engine reports
+// that rgpot_md_native_force failed.
 //
-// A zero row is singular. Its row-normalized determinant is not finite, so
-// the comparison does not see it, and its infinity norm is finite. The
-// message is periodic cell must be nonsingular. MinimumImage throws
-// that message for the same rows. With this check removed, the in-process
-// call still throws that message from MinimumImage, and a native engine
-// reports that rgpot_md_native_force failed. The native assertion is the
-// one that discriminates this check.
+// One or two zero rows are open directions, which ClosedInput has closed
+// before this check. It refuses the cell when the squared lengths of the
+// other rows overflow, with its own message.
 //
 // A row sum that is not finite is singular, even when every entry is
 // finite and the row-normalized determinant is larger than the bound.
@@ -664,9 +618,9 @@ bool zero_row(const double box[9]) {
 // have a stored determinant that is not a number and a row-normalized
 // determinant of zero, so this comparison rejects them. Without this
 // comparison the cell raises linkcell: singular or non-positive cell and
-// LJPot, GromacsPot and OpenMMPot return no energy. LJPot does not apply
-// the comparison, so it raises that linkcell message on the path that is
-// built. A rank-2 residual that this comparison rejects is reported by
+// LJPot, GromacsPot and OpenMMPot return no energy. LJPot's pair walk does
+// not apply the comparison, so it raises that linkcell message on the path
+// that is built. A rank-2 residual that this comparison rejects is reported by
 // the neighbour list, which LJPot reaches, as periodic cell is too ill
 // conditioned to bin. The cell with rows (1, 0, 0), (1, 1e-10, 0) and
 // (0, 0, 1) is a different case: the comparison accepts it. In process
@@ -676,23 +630,13 @@ void reject_singular_skew_cell(const ForceInput &in) {
   if (in.nAtoms < 2 || in.box == nullptr) {
     return;
   }
-  for (int i = 0; i < 9; ++i) {
-    if (!std::isfinite(in.box[i])) {
-      throw std::invalid_argument("periodic cell must be finite");
-    }
-  }
-  if (nlist::detail::orthorhombicCell(in.box)) {
+  switch (nlist::detail::singularSkewGate(in.box)) {
+  case nlist::detail::SkewCellGate::NonFinite:
+    throw std::invalid_argument("periodic cell must be finite");
+  case nlist::detail::SkewCellGate::Singular:
+    throw std::invalid_argument("periodic cell must be nonsingular");
+  case nlist::detail::SkewCellGate::Accept:
     return;
-  }
-  if (zero_row(in.box)) {
-    throw std::invalid_argument("periodic cell must be nonsingular");
-  }
-  if (!std::isfinite(cell_inf_norm(in.box))) {
-    throw std::invalid_argument("periodic cell must be nonsingular");
-  }
-  const double scaled = row_normalized_det(in.box);
-  if (std::isfinite(scaled) && std::abs(scaled) <= k_normalized_bound) {
-    throw std::invalid_argument("periodic cell must be nonsingular");
   }
 }
 
@@ -888,8 +832,16 @@ LammpsPot::LammpsPot(const void *config_capnp, size_t config_capnp_size,
   const std::string backend =
       engine_path.empty() ? std::string("lammpc")
                           : "lammpc engine_path '" + engine_path + "'";
+  // glibc does not unmap a library that holds unique symbols, and it knows a
+  // mapped library by every name it was opened with. A link that points at
+  // another file by now would return the first library, so the file behind
+  // the path is opened. A name without a slash stays a search for the loader.
+  const std::string file = engine_path.find('/') == std::string::npos
+                               ? std::string{}
+                               : canonical_file(engine_path);
   try {
-    rgpot::abi::checked_load(impl_->profile_loader, "lammpc", engine_path);
+    rgpot::abi::checked_load(impl_->profile_loader, "lammpc",
+                             file.empty() ? engine_path : file);
     impl_->profile_stress = declares_stress(impl_->profile_loader);
     impl_->params_key = lammpc_params_key(impl_->profile_loader, engine_path,
                                           impl_->profile_config);
@@ -934,9 +886,10 @@ void LammpsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
         impl_->legacy_engine.pot, static_cast<long>(in.nAtoms), in.pos,
         in.atmnrs, out->F, &out->energy, &variance, in.box, nullptr, nullptr);
     if (status != 0)
-      throw std::runtime_error("rgpot_engine_force failed");
+      throw_refused(impl_->legacy_engine, "rgpot_engine_force");
     out->variance = variance;
     clearStress(out);
+    require_finite(*out, in.nAtoms);
     return;
   }
 
@@ -962,6 +915,7 @@ void LammpsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
       out_bytes.size(), &written);
   if (!result.ok)
     throw std::runtime_error("lammpc failed: " + profile_message(result));
+  detail::noteEngineMessage("lammpc", result.message);
   if (written == 0 || written > out_bytes.size() ||
       (written % sizeof(::capnp::word)) != 0)
     throw std::runtime_error("lammpc returned invalid PotentialResult");
@@ -992,6 +946,7 @@ void LammpsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
       out->stress[i] = stress[i];
     out->has_stress = 1;
   }
+  require_finite(*out, in.nAtoms);
 #endif
 }
 
@@ -1019,6 +974,17 @@ void load_native(NativeState &state, const ExternalLjConfig &config,
   state.use_native = true;
 }
 
+uint64_t external_lj_key(const char *name,
+                         const ExternalLjConfig &config) noexcept {
+  Fnv1a fp;
+  fp.str(name);
+  fp.f64(config.u0);
+  fp.f64(config.cutoff);
+  fp.f64(config.psi);
+  fp.str(config.engine_path);
+  return fp.h;
+}
+
 void eval_native(NativeState &state, const ForceInput &in, ForceOut *out,
                  double u0_host_unused) {
   (void)u0_host_unused;
@@ -1037,7 +1003,7 @@ void eval_native(NativeState &state, const ForceInput &in, ForceOut *out,
       state.engine.pot, static_cast<long>(in.nAtoms), state.positions.data(),
       in.atmnrs, state.forces.data(), &energy_kj, &variance, state.box.data());
   if (status != 0) {
-    throw std::runtime_error("rgpot_md_native_force failed");
+    throw_refused(state.engine, "rgpot_md_native_force");
   }
   out->energy = energy_kj * md::kEvPerKj;
   out->variance = variance * md::kEvPerKj * md::kEvPerKj;
@@ -1045,6 +1011,29 @@ void eval_native(NativeState &state, const ForceInput &in, ForceOut *out,
     out->F[i] = state.forces[i] * md::kEvAPerKjNm;
   }
   clearStress(out);
+  require_finite(*out, in.nAtoms);
+}
+
+void eval_lj(NativeState &state, const ForceInput &given, ForceOut *out,
+             const ExternalLjConfig &config) {
+  check_geometry(given, out);
+  // The rows that ClosedInput leaves alone and those it reads get one message.
+  if (given.nAtoms > 1 && !std::all_of(given.box, given.box + 9, [](double x) {
+        return std::isfinite(x);
+      })) {
+    throw std::invalid_argument("periodic cell must be finite");
+  }
+  // An engine library reads a cell with a volume, so the open rows of a slab
+  // are closed for it as well.
+  const nlist::ClosedInput closed(given, config.cutoff);
+  const ForceInput &in = closed.get();
+  reject_singular_skew_cell(in);
+  std::lock_guard<std::mutex> lock(state.mutex);
+  if (state.use_native) {
+    eval_native(state, in, out, config.u0);
+    return;
+  }
+  state.host.forceImpl(in, out);
 }
 
 struct GromacsPot::Impl {
@@ -1066,6 +1055,10 @@ GromacsPot::~GromacsPot() = default;
 GromacsPot::GromacsPot(GromacsPot &&) noexcept = default;
 GromacsPot &GromacsPot::operator=(GromacsPot &&) noexcept = default;
 
+uint64_t GromacsPot::paramsKey() const noexcept {
+  return external_lj_key("rgpot::GromacsPot", config_);
+}
+
 PotCaps GromacsPot::caps() const noexcept {
   const bool native = impl_ && impl_->state.use_native;
   return {.reentrancy = Reentrancy::PerInstance,
@@ -1074,14 +1067,7 @@ PotCaps GromacsPot::caps() const noexcept {
 }
 
 void GromacsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
-  check_geometry(in, out);
-  reject_singular_skew_cell(in);
-  std::lock_guard<std::mutex> lock(impl_->state.mutex);
-  if (impl_->state.use_native) {
-    eval_native(impl_->state, in, out, config_.u0);
-    return;
-  }
-  impl_->state.host.forceImpl(in, out);
+  eval_lj(impl_->state, in, out, config_);
 }
 
 struct OpenMMPot::Impl {
@@ -1103,6 +1089,10 @@ OpenMMPot::~OpenMMPot() = default;
 OpenMMPot::OpenMMPot(OpenMMPot &&) noexcept = default;
 OpenMMPot &OpenMMPot::operator=(OpenMMPot &&) noexcept = default;
 
+uint64_t OpenMMPot::paramsKey() const noexcept {
+  return external_lj_key("rgpot::OpenMMPot", config_);
+}
+
 PotCaps OpenMMPot::caps() const noexcept {
   const bool native = impl_ && impl_->state.use_native;
   return {.reentrancy = Reentrancy::PerInstance,
@@ -1111,14 +1101,7 @@ PotCaps OpenMMPot::caps() const noexcept {
 }
 
 void OpenMMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
-  check_geometry(in, out);
-  reject_singular_skew_cell(in);
-  std::lock_guard<std::mutex> lock(impl_->state.mutex);
-  if (impl_->state.use_native) {
-    eval_native(impl_->state, in, out, config_.u0);
-    return;
-  }
-  impl_->state.host.forceImpl(in, out);
+  eval_lj(impl_->state, in, out, config_);
 }
 
 std::unique_ptr<LammpsPot>
@@ -1614,9 +1597,27 @@ int rgpot_md_session_get_state(rgpot_md_session *session, double *positions,
     if (n3 != 3 * session->n_atoms) {
       throw std::invalid_argument("MD state buffer length differs from 3*N");
     }
-    return session->ops.get_state(session->ctx, positions, velocities, forces,
-                                  n3, potential_energy, kinetic_energy, err,
-                                  err_len);
+    const int status = session->ops.get_state(
+        session->ctx, positions, velocities, forces, n3, potential_energy,
+        kinetic_energy, err, err_len);
+    if (status != 0) {
+      return status;
+    }
+    // Two atoms on one point can give NaN with status 0. A NaN compares false
+    // with every threshold, so a host would go on with it.
+    const auto refuse = [](const double *values, size_t count,
+                           const char *what) {
+      if (values != nullptr && !finite_array(values, count)) {
+        throw std::runtime_error("the MD engine returned " + std::string(what) +
+                                 " that are not finite");
+      }
+    };
+    refuse(positions, n3, "positions");
+    refuse(velocities, n3, "velocities");
+    refuse(potential_energy, 1, "energies");
+    refuse(kinetic_energy, 1, "energies");
+    refuse(forces, n3, "forces");
+    return 0;
   } catch (const std::exception &ex) {
     write_err(err, err_len, ex.what());
     return 1;

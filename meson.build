@@ -2,7 +2,7 @@ project(
     'rgpot',
     'cpp',
     # [[[cog import rgpot_version as v; cog.outl(f"    version: '{v.VERSION}',")]]]
-    version: '3.9.0',
+    version: '4.1.0',
     # [[[end]]]
     # array.slice(), used for registry command arguments.
     meson_version: '>=1.10',
@@ -12,6 +12,19 @@ project(
 # Many of the older Fortran codes need implicit typing
 
 host_system = host_machine.system()
+
+# Run paths of the installed programs and libraries that link librgpot.
+# They are relative, so a staged or moved prefix keeps working. ELF only:
+# Meson writes full install names on Darwin, and Windows has no run path.
+_rgpot_bin_rpath = ''
+_rgpot_lib_rpath = ''
+if host_system not in ['darwin', 'windows', 'cygwin']
+    _rgpot_bin_rpath = '$ORIGIN' / import('fs').relative_to(
+        get_option('prefix') / get_option('libdir'),
+        get_option('prefix') / get_option('bindir'),
+    )
+    _rgpot_lib_rpath = '$ORIGIN'
+endif
 
 # A test whose command is python3 gets no exe_wrapper from meson, so a
 # script that runs a cross-built program puts this in front of it.
@@ -285,8 +298,8 @@ endif
 # because that instantiation has no starts_with or ends_with. The
 # header declares the class extern template, parses <string> without
 # inlining, and emits those two members. MSVC has no import library
-# of this shape. The same include is applied to vendored vesin,
-# asv_fastpath and the lepton library. Without it, asv_fastpath.cc
+# of this shape. The same include is applied to asv_fastpath and the
+# lepton library. Without it, asv_fastpath.cc
 # and lepton Parser.cpp define ~basic_string and _M_create.
 _mingw_string_args = []
 if host_system == 'windows' and cppc.get_id() == 'gcc'
@@ -307,6 +320,37 @@ if host_system != 'windows'
         endif
     else
         _cxx_rt_dep = cppc.find_library('stdc++', required: false)
+        # RocksDB can need a newer libstdc++ than the compiler's own, as
+        # conda's does with GCC 13. The linker keeps the first libstdc++ it
+        # opens, so the one beside RocksDB has to come before every -lstdc++.
+        if get_option('with_cache') and not get_option('with_rpc_client_only')
+            _rocksdb_dep = dependency('rocksdb')
+            _rocksdb_dir = _rocksdb_dep.get_variable(
+                pkgconfig: 'libdir',
+                default_value: '',
+            )
+            _rocksdb_src = '''extern "C" void *rocksdb_options_create(void);
+int main(void) { return rocksdb_options_create() == nullptr; }
+'''
+            if _rocksdb_dir != '' and not cppc.links(
+                _rocksdb_src,
+                dependencies: _rocksdb_dep,
+                name: 'RocksDB with the libstdc++ of the compiler',
+            )
+                _rocksdb_rt = cppc.find_library(
+                    'stdc++',
+                    dirs: _rocksdb_dir,
+                    required: false,
+                )
+                if _rocksdb_rt.found() and cppc.links(
+                    _rocksdb_src,
+                    dependencies: [_rocksdb_rt, _rocksdb_dep],
+                    name: 'RocksDB with the libstdc++ beside it',
+                )
+                    _cxx_rt_dep = _rocksdb_rt
+                endif
+            endif
+        endif
         if _cxx_rt_dep.found()
             _cxx_rt_flag = '-lstdc++'
         endif
@@ -354,90 +398,6 @@ int main(void) {
     endif
 endif
 
-# ------------------------ vesin (neighbour lists)
-# One vesin for the whole tree: the nlist headers, MetatomicPot, and the
-# Fortran pots all consume this dependency. Prefer an installed vesin
-# >= 0.6; fall back to the vendored single-TU build, which carries the
-# local patches maintained as vesin upstream candidates.
-fs = import('fs')
-vesin_version_lines = []
-foreach line : fs.read('third_party/vesin/VESIN_VERSION').strip().split('\n')
-    line = line.strip()
-    if line != '' and not line.startswith('#')
-        vesin_version_lines += line
-    endif
-endforeach
-if vesin_version_lines.length() != 1
-    error('third_party/vesin/VESIN_VERSION must contain exactly one version')
-endif
-vesin_version = vesin_version_lines[0]
-vesin_version_marker = '// vesin version: ' + vesin_version
-if not fs.read('third_party/vesin/vesin-single-build.cpp').contains(
-    vesin_version_marker,
-)
-    error('vendored vesin source does not match VERSION ' + vesin_version)
-endif
-vesin_threads_dep = dependency('threads')
-vesin_dep = dependency('vesin', version: '>=0.6', required: false)
-# vesin_hdr_dep carries compile information only. Meson copies the objects
-# of a static library into every static library that links it, so the
-# convenience archives that link_whole into librgpot must see headers
-# alone; the objects enter the umbrella once through vesin_dep.
-vesin_hdr_dep = vesin_dep
-if not vesin_dep.found()
-    vesin_int = static_library(
-        'vesin_internal',
-        ['third_party/vesin/vesin-single-build.cpp'],
-        dependencies: [vesin_threads_dep],
-        # Consumers link statically; hidden symbols stay out of the
-        # enclosing shared objects' dynamic tables.
-        cpp_args: cppc.get_supported_arguments(
-            ['-fvisibility=hidden'],
-        ) + _mingw_string_args,
-        pic: true,
-    )
-    vesin_hdr_dep = declare_dependency(
-        dependencies: [vesin_threads_dep],
-        include_directories: include_directories('third_party/vesin'),
-    )
-    vesin_dep = declare_dependency(
-        link_with: vesin_int,
-        dependencies: [vesin_hdr_dep],
-    )
-    message('vesin: vendored third_party/vesin')
-else
-    message('vesin: system / pkg-config')
-endif
-_deps += vesin_hdr_dep
-
-# vesin Fortran interface, vendored at the same version. Fortran pots take
-# `use vesin` through vesin_f_dep (.mod directory propagated).
-vesin_f_dep = disabler()
-if has_fortran
-    vesin_fortran_lib = static_library(
-        'vesin_fortran',
-        [
-            'third_party/vesin/fortran/cdef.f90',
-            'third_party/vesin/fortran/vesin.f90',
-        ],
-        dependencies: vesin_hdr_dep,
-        pic: true,
-    )
-    # vesin_dep, not vesin_hdr_dep: the Fortran wrapper calls vesin_free
-    # and vesin_neighbors_byref, so anything linking the wrapper needs the
-    # vesin objects too. Compile information alone is enough for the
-    # umbrella, which links vesin_dep separately, but not for an executable
-    # that pulls wrapper objects of its own -- a static archive linked into
-    # a shared library does not re-export what it resolved. Meson
-    # deduplicates the static link, so naming it here does not duplicate
-    # objects in the umbrella.
-    vesin_f_dep = declare_dependency(
-        link_with: vesin_fortran_lib,
-        dependencies: vesin_dep,
-        include_directories: vesin_fortran_lib.private_dir_include(),
-    )
-endif
-
 # Fortran runtime for the umbrella. librgpot is a C++ target that takes the
 # kernels through link_whole, which leaves meson no Fortran source of its
 # own to infer the runtime from.
@@ -446,8 +406,18 @@ endif
 # (and FortranDecimal.dynamic.lib) in COFF objects. Those libs live next to the
 # compiler under Library/lib on conda-forge / pixi. Search that dir so link.exe
 # gets full paths rather than LNK1104 on a bare DEFAULTLIB name.
+#
+# D3 and D4 static wraps need Fortran even when the in-tree pots are off.
+# Adding the language here does not set has_fortran, so those pots stay off.
+# The search below then records one runtime for every C and C++ consumer.
+_dftd_needs_fortran = get_option('with_dftd3') or get_option('with_dftd4')
+if _dftd_needs_fortran and not has_fortran
+    if not add_languages('fortran', required: true, native: false)
+        error('with_dftd3/with_dftd4 need a Fortran compiler')
+    endif
+endif
 fortran_rt_deps = []
-if has_fortran
+if has_fortran or _dftd_needs_fortran
     _fc = meson.get_compiler('fortran')
     _fc_id = _fc.get_id()
     _fc_rt_names = []
@@ -467,13 +437,36 @@ if has_fortran
                 'flang',
             ]
             _fs = import('fs')
-            _fc_bin = _fc.cmd_array()[0]
+            # FC=flang-new is a bare name, which has no directory.
+            _fc_bin = find_program(_fc.cmd_array()[0]).full_path()
             if _fs.is_absolute(_fc_bin) or _fs.exists(_fc_bin)
                 _fc_bindir = _fs.parent(_fc_bin)
                 # .../Library/bin -> .../Library/lib
                 _fc_rt_dirs += [_fs.parent(_fc_bindir) / 'lib']
                 # .../bin -> .../lib (some layouts)
                 _fc_rt_dirs += [_fc_bindir / '..' / 'lib']
+                # find_library links a test with an argument of Meson's that
+                # Flang rejects, so it reports each archive as not found.
+                # Flang's objects name these three, so pass them by path.
+                if _fs.exists(_fc_rt_dirs[0] / 'FortranRuntime.dynamic.lib')
+                    _fc_res = run_command(
+                        _fc,
+                        '-print-resource-dir',
+                        check: false,
+                    )
+                    foreach _rt_path : [
+                        _fc_rt_dirs[0] / 'FortranRuntime.dynamic.lib',
+                        _fc_rt_dirs[0] / 'FortranDecimal.dynamic.lib',
+                        _fc_res.stdout().strip() / 'lib/windows/clang_rt.builtins-' + host_machine.cpu_family() + '.lib',
+                    ]
+                        if _fs.exists(_rt_path)
+                            fortran_rt_deps += declare_dependency(
+                                link_args: [_rt_path],
+                            )
+                            message('fortran runtime (file): ' + _rt_path)
+                        endif
+                    endforeach
+                endif
             endif
         else
             _fc_rt_names = ['flang_rt.runtime', 'FortranRuntime', 'flang']
@@ -481,11 +474,18 @@ if has_fortran
     elif _fc_id == 'intel-llvm' or _fc_id == 'intel'
         _fc_rt_names = ['ifcoremt']
     endif
-    # librgpot_cuh2 links as C++. find_library('gfortran') often comes back
-    # as a bare -lgfortran, which gfortran's driver searches and clang/c++
-    # does not (Homebrew keeps the dylib off the default link path). Ask
-    # the compiler for the file and pass that path.
-    if _fc_id == 'gcc'
+    # librgpot_cuh2 and capi_threads link as C++. find_library('gfortran')
+    # often comes back as a bare -lgfortran, which gfortran's driver
+    # searches and clang/c++ does not (Homebrew keeps the dylib off the
+    # default link path). A second bare name beside the compiler file
+    # still fails that link: ld reports library 'gfortran' not found.
+    # auto and compiler-file pass that file only when the compiler prints
+    # an absolute path. A relative name is not accepted. auto then uses
+    # the linker name, and the toolchain search path resolves it.
+    # compiler-file errors instead. linker-name keeps the bare name for
+    # a driver that already searches. The file probe is the gcc id only.
+    _frt_mode = get_option('gfortran_runtime')
+    if _fc_id == 'gcc' and _frt_mode != 'linker-name'
         _fs_rt = import('fs')
         foreach _cand : [
             'libgfortran.dylib',
@@ -576,7 +576,11 @@ if has_fortran
             endforeach
         endif
     endif
-    if fortran_rt_deps.length() == 0
+    # compiler-file refuses the bare name for gfortran. Flang and the
+    # other ids have no compiler-file probe, so they still use find_library
+    # and do not hit the error below.
+    _frt_allow_name = _frt_mode != 'compiler-file' or _fc_id != 'gcc'
+    if fortran_rt_deps.length() == 0 and _frt_allow_name
         foreach _n : _fc_rt_names
             if _fc_rt_dirs.length() > 0
                 _rt = _fc.find_library(_n, dirs: _fc_rt_dirs, required: false)
@@ -591,6 +595,10 @@ if has_fortran
                 endif
             endif
         endforeach
+    elif fortran_rt_deps.length() == 0
+        error(
+            'gfortran_runtime=compiler-file: the compiler did not print an absolute gfortran library path. Use auto or linker-name.',
+        )
     endif
 endif
 
@@ -644,24 +652,41 @@ if get_option('with_xtb')
     has_xtb = true
 endif
 
+has_dxtb = get_option('with_dxtb')
+if has_dxtb
+    if host_system == 'windows'
+        error('with_dxtb=true requires POSIX process and socket APIs')
+    endif
+    if not rpc_enabled
+        error(
+            'with_dxtb=true needs with_rpc=true (BuiltinParams / Cap\'n Proto)',
+        )
+    endif
+    dxtb_python = find_program(get_option('dxtb_python'), required: true)
+    _dxtb_probe = run_command(
+        dxtb_python,
+        '-c',
+        'import importlib.metadata as m, dxtb, tad_libcint, torch; assert dxtb.__version__ == "0.4.0"; v = tuple(int(p) for p in m.version("tad-libcint").split(".")[:3]); assert v >= (0, 1, 2), v',
+        check: false,
+    )
+    if _dxtb_probe.returncode() != 0
+        error(
+            'with_dxtb=true requires dxtb 0.4.0, tad-libcint 0.1.2 or newer and PyTorch in dxtb_python: ' + _dxtb_probe.stderr().strip(),
+        )
+    endif
+    _args += ['-DRGPOT_HAS_DXTB=TRUE']
+endif
+
 has_xckernel = false
 if get_option('with_xckernel')
     _args += ['-DRGPOT_HAS_XCKERNEL=TRUE']
     has_xckernel = true
 endif
 
-# Static wrap fallbacks are Fortran archives; they need the language
-# and libgfortran even when the in-tree Fortran pots are off.
-if get_option('with_dftd3') or get_option('with_dftd4')
-    if not add_languages('fortran', required: true, native: false)
-        error('with_dftd3/with_dftd4 need a Fortran compiler')
-    endif
-    _dftd_fc = meson.get_compiler('fortran')
-    _dftd_gfrt = _dftd_fc.find_library('gfortran', required: false)
-    if _dftd_gfrt.found()
-        _deps += _dftd_gfrt
-    endif
-endif
+# The D3/D4 wraps are static Fortran archives. Their runtime is
+# fortran_rt_deps, recorded once above. A find_library('gfortran') here
+# would add a second -lgfortran to every consumer, including a C++ link
+# that does not search the compiler library directory.
 
 has_dftd3 = false
 if get_option('with_dftd3')
@@ -907,7 +932,8 @@ if get_option('with_metatomic')
     #   metatensor/lib/libmetatensor.so
     #   metatensor_torch/torch-X.Y/{lib,include}
     #   metatomic/torch/torch-X.Y/{lib,include}
-    #   vesin/lib/libvesin.so
+    # A metatomic or UMA wheel may still ship its own vesin. This build
+    # does not compile or link it.
     _mts_torch_root = _py_purelib / 'metatensor_torch' / (
         'torch-' + _torch_major
     )
@@ -924,7 +950,6 @@ if get_option('with_metatomic')
         _mts_torch_root / 'include',
         _mts_torch_legacy / 'include',
         _mta_torch_root / 'include',
-        _py_purelib / 'vesin' / 'include',
     ]
     _mts_inc_args = []
     foreach d : _mts_inc_dirs
@@ -972,10 +997,6 @@ if get_option('with_metatomic')
             ],
         ),
     ]
-
-    # vesin comes from the top-level dependency (vendored static fallback):
-    # compile-time and runtime layouts always match, so the purelib lookup
-    # is unnecessary here.
 
     _args += ['-DRGPOT_HAS_METATOMIC=TRUE']
     has_metatomic = true
@@ -1165,13 +1186,25 @@ if get_option('with_rust_core')
                 dl_dep,
                 meson.get_compiler('c').find_library('m', required: false),
             ],
-            link_language: 'c',
+            # rgpot-core's archive contains the packaged C++ EAM bridge.
+            link_language: 'cpp',
             build_by_default: true,
         )
         test(
             'EAMTableCAbiTest',
             _eam_table_capi,
             args: [meson.current_source_dir() / 'CppCore/tests/data/eam_table'],
+            depends: rgpot_rust_target,
+            timeout: 30,
+        )
+        test(
+            'EAMTableBridgeOomTest',
+            executable(
+                'eam_table_bridge_oom_test',
+                'rgpot-core/tests/c/eam_table_bridge_oom.cpp',
+                dependencies: [rgpot_rust_lib, thread_dep, dl_dep],
+                build_by_default: true,
+            ),
             depends: rgpot_rust_target,
             timeout: 30,
         )
@@ -1192,7 +1225,8 @@ if get_option('with_rust_core')
                 dl_dep,
                 meson.get_compiler('c').find_library('m', required: false),
             ],
-            link_language: 'c',
+            # The archive contains the C++ EAM bridge.
+            link_language: 'cpp',
             build_by_default: true,
         )
         test(
@@ -1246,11 +1280,25 @@ else
     message('highway: scalar kernels only')
 endif
 
+if not get_option('with_rpc_client_only')
+    # EAM is also compiled by standalone tests that do not link librgpot.
+    _scalar = subproject(
+        'rgsafemath',
+        default_options: ['scalar_only=true', 'build_tests=false'],
+    )
+    _incdirs += [_scalar.get_variable('rgsafemath_scalar_inc')]
+    if not meson.is_subproject()
+        install_headers(_scalar.get_variable('rgsafemath_scalar_header'))
+        install_headers(_scalar.get_variable('rgsafemath_exp_header'))
+    endif
+endif
+
 # --------------------- Projects
 _incdirs += [include_directories('CppCore'), include_directories('include')]
 # One implementation of the generic engine ABI identity. Every engine plugin
 # adds this source through its target's source list.
 engine_abi_stamp_source = files('CppCore/rgpot/engine/EngineAbiStamp.cc')
+engine_abi_header = files('CppCore/rgpot/engine_c_abi.h')
 subdir('CppCore')
 rgpot_has_rpc = _rpc_stack
 if get_option('with_rpc_client_only')
@@ -1297,6 +1345,7 @@ if not meson.is_subproject() and get_option('with_tests')
             'cp2kc_shim',
             'rgpot_cuh2',
             'xtb_engine',
+            'dxtb_engine',
             'metatomic_engine',
             'uma_engine',
             'rgpot',
@@ -1305,6 +1354,7 @@ if not meson.is_subproject() and get_option('with_tests')
             'mopac_engine',
             'nwchem_engine',
             'cpmd_engine',
+            'gpr_model_engine',
             'skala_engine',
             'server',
             'mpi_server',
@@ -1344,6 +1394,18 @@ if not meson.is_subproject() and get_option('with_tests')
                 py.get_install_dir(pure: false, subdir: 'rgpot'),
             ]
         endif
+        if (
+            not get_option('with_rpc_client_only')
+            and not get_option('neighbour_libs').disabled()
+        )
+            _installed_targets += _beside_copies
+            foreach _tgt : _beside_copies
+                _installed_args += [
+                    '--beside',
+                    import('fs').name(_tgt.full_path()),
+                ]
+            endforeach
+        endif
         test(
             'installed_sources',
             _install_py,
@@ -1354,6 +1416,21 @@ if not meson.is_subproject() and get_option('with_tests')
             depends: _installed_targets,
             kwargs: _rt_kw['installed_sources'],
         )
+        if host_system == 'linux'
+            test(
+                'installed_run_paths',
+                _install_py,
+                args: [
+                    files('CppCore/tests/check_installed_run_paths.py'),
+                    get_option('prefix') / get_option('bindir'),
+                    get_option('prefix') / get_option('libdir'),
+                    meson.project_build_root(),
+                    _install_meson.full_path(),
+                ],
+                depends: _installed_targets,
+                kwargs: _rt_kw['installed_run_paths'],
+            )
+        endif
     endif
 endif
 
@@ -1463,6 +1540,8 @@ if get_option('with_tests') and _rt_atoms['python']
             files('CppCore/tests/check_test_registry.py'),
             'meson',
             meson.global_build_root(),
+            '--timeout-scale',
+            _timeout_scale.to_string(),
         ] + _rt_args,
         kwargs: _rt_kw['test_list_parity'],
     )

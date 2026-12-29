@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use rgpot_core::c_api::potential::{rgpot_potential_free, rgpot_potential_new};
 use rgpot_core::mdi::{serve_mdi, MdiEngineConfig};
-use rgpot_core::status::rgpot_status_t;
+use rgpot_core::status::{rgpot_set_last_error, rgpot_status_t};
 use rgpot_core::tensor::rgpot_tensor_owned_cpu_f64_2d;
 use rgpot_core::types::{rgpot_force_input_t, rgpot_force_out_t};
 use rgpot_core::units::{BOHR_TO_ANGSTROM, EV_TO_HARTREE};
@@ -33,6 +33,7 @@ unsafe extern "C" fn probe_potential(
     let probe = unsafe { &*(user_data as *const Probe) };
     probe.calls.fetch_add(1, Ordering::SeqCst);
     if probe.fail {
+        unsafe { rgpot_set_last_error(c"atoms 0 and 1 coincide".as_ptr()) };
         return rgpot_status_t::RGPOT_INVALID_PARAMETER;
     }
     let input = unsafe { &*input };
@@ -66,21 +67,22 @@ unsafe extern "C" fn probe_potential(
     rgpot_status_t::RGPOT_SUCCESS
 }
 
-fn mdi_library() -> Option<String> {
+/// The MDI Library inside the Python package that also runs the driver.
+fn mdi_library() -> String {
     let output = Command::new("python3")
         .args([
             "-c",
             "import pathlib, mdi; root = pathlib.Path(mdi.__file__).parent; print(next(path for name in ('libmdi.so', 'libmdi.dylib', 'mdi.dll') if (path := root / name).is_file()))",
         ])
         .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    String::from_utf8(output.stdout)
-        .ok()
-        .map(|path| path.trim().to_owned())
-        .filter(|path| !path.is_empty())
+        .expect("run python3");
+    assert!(
+        output.status.success(),
+        "python3 has no mdi package with an MDI Library: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let path = String::from_utf8(output.stdout).expect("UTF-8 path of the MDI Library");
+    path.trim().to_owned()
 }
 
 fn server_child(scenario: &str) {
@@ -113,7 +115,12 @@ fn server_child(scenario: &str) {
         scenario,
         "missing" | "zero" | "nan" | "callback" | "malformed" | "energy_nan"
     ) {
-        assert!(result.is_err(), "invalid MDI exchange must fail");
+        let error = result
+            .expect_err("invalid MDI exchange must fail")
+            .to_string();
+        if scenario == "callback" {
+            assert!(error.contains("failed: atoms 0 and 1 coincide"), "{error}");
+        }
         let expected_calls =
             usize::from(matches!(scenario, "callback" | "malformed" | "energy_nan"));
         assert_eq!(probe.calls.load(Ordering::SeqCst), expected_calls);
@@ -244,7 +251,12 @@ fn run_scenario(scenario: &str, scale: f64, library: &str) {
     assert_eq!(line.trim(), "LISTENING");
 
     let status = Command::new(std::env::current_exe().expect("test executable"))
-        .args(["--exact", "mdi_tcp_round_trip", "--nocapture"])
+        .args([
+            "--exact",
+            "mdi_tcp_round_trip",
+            "--include-ignored",
+            "--nocapture",
+        ])
         .env("RGPOT_MDI_TEST_SCENARIO", scenario)
         .env("RGPOT_MDI_TEST_PORT", port.to_string())
         .env("RGPOT_MDI_TEST_LIBRARY", library)
@@ -264,15 +276,13 @@ fn run_scenario(scenario: &str, scale: f64, library: &str) {
 }
 
 #[test]
+#[ignore = "needs the Python mdi package (pymdi); run with --ignored"]
 fn mdi_tcp_round_trip() {
     if let Ok(scenario) = std::env::var("RGPOT_MDI_TEST_SCENARIO") {
         server_child(&scenario);
         return;
     }
-    let Some(library) = mdi_library() else {
-        eprintln!("skipping MDI TCP test: Python mdi package is unavailable");
-        return;
-    };
+    let library = mdi_library();
     run_scenario("first", 1.0, &library);
     run_scenario("second", 2.0, &library);
     for scenario in [

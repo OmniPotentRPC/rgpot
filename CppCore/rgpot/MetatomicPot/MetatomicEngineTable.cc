@@ -14,6 +14,7 @@
 #include <kj/io.h>
 
 #include "rgpot/rpc/Potentials.capnp.h"
+#include "rgpot/rpc/UnreadFields.hpp"
 
 namespace rgpot::engine {
 
@@ -35,6 +36,19 @@ std::string unread_charge_spin(const MetatomicPot &pot, int charge, int spin) {
   return {};
 }
 
+/// The pot asks the model for the energy, and for the per-atom uncertainty
+/// when uncertaintyThreshold is positive. The engine returns nothing else.
+void refuse_outputs(const ::MetatomicParams::Reader &params) {
+  bool other = false;
+  for (const auto output : params.getOutputs()) {
+    other = other || std::string(output.getName().cStr()) != "energy" ||
+            output.getPerAtom() || output.getExplicitGradients().size() != 0;
+  }
+  rgpot::rpc::UnreadFields unread;
+  unread.add(other, "outputs other than the total energy");
+  unread.refuse("MetatomicPot", "MetatomicParams");
+}
+
 } // namespace
 
 const char *backend_name() { return "metatomic"; }
@@ -54,6 +68,11 @@ Created create(const void *config, std::size_t config_len) {
       out.error = "rgpot_engine_create(metatomic): modelPath required";
       return out;
     }
+    refuse_outputs(params);
+    if (params.getLengthUnit().size() > 0) {
+      c.length_unit = params.getLengthUnit().cStr();
+    }
+    c.task_name = params.getTaskName().cStr();
     c.device = params.getDevice().size() > 0 ? params.getDevice().cStr() : "cpu";
     c.extensions_directory = params.getExtensionsDirectory().cStr();
     c.check_consistency = params.getCheckConsistency();

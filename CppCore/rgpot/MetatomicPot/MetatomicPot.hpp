@@ -2,9 +2,8 @@
 // MIT License
 // Copyright 2023--present rgpot developers
 //
-// Neighbor lists use vesin. Source is compatible with both vesin 0.3.x
-// (enum VesinDevice, no Options.algorithm) and 0.5+ (struct VesinDevice
-// {type, device_id}, Options.algorithm) via type traits in vesin_compat.hpp.
+// Neighbour lists are nlist::build, which loads linkcell. A metatomic
+// package that imports vesin brings that wheel itself.
 
 #include <atomic>
 #include <cstdint>
@@ -74,7 +73,6 @@ public:
             .perImageInstances = true,
             .batched = true};
   }
-
 
 private:
   MetatomicConfig m_config;

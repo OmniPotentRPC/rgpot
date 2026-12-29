@@ -46,7 +46,7 @@ let P = S.pins in
               exit 1
             fi
             printf '%s\n' "$out"
-            if printf '%s\n' "$out" | grep -q 'would reformat:'; then
+            if grep -q 'would reformat:' <<< "$out"; then
               echo "::error::snapper would reformat prose; run \`pixi r snapper-fix\` and commit"
               exit 1
             fi

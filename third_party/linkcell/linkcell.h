@@ -129,6 +129,12 @@
 #define LC_STATUS_OK 0
 
 /**
+ * A buffer the call needs does not fit in memory. The geometry is
+ * valid.
+ */
+#define LC_STATUS_OUT_OF_MEMORY 9
+
+/**
  * A coordinate or an image offset does not fit a bin index: points too
  * far apart. A host can still take every pair as a candidate.
  */
@@ -625,10 +631,11 @@ typedef struct lc_caps {
  * Every operation but `free` and `last_error` returns an `int32_t`:
  * `LC_STATUS_OK`; `LC_STATUS_STOPPED`, from `rows` and `point` only,
  * when the visitor stopped the walk; a larger positive `LC_STATUS_*`
- * for a geometry the call cannot serve, which leaves every grid as it
- * was; or a negative `LC_STATUS_*` for a call that breaks this
- * contract. A host decides on the code. `last_error` is a sentence for
- * a person, and its wording is not part of the ABI.
+ * for a geometry the call cannot serve or a buffer that does not fit,
+ * which leaves every grid as it was; or a negative `LC_STATUS_*` for a
+ * call that breaks this contract. A host decides on the code.
+ * `last_error` is a sentence for a person, and its wording is not part
+ * of the ABI.
  *
  * # The message
  *
@@ -673,7 +680,8 @@ typedef struct lc_row_ops {
      * bin. The other codes: `LC_STATUS_EMPTY` for `n == 0`,
      * `LC_STATUS_BAD_CUTOFF`, `LC_STATUS_BAD_CELL`,
      * `LC_STATUS_NON_FINITE`, `LC_STATUS_TOO_MANY_IMAGES`,
-     * `LC_STATUS_NULL`, `LC_STATUS_BAD_SIZE`, `LC_STATUS_TOO_LARGE`,
+     * `LC_STATUS_OUT_OF_MEMORY`, `LC_STATUS_NULL`,
+     * `LC_STATUS_BAD_SIZE`, `LC_STATUS_TOO_LARGE`,
      * `LC_STATUS_BAD_ARGUMENT`, and `LC_STATUS_UNSUPPORTED` for a
      * boundary or an open axis [`lc_caps`] reports as 0.
      */
@@ -941,6 +949,11 @@ int lc_halo(const int *nxyz,
 
 /**
  * Bin radii for `cutoff * depth`. `out_width` receives three counts.
+ *
+ * Nonzero when `bin_width` or `out_width` is null, `cutoff` is not
+ * finite or is negative, `cutoff * depth` is not finite, or a
+ * positive length divided by a positive width is not finite or its
+ * ceiling does not fit in `uint32_t`.
  *
  * # Safety
  *
@@ -1402,11 +1415,11 @@ int lc_pairs_within_csr(const double *xyz,
  * cell whose face width is zero or non-finite returns nonzero;
  * `lc_last_error` is
  * "periodic cell is degenerate: a face width is zero or non-finite".
- * A positive finite width that needs more than 2^24 images, a partner
- * stencil of more than 2^31 slots, or a row buffer that does not
- * fit, returns nonzero with
- * "periodic image count exceeds 2^24". A mesh past the bin cap returns
- * "linked-cell mesh is too fine". `closed`
+ * A positive finite width that needs more than 2^24 images, or a
+ * partner stencil of more than 2^31 slots, returns nonzero with
+ * "periodic image count exceeds 2^24". Rows that do not fit in memory
+ * return "a buffer of the search does not fit in memory". A mesh past
+ * the bin cap returns "linked-cell mesh is too fine". `closed`
  * nonzero keeps `dist2 <= cutoff²`, on a periodic cell too.
  * `exclude_self_images` nonzero drops `i == j`.
  *
@@ -1418,8 +1431,10 @@ int lc_pairs_within_csr(const double *xyz,
  *
  * `xyz` is readable for `n * 3` doubles. `simbox`, if any axis is
  * periodic, points at one `lc_cell`. `pbc`, if non-null, is three
- * ints. `mask`, if non-null, is `n` ints. `out_count` is writable.
- * On a fill, `out` is writable for `cap` rows.
+ * ints. `mask`, if non-null, is readable for `n` ints (caller
+ * precondition: C passes no mask length, and passing a shorter buffer
+ * is undefined behaviour). `out_count` is writable. On a fill, `out`
+ * is writable for `cap` rows.
  */
 int lc_pairs_within_pbc(const double *xyz,
                         size_t n,
@@ -1468,11 +1483,16 @@ int lc_pairs_within_rows(const double *xyz,
  *
  * `method` is 0 Morton, 1 Hilbert, 2 recursive coordinate bisection,
  * 3 Hilbert plus Fiduccia-Mattheyses, 4 bisection plus that pass,
- * 5 Scotch, 6 multilevel, 7 PT-Scotch. `balance <= 0` selects
- * `1 + parts * w_max / total`, where `w_max` is the heaviest cell
- * weight and `total` is the sum of the cell weights. `device` nonzero runs the
- * curve split on the CUDA device and returns nonzero when that device
- * is absent. A null `out_domain` queries `*out_ncell`.
+ * 5 Scotch, 6 multilevel, 7 PT-Scotch. `balance <= 0` (including
+ * `-INFINITY`) selects `1 + parts * w_max / total`, where `w_max` is
+ * the heaviest cell weight and `total` is the sum of the cell weights.
+ * `NaN`, `+INFINITY`, a value in `(0, 1)`, or a value that scales past
+ * `UINT64_MAX` fails. `device` nonzero runs the
+ * curve split on the CUDA device and returns nonzero when no device is
+ * loaded, the device call failed, the method is not a curve, the split
+ * disagrees with the host weights, or a domain id is greater than or
+ * equal to `parts`. A null `out_domain` queries
+ * `*out_ncell`.
  *
  * # Safety
  *
@@ -1527,6 +1547,104 @@ int lc_partition_weights(const int *nxyz,
 int32_t lc_row_ops_get(struct lc_row_ops *out);
 
 /**
+ * [`lc_row_ops`].`point` that skips bins unable to cut `[lower, upper]`.
+ *
+ * The bounds follow [`lc_row_point_within_clip`]. A null or NaN bound
+ * is the unclipped point walk.
+ *
+ * # Safety
+ * `grid` is null or a live row grid. A non-null bound is readable for
+ * three doubles. The callback and its `user` pointer are valid for the
+ * duration of the call.
+ */
+int32_t lc_row_point_clip(const struct lc_row_grid *grid,
+                          uint64_t i,
+                          int32_t half,
+                          const double *lower,
+                          const double *upper,
+                          lc_row_visit visit,
+                          void *user);
+
+/**
+ * As [`lc_row_point_within`], restricted to hits whose squared distance
+ * exceeds `inner_squared`. A negative, nonfinite, or out-of-range
+ * inner bound returns `LC_STATUS_BAD_CUTOFF`.
+ *
+ * # Safety
+ * `grid` is null or a live row grid. The callback and its `user`
+ * pointer are valid for the duration of the call.
+ */
+int32_t lc_row_point_shell(const struct lc_row_grid *grid,
+                           uint64_t i,
+                           double inner_squared,
+                           double radius,
+                           int32_t half,
+                           lc_row_visit visit,
+                           void *user);
+
+/**
+ * [`lc_row_point_shell`] that skips bins unable to cut `[lower, upper]`.
+ *
+ * The bounds follow [`lc_row_point_within_clip`]: copied for this call,
+ * dropped when it returns, and ignored on a grid that is not fully
+ * periodic. A null or NaN bound walks every bin.
+ *
+ * # Safety
+ * `grid` is null or a live row grid. A non-null bound is readable for
+ * three doubles. The callback and its `user` pointer are valid for the
+ * duration of the call.
+ */
+int32_t lc_row_point_shell_clip(const struct lc_row_grid *grid,
+                                uint64_t i,
+                                double inner_squared,
+                                double radius,
+                                int32_t half,
+                                const double *lower,
+                                const double *upper,
+                                lc_row_visit visit,
+                                void *user);
+
+/**
+ * Visit point `i` as [`lc_row_ops`].`point` does, at a finite positive
+ * radius up to the grid's cutoff. This reuses the grid, including its
+ * boundary convention and lattice shifts. An invalid radius returns
+ * `LC_STATUS_BAD_CUTOFF`.
+ *
+ * # Safety
+ * `grid` is null or a live row grid. The callback and its `user`
+ * pointer are valid for the duration of the call.
+ */
+int32_t lc_row_point_within(const struct lc_row_grid *grid,
+                            uint64_t i,
+                            double radius,
+                            int32_t half,
+                            lc_row_visit visit,
+                            void *user);
+
+/**
+ * [`lc_row_point_within`] that skips bins unable to cut the box
+ * `[lower, upper]`.
+ *
+ * The box is in the `site - image` frame. A null `lower` or `upper`,
+ * or a NaN in either, walks every bin. The three doubles are copied
+ * for this call and are not kept on the thread. A grid that is not
+ * fully periodic ignores the box.
+ *
+ * # Safety
+ * `grid` is null or a live row grid. A non-null bound is readable for
+ * three doubles. The callback and its `user` pointer are valid for the
+ * duration of the call.
+ */
+int32_t lc_row_point_within_clip(const struct lc_row_grid *grid,
+                                 uint64_t i,
+                                 double radius,
+                                 int32_t half,
+                                 const double *lower,
+                                 const double *upper,
+                                 lc_row_visit visit,
+                                 void *user);
+
+/**
  * Run `cb` at the end of this thread's next `lc_knearest`, still inside
  * its pool. A null `cb` clears it. The hook belongs to the calling
  * thread; a search started on another thread does not run it. The search
@@ -1553,6 +1671,9 @@ void lc_set_gpu_curve_split(int32_t (*f)(const uint32_t *atom_bin,
  * CPUs Rayon workers may use. Every worker may run on any of them.
  * Replaces any list recorded earlier. A pool that has already started
  * keeps the cpus it was built with. `n <= 0` is ignored.
+ *
+ * # Safety
+ * `cpus` is either null or readable for `n` `c_int`s when `n > 0`.
  */
 void lc_set_places(const int *cpus, int n);
 

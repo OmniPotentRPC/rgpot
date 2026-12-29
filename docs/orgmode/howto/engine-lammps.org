@@ -5,15 +5,15 @@
 * LAMMPS
 
 =pair_style rgpot= is a LAMMPS plugin that evaluates an rgpot potential and
-returns the energy, the forces and the global virial, and for LJ, Morse, Born,
-Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber the per-atom energy
-and virial.
+returns the energy, the forces and the global virial, and for LJ, Morse, ZBL,
+Born, Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber the per-atom
+energy and virial.
 On several MPI ranks, a potential with a finite range and the staged evaluation
 of =rgpot/Staged.hpp= is evaluated by domain: each rank works on its own atoms,
 on the LAMMPS neighbour list.
 Other potentials see the whole periodic box on rank 0.
 It works under =fix nve=, =fix npt= and =fix box/relax= like a native style.
-=compute pe/atom= and =compute stress/atom= work with LJ, Morse, Born,
+=compute pe/atom= and =compute stress/atom= work with LJ, Morse, ZBL, Born,
 Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber.
 =compute centroid/stress/atom= works for those potentials, except
 StillingerWeber with the angle term.
@@ -39,6 +39,7 @@ to find the same MPI headers LAMMPS used.
 An MPI-less LAMMPS uses its own =STUBS= header: when =lmp -h= at =lammps_exe=
 reports the LAMMPS MPI STUBS, the build puts =src/STUBS= ahead of any system
 =mpi.h=, and the gather and scatter bind to the stubs in that =liblammps=.
+The tests with bonded atoms also need =-D PKG_MOLECULE=on= and skip without it.
 Like LAMMPS, the plugin is compiled with =OMPI_SKIP_MPICXX= and
 =MPICH_SKIP_MPICXX=, so the MPI C++ bindings of Open MPI 4 are not referenced.
 
@@ -124,6 +125,9 @@ Orthogonal and triclinic boxes both work.
 The potential sees the true cell: rows =(xprd,0,0)=, =(xy,yprd,0)= and
 =(xz,yz,zprd)=, with positions wrapped into the box and shifted by =boxlo=.
 
+A step whose energy or forces are not finite stops the run, for example with
+=pair_style rgpot: the forces are not finite=.
+
 ** MPI
 
 The style has two ways to evaluate a step.
@@ -159,7 +163,8 @@ every atom stays within half the skin of where it was at the last build.
 That move is measured to the nearest periodic image, so the atoms that the
 gather wraps back into the box through a face keep the list.
 A new box, as under =fix npt=, =fix deform=, =change_box= or the strains of
-=virial fd=, or another atom count rebuilds it.
+=virial fd=, or another atom count rebuilds it, except where the box is longer
+than the atoms by more than the range of the list on each side that changes.
 The list does not change the result: =EAMTable= with its skin gives the bits of
 =skin 0=, which rebuilds whenever an atom moves.
 
@@ -177,13 +182,13 @@ between the ranks, and takes the forces in a second pass.
 The domain path runs every rgpot potential that has these two stages the same
 way (see the C++ interface under per-atom energy below).
 
-| Name                    | Range                                  | Densities per atom |
-|-------------------------+----------------------------------------+--------------------|
-| =LJ=, =u0 psi=, =Morse= | cutoff, pairwise, half list            |                  0 |
-| =SuttonChen=            | cutoff, if positive, half list         |                  1 |
-| =EAMTable=              | cutoff of the table, half list         |                  1 |
-| =SWSi1985=              | twice the cutoff, full list            |                  0 |
-| =TersoffSi=             | twice the silicon outer cutoff, full   |                  0 |
+| Name                           | Range                                  | Densities per atom |
+|--------------------------------+----------------------------------------+--------------------|
+| =LJ=, =u0 psi=, =Morse=, =ZBL= | cutoff, pairwise, half list            |                  0 |
+| =SuttonChen=                   | cutoff, if positive, half list         |                  1 |
+| =EAMTable=                     | cutoff of the table, half list         |                  1 |
+| =SWSi1985=                     | twice the cutoff, full list            |                  0 |
+| =TersoffSi=                    | twice the silicon outer cutoff, full   |                  0 |
 
 =init_one= returns =Locality::ghostReach()=.
 For a pair potential and a density potential that reach is one cutoff, and the
@@ -240,13 +245,39 @@ another order.
 - the run has more than one rank;
 - the potential is built by name or with =u0 psi=, not an engine;
 - it declares a finite range;
-- it has the density and force stages (=LJ=, =u0 psi=, =Morse=, =SuttonChen=,
-  =EAMTable=, =SWSi1985= and =TersoffSi= do);
+- it has the density and force stages (=LJ=, =u0 psi=, =Morse=, =ZBL=,
+  =SuttonChen=, =EAMTable=, =SWSi1985= and =TersoffSi= do);
 - the virial is not =virial fd=, which strains the whole box.
 
 =mode gather= always gathers.
 =mode domain= takes the domain path even on one rank, and stops at =init= when
 the potential cannot use it.
+
+The gather path sees the periodic box, not the neighbour list, so it does not
+know which pairs LAMMPS keeps off that list.
+=mode auto= therefore takes the domain path on one rank too when
+
+- the run is two dimensional (=dimension 2=), where LAMMPS has no images along
+  z;
+- =special_bonds= has a zero weight, the default, and the atom style has bonds,
+  which a fix can add during the run;
+- =neigh_modify exclude= covers a pair of atoms the style sees, or can cover one
+  later because it names groups or molecules;
+- under =pair_style hybrid= a later =pair_coeff= gives another style a pair of
+  types the style sees.
+
+When such a setting leaves out pairs of the style, =mode gather=, and
+=mode auto= with a potential that has no domain path, stop with the reason.
+They check it at =init= and each time LAMMPS builds its lists, because a fix can
+add bonds or molecules.
+An atom that a fix excludes from all others during the run is left out of the
+box.
+=fix gcmc= and =fix widom= do this under =full_energy= to get the energy of the
+box without that atom.
+Atoms of a =NULL= type do not count: a rigid molecule beside a metal can keep
+its =neigh_modify exclude= under =pair_style hybrid/overlay=.
+=pair_coeff I J none= between two types that the style sees also stops at
+=init=, because LAMMPS leaves such pairs on the list of a many-body style.
 
 *** Timings
 
@@ -375,7 +406,8 @@ angle term:
 
 | Name                                          | Per-atom energy                                           |
 |-----------------------------------------------+-----------------------------------------------------------|
-| =LJ=, =u0 psi=, =Morse=, =Born=, =Buckingham= | half of each pair term                                    |
+| =LJ=, =u0 psi=, =Morse=, =ZBL=, =Born=        | half of each pair term                                    |
+| =Buckingham=                                  | half of each pair term                                    |
 | =StillingerWeber=                             | half of each pair term and a third of each angle term     |
 | =SuttonChen=                                  | \(-\epsilon c \sqrt{\rho_i}\) plus half of each pair term |
 | =EAMTable=                                    | \(F_a(\rho_i)\) plus half of each \(\phi_{ab}\)           |
@@ -444,8 +476,8 @@ The concept =rgpot::PerAtomPotential= in =rgpot/PerAtom.hpp= tells whether a
 potential type has it.
 
 The range is the non-virtual member =Locality locality() const noexcept= of
-=LJPot=, =MorsePot=, =BornPot=, =BuckinghamPot=, =SuttonChenPot=, =EAMTablePot=,
-=StillingerWeberPot=, =StillingerWeberSi= and =TersoffSiC=, in
+=LJPot=, =MorsePot=, =ZBLPot=, =BornPot=, =BuckinghamPot=, =SuttonChenPot=,
+=EAMTablePot=, =StillingerWeberPot=, =StillingerWeberSi= and =TersoffSiC=, in
 =rgpot/Locality.hpp=.
 =Locality::cutoff= is the range of a site energy in the potential's length unit,
 0 when there is none, and =Locality::pairwise= is set when every energy term is
@@ -570,6 +602,9 @@ The numbers below are from one run; the tests assert looser bounds.
   pressure of =skin 0= to the bit.
   =LJ= follows the domain path within 4e-14 Å in the positions, 9e-14 eV/Å in
   the forces and 9e-11 bar in the pressure.
+- Two dimensional, bonded and excluded atoms (=neigh_modify exclude= by group,
+  type and molecule) against =lj/cut=, on one and two ranks.
+  The energy agrees within 4e-15 eV and the forces within 8e-17 eV/Å.
 - The log names the path =mode auto= takes and why, on one rank and on two.
   For =SuttonChen= with a 7 Å cutoff the ghosts reach 9 Å, the cutoff plus the
   skin.
@@ -610,6 +645,12 @@ The numbers below are from one run; the tests assert looser bounds.
   =SuttonChen=, =EAMTable=, =EMT= and =StillingerWeber=; see the per-atom
   section.
 - =units metal= and =boundary p p p= only.
+- A =special_bonds= weight between 0 and 1 is not applied, as in the many-body
+  styles of LAMMPS: such a pair counts in full.
+  The same holds for a zero weight that LAMMPS leaves to the pair style, as it
+  does with a KSpace solver or when only one of the LJ and Coulomb weights is 0.
+- The bonds are read at =init=, so a bond that =fix bond/create= makes during a
+  run on the gather path counts from the next =run=.
 - On the gather path a new box rebuilds the potential's pair list, so under
   =fix npt=, =fix box/relax= or =fix deform= it is built on every step.
 - The finite-difference virial is only as smooth as the potential's energy.

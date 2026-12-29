@@ -1,9 +1,8 @@
 # Copyright 2023--present rgpot developers
 """Toolchain and archiver choice of scripts/build_rust_core.py.
 
-A fake rustc on PATH reports the workspace rust-version, 1.88, and a fake
-rustup has no 1.89.0 toolchain. rgpot-core must build with the cargo it
-is given.
+A fake rustc reports the minimum version declared by the workspace.
+No other toolchain is installed. The build must use the supplied cargo.
 """
 
 from __future__ import annotations
@@ -15,6 +14,11 @@ import sys
 from pathlib import Path
 
 import pytest
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -39,10 +43,14 @@ def _exe(path: Path, body: str) -> None:
 
 
 @pytest.fixture
-def rust_188(tmp_path, monkeypatch):
+def workspace_rust(tmp_path, monkeypatch):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    _exe(bin_dir / "rustc", "#!/bin/sh\necho 'release: 1.88.0'\n")
+    manifest = tomllib.loads((SCRIPTS.parent / "Cargo.toml").read_text(encoding="utf-8"))
+    version = manifest["workspace"]["package"]["rust-version"]
+    if version.count(".") == 1:
+        version += ".0"
+    _exe(bin_dir / "rustc", f"#!/bin/sh\necho 'release: {version}'\n")
     _exe(bin_dir / "rustup", "#!/bin/sh\nexit 1\n")
     cargo = bin_dir / "cargo"
     _exe(cargo, f"#!{sys.executable}\n{FAKE_CARGO}")
@@ -77,8 +85,8 @@ def _run(tmp_path: Path, cargo: Path, *extra: str, monkeypatch) -> dict:
     return json.loads((tmp_path / "cargo.json").read_text())
 
 
-def test_core_only_builds_on_188(rust_188, monkeypatch):
-    tmp_path, cargo = rust_188
+def test_core_builds_with_the_declared_minimum(workspace_rust, monkeypatch):
+    tmp_path, cargo = workspace_rust
     log = _run(tmp_path, cargo, monkeypatch=monkeypatch)
     assert (tmp_path / "librgpot_core.a").read_bytes() == b"!<arch>\n"
     assert (tmp_path / "rgpot_rust_built.h").is_file()
@@ -89,8 +97,8 @@ def test_core_only_builds_on_188(rust_188, monkeypatch):
     not (os.access("/usr/bin/ar", os.X_OK) and os.access("/usr/bin/ranlib", os.X_OK)),
     reason="needs /usr/bin/ar and /usr/bin/ranlib",
 )
-def test_core_only_uses_system_ar_on_darwin(rust_188, monkeypatch):
-    tmp_path, cargo = rust_188
+def test_core_only_uses_system_ar_on_darwin(workspace_rust, monkeypatch):
+    tmp_path, cargo = workspace_rust
     monkeypatch.setattr(sys, "platform", "darwin")
     log = _run(tmp_path, cargo, monkeypatch=monkeypatch)
     assert log["ar"] == "/usr/bin/ar"

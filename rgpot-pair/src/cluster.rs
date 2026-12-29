@@ -4,6 +4,13 @@
 //! rounding live in the C sources next to this crate. Callers pass one
 //! contiguous coordinate buffer.
 
+// The C cluster walk and the scalar Rust pair must use the same exponential.
+// SAFETY: only this crate defines the symbol, with the prototype in cambridge_morse.c.
+#[unsafe(no_mangle)]
+extern "C" fn rgpot_pair_morse_exp(x: f64) -> f64 {
+    rgsafemath_core::exp_certified(x)
+}
+
 unsafe extern "C" {
     fn rgpot_cambridge_morse(
         x: *const f64,
@@ -255,6 +262,24 @@ mod tests {
                 );
             }
             compare_outputs(scalar_energy, &scalar_gradient, avx2_energy, &avx2_gradient);
+        }
+    }
+
+    #[test]
+    fn morse_dimer_matches_the_scalar_pair_bitwise() {
+        for i in 1..=1024 {
+            let r = f64::from(i) / 127.0;
+            let (value, coef, _) = crate::morse_unit(6.0, r * r);
+            let mut energy = 0.0;
+            let mut gradient = [0.0; 6];
+            let x = [r, 0.0, 0.0, 0.0, 0.0, 0.0];
+            cambridge_morse(&x, 6.0, &mut energy, &mut gradient);
+            assert_eq!(energy.to_bits(), value.to_bits(), "energy at {r}");
+            // A force component accumulates into +0.0, including at equilibrium.
+            let left = coef.mul_add(r, 0.0);
+            let right = (-coef).mul_add(r, 0.0);
+            assert_eq!(gradient[0].to_bits(), left.to_bits(), "force at {r}");
+            assert_eq!(gradient[3].to_bits(), right.to_bits(), "force at {r}");
         }
     }
 

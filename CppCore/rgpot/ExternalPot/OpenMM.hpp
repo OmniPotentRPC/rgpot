@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <shared_mutex>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,33 @@ class System;
 } // namespace OpenMM
 
 namespace rgpot {
+namespace detail {
+
+/**
+ * OpenMM keeps its list of platforms and the CPU platform's list of contexts
+ * without a lock, and an evaluation with charges reads the second one. So
+ * rgpot makes and deletes one Context at a time, while none evaluates.
+ */
+struct OpenMMContextDelete {
+  void operator()(OpenMM::Context *context) const;
+};
+using OpenMMContextPtr = std::unique_ptr<OpenMM::Context, OpenMMContextDelete>;
+
+/** Loads the plugins once and throws when no platform has this name. */
+void require_openmm_platform(const std::string &name);
+
+/** Makes a Context on the named platform. */
+OpenMMContextPtr make_openmm_context(const OpenMM::System &system,
+                                     OpenMM::Integrator &integrator,
+                                     const std::string &platform);
+
+/**
+ * Hold the result while a Context computes forces or steps. Several threads
+ * can hold one at a time. Do not make or delete a Context meanwhile.
+ */
+[[nodiscard]] std::shared_lock<std::shared_mutex> openmm_evaluation();
+
+} // namespace detail
 
 /**
  * @brief Controls for an in-process OpenMM dynamics session.
@@ -67,7 +95,7 @@ struct OpenMMState {
 };
 
 /**
- * @brief In-process OpenMM projected-BAOAB and Verlet NVE session.
+ * @brief In-process OpenMM projected-BAOAB and velocity Verlet NVE session.
  *
  * Langevin steps run the shared md::ProjectedLangevin driver on the OpenMM
  * Context: BAOAB splitting on a full 3N-dimensional hyperplane in Cartesian
@@ -78,7 +106,8 @@ struct OpenMMState {
  * both half-drifts, as often as the drift needs, and return the total number
  * of reflections. The distance constraints of the System hold in every
  * Langevin step together with the hyperplane; a System with virtual sites is
- * refused.
+ * refused, and so is one that carries a barostat, an AndersenThermostat or a
+ * CMMotionRemover, which change the box or the velocities during a run.
  */
 class OpenMMSession {
 public:
@@ -94,11 +123,14 @@ public:
   [[nodiscard]] std::vector<double> masses() const;
 
   void setPositions(const std::vector<OpenMM::Vec3> &positions);
+  /** Set the velocities at the time of the positions. state() returns them so,
+   * and the kinetic energy is theirs. */
   void setVelocities(const std::vector<OpenMM::Vec3> &velocities);
 
-  /** Advance unconstrained NVE Verlet dynamics using the configured step size. */
+  /** Advance NVE velocity Verlet dynamics with the configured step size. Only
+   * the distance constraints of the System hold. */
   void stepNVE(int steps);
-  /** Advance unconstrained NVE Verlet dynamics with an explicit time step (ps). */
+  /** Advance NVE velocity Verlet dynamics with an explicit time step (ps). */
   void stepNVE(double time_step, size_t steps);
 
   /**
@@ -148,7 +180,10 @@ public:
   /** Read the positions and box vectors from the Context without forces. */
   [[nodiscard]] std::vector<OpenMM::Vec3>
   geometry(OpenMM::Vec3 &a, OpenMM::Vec3 &b, OpenMM::Vec3 &c) const;
-  /** Set the box vectors (a, b, c as rows, nanometres) on the Context. */
+  /**
+   * Set the box vectors (a, b, c as rows, nanometres) on the Context.
+   * The platform Reference refuses a slanted cell for a periodic System.
+   */
   void setPeriodicBox(const std::array<double, 9> &box);
   /** Evaluate forces at the current positions, so a failure shows early. */
   void initialize();

@@ -9,7 +9,8 @@
 //
 //   1. the path given to setLinkcellLibrary,
 //   2. the path in the environment variable RGPOT_LINKCELL_LIBRARY,
-//   3. liblinkcell in the directory that holds librgpot.
+//   3. liblinkcell in the directory that holds librgpot,
+//   4. liblinkcell in the library directory of the prefix rgpot was built for.
 //
 // The first candidate that loads, serves the ABI of the header rgpot was
 // compiled against, and has the row-grid operations is used for the
@@ -25,6 +26,17 @@ namespace rgpot::nlist {
 
 /// Name of the environment variable the loader reads.
 inline constexpr const char *kLinkcellLibraryEnv = "RGPOT_LINKCELL_LIBRARY";
+
+/// Width passed to `lc_set_threads` once a library is accepted.
+/// Unset or blank makes no call, so the library keeps its width.
+/// A positive integer is the thread count.
+/// `1` runs each search on the calling thread.
+/// `0` is still passed. linkcell treats `0` as unset, so the
+/// default Rayon pool comes back. A library with no `lc_set_threads`
+/// is refused.
+/// A negative integer is stored as one caller thread.
+/// Anything else refuses the library.
+inline constexpr const char *kLinkcellThreadsEnv = "RGPOT_LINKCELL_THREADS";
 
 /// Path the loader tries first. An empty path removes it. Throws
 /// `std::logic_error` once a library is loaded, because the lists built

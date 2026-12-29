@@ -94,8 +94,35 @@ The job fails when the file is missing or the count is zero.
 That nightly is LLVM 21, which is the major in the image above.
 The CPython suppression file is pinned to
 =bf397e272c2bee639c3ba0208c221f7dd9447bb6=, not the floating 3.14 branch.
-A second pytest pass uses =pytest-run-parallel --parallel-threads=4
---iterations=5=.
+=linkcell-threads= is the string the job exports as =RGPOT_LINKCELL_THREADS=.
+The default is blank.
+The =rgpot-tsan= job in =py-ci.yml= passes =1=.
+Unset or blank makes no =lc_set_threads= call.
+A positive integer is the thread count.
+=1= runs each linkcell search on the calling thread.
+=0= is still passed.
+Linkcell treats =0= as unset, so the default Rayon pool comes back.
+A library with no =lc_set_threads= is refused.
+A negative integer is stored as one caller thread.
+Any other value refuses the library.
+At =1=, Python threads that search at once still share linkcell's caches.
+ThreadSanitizer cannot see those locks in the uninstrumented library.
+=linkcell-sanitize= is the string the job exports as =RGPOT_LINKCELL_SANITIZE=.
+The default is empty, which keeps the release library.
+=thread= rebuilds that library with =-Zsanitizer=thread= and =-Zbuild-std= on
+the =rust-toolchain= nightly.
+That nightly's LLVM major has to match clang.
+The =rgpot-tsan= job sets the value to =thread=.
+Any other value fails the build.
+Unless =LINKCELL_OPENMP= is set, =thread= leaves OpenMP off.
+A second pytest pass uses
+=pytest-run-parallel --parallel-threads=4 --iterations=5=.
+A test marked =iterations(1)= runs once in that pass.
+On Python 3.14 the job appends =race_top:clear_gen_frame= to the suppression
+file.
+That entry matches a race whose top frame is CPython's =clear_gen_frame=, which
+writes =frame->previous= while =PyFrame_GetBack= reads it.
+A race whose top frame is in the extension is still reported.
 
 A caller passes the archive name like this:
 

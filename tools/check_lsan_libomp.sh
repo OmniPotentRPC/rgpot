@@ -85,8 +85,8 @@ EOF
   -Wl,--disable-new-dtags \
   -Wl,-rpath,"${omp_libdir}" \
   -I"$root/CppCore/tests" "$work/leak.cc" -o "$work/leak"
-ldd "$work/leak" | grep -E 'libomp\.so' >/dev/null
-loaded=$(ldd "$work/leak" | awk '/libomp/{print $3; exit}')
+grep -q 'libomp\.so' < <(ldd "$work/leak")
+loaded=$(awk '/libomp/{print $3; exit}' < <(ldd "$work/leak"))
 case "$loaded" in
   "$omp_libdir"/*) ;;
   *)
@@ -94,7 +94,7 @@ case "$loaded" in
     exit 1
     ;;
 esac
-if ! readelf -d "$work/leak" | grep -q 'Library rpath:'; then
+if ! grep -q 'Library rpath:' < <(readelf -d "$work/leak"); then
   echo "binary has no DT_RPATH" >&2
   exit 1
 fi

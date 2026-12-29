@@ -28,8 +28,8 @@ if fc.get_id() == 'intel' or fc.get_id() == 'intel-cl'
 else
     _fpot_args += ['-cpp']
 endif
-# Kernels only. The Fortran test programs stay on _fpot_args, as the
-# CMake test executables do not pass this flag.
+# The kernels, and a test program with fp_contract=off in the registry. The
+# other test programs stay on _fpot_args.
 _fpot_lib_args = _fpot_args + fc.get_supported_arguments(['-ffp-contract=off'])
 
 fortran_pots_sources = files(
@@ -76,20 +76,16 @@ _rgpot_sw_f90 = custom_target(
 # C++ faces over the bind(c) entries.
 fortran_pots_cpp_sources = files('FortranPots.cc')
 
-# Kernels only. gfortran ignores -fvisibility for module symbols, so the
-# archive is kept separate and hidden at link time (see the umbrella
-# library's --exclude-libs).
+# Kernels only. gfortran does not apply -fvisibility=hidden to procedures,
+# including bind(c) entry points, and it ignores the flag for module
+# symbols. The archives stay separate and are hidden at link time:
+# exclude-libs on ELF, and a private-external partial link on Darwin
+# (see the umbrella library).
 fortran_kernels = static_library(
     'rgpot_fortran_kernels',
     fortran_pots_sources,
-    'water_h_image.cc',
     dependencies: [],
     fortran_args: _fpot_lib_args,
-    # Same uncontracted products as the cluster kernel. The scan is the
-    # only copy; fusing a product here would move the H-water image.
-    cpp_args: _fp_contract_off + cppc.get_supported_arguments(
-        ['-fvisibility=hidden'],
-    ),
     pic: true,
     install: false,
 )
@@ -200,8 +196,8 @@ foreach _rt : _rt_tests
             executable(
                 _rt[2][0],
                 _rt[2][1],
-                dependencies: [fortran_kernels_dep, mingw_omp_join_dep],
-                fortran_args: _fpot_args,
+                dependencies: [fortran_kernels_dep, mingw_omp_join_dep] + fortran_rt_deps,
+                fortran_args: _rt[3] ? _fpot_lib_args : _fpot_args,
                 install: false,
             ),
             kwargs: _rt_kw[_rt[0]],

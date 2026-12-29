@@ -4,7 +4,7 @@ let P = S.pins in
 {
   name = "Release",
   on = { push = { tags = ["v*"] } },
-  permissions = { contents = "write" },
+  permissions = { contents = "read" },
   concurrency = S.concurrency_cancel,
   env = { CI_TOOLS_ARTIFACT = "ci-tools-${{ github.sha }}-Linux" },
   jobs = {
@@ -95,6 +95,7 @@ let P = S.pins in
       "timeout-minutes" = 10,
       steps = [
         S.checkout_minimal,
+        S.linkcell_runtime,
         S.setup_pixi_default "devbld",
         { uses = P.rust_toolchain, with = { toolchain = "stable" } },
         {
@@ -113,6 +114,7 @@ let P = S.pins in
         S.run_pixi m%"
           cargo nextest run -p rgpot-core --all-features
           cargo test --doc -p rgpot-core
+          cargo test --locked -p rgpot-pair --all-features
         "%
         & { name = "Run Rust tests" },
       ],
@@ -138,6 +140,7 @@ let P = S.pins in
           # Skip when package.publish = false (git deps not on crates.io yet).
           run = m%"
             set -euo pipefail
+            scripts/sync_rgpot_core_cppcore.sh
             if grep -qE '^publish\s*=\s*false' rgpot-core/Cargo.toml; then
               echo "rgpot-core has publish = false; skipping crates.io upload."
               echo "Re-enable publish and switch git deps to registry versions first."
@@ -200,6 +203,7 @@ let P = S.pins in
         (needs.publish.result == 'success' || needs.publish.result == 'skipped') &&
         (needs.publish-skip-rc.result == 'success' || needs.publish-skip-rc.result == 'skipped')
       "%,
+      permissions = { contents = "write" },
       "runs-on" = P.ubuntu,
       "timeout-minutes" = 10,
       steps = [

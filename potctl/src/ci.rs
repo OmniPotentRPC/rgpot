@@ -1706,12 +1706,8 @@ mod tests {
     use super::*;
     use std::path::Path;
 
-    fn specs_match_vendored_minor(
-        vendored: &str,
-        vesin_spec: &str,
-        vesin_torch_spec: &str,
-    ) -> bool {
-        let mut parts = vendored.split('.');
+    fn specs_match_minor(version: &str, vesin_spec: &str, vesin_torch_spec: &str) -> bool {
+        let mut parts = version.split('.');
         let (Some(maj), Some(min)) = (parts.next(), parts.next()) else {
             return false;
         };
@@ -1971,17 +1967,13 @@ Options:
     }
 
     #[test]
-    fn vesin_specs_match_vendored_minor() {
-        assert!(specs_match_vendored_minor(
-            "0.6.0",
-            "vesin>=0.6.0,<0.7",
-            "vesin-torch>=0.6.0,<0.7"
-        ));
+    fn vesin_wheel_specs_name_one_minor_series() {
+        assert!(specs_match_minor("0.6.0", VESIN_SPEC, VESIN_TORCH_SPEC));
     }
 
     #[test]
     fn vesin_spec_mismatch_is_detected() {
-        assert!(!specs_match_vendored_minor(
+        assert!(!specs_match_minor(
             "0.6.0",
             "vesin>=0.5.2,<0.6",
             "vesin-torch>=0.5.2,<0.6"

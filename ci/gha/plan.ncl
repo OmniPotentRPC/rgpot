@@ -87,10 +87,10 @@ let P = S.pins in
       role = "mingw-w64 cross build, tests under wine",
     },
     {
-      id = "build_msys2_mingw64",
+      id = "build_msys2_ucrt64",
       runs_on = P.windows_msys2,
       needs = ["prepare"],
-      role = "native MSYS2 MINGW64 build (not in the gate yet)",
+      role = "native MSYS2 UCRT64 build (not in the gate yet)",
     },
     {
       id = "nodownload_rehearsal",
@@ -165,6 +165,12 @@ let P = S.pins in
       role = "xtb+tblite meson (ubuntu)",
     },
     {
+      id = "potentials_dxtb",
+      needs = ["prepare"],
+      runs_on = P.ubuntu,
+      role = "dxtb engine meson build, DxtbEngineTest and EngineTableTest (ubuntu)",
+    },
+    {
       id = "xckernel_goldens",
       needs = ["ci-tools"],
       runs_on = P.ubuntu,
@@ -219,6 +225,7 @@ let P = S.pins in
         "potentials_metatomic",
         "potentials_uma_engine",
         "potentials_tight_binding",
+        "potentials_dxtb",
         "xckernel_goldens",
         "potentials_tblite_06",
         "potentials_plugins",

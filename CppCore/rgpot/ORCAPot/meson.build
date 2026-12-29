@@ -4,6 +4,7 @@
 orca_pot = static_library(
     'orca_pot',
     'ORCAFiles.cc',
+    'ORCAGuards.cc',
     'ORCAPot.cc',
     dependencies: _deps,
     cpp_args: _args,

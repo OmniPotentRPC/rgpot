@@ -24,15 +24,20 @@ Meson subproject, each gated by its build options (=rgpot-mdi= is described in
 
 #+attr_rgpot: skip usage synopsis, not code to run
 #+begin_src bash
-potserv <port> <PotentialType>
+potserv <port> <PotentialType> [--jobs <N>]
 #+end_src
 
 - Inputs :: =port=, the TCP port to listen on, and =PotentialType=, the backend
-  name.
+  name. Use =0= to let the operating system assign a free port. Read the
+  port number from the startup line before connecting. The server owns
+  that port as long as it is listening.
   =LJ=, =LJCluster=, =Morse=, =SWSi=, =ZBL=, =Buckingham=, =Eckart=,
   =MullerBrown=, =ModifiedMullerBrown=, =LEPS-HH2=, =LEPS-HCl2=, =LEPS-FH2=,
   =DoubleWell=, =CoupledProtonWell=, =Composite=, =D2=, =D2Cpmd=,
-  =NWChem[:basis[:theory[:xc]]]= and =CPMD= are always offered.
+  =NWChem[:basis[:theory[:xc]]]=, =CPMD= and =GPR[:<model_path>]= are always
+  offered.
+  =GPR= starts without a model and takes the =gpr= arm through =configure=;
+  =GPR:<model_path>= restores that trained state of gpridge.
   =QMCPACK= is offered on every host except Windows; it starts without a
   configuration and takes the =qmcpack= arm through =configure=.
   The rest depend on the build: =CuH2= and =EAMAl= (the Fortran potentials),
@@ -42,16 +47,27 @@ potserv <port> <PotentialType>
   =Skala[:<basis>]= and =CP2K=.
   The program is built only with the RPC stack and not with
   =with_rpc_client_only=.
+  =--jobs N= is the most calls the server computes at once.
+  The default is the number of hardware threads divided by the threads that one
+  call takes.
+  A backend that has to compute one call at a time ignores the option; see
+  [[file:../explanation/rpc-model.org][the RPC model]].
 - Units :: those of the =ForceInput= of [[file:capnp_schema.org][the schema]],
   which default to Angstrom and eV.
 - Outputs :: a server on =localhost= that prints "Server running on port N with
   TYPE potential." and serves the =Potential= interface until it is stopped.
+  A line "Computing at most N calls at once." comes before it when the server
+  does so.
 - Errors :: fewer than two arguments print the usage with the names of this
   build and exit with 1.
   A port that is not an integer prints a notice and falls back to 12345.
+  A port that another program holds exits with 1 and the reason.
   An unknown type, a type this build lacks, or an =IPI= type without an address
   exits with 1.
+  So does a =--jobs= without a positive number.
   =CP2K= in a build without it exits with 1 and names the build option.
+  =GPR:<model_path>= exits with 1 and the reason when it cannot read the state
+  or open libgpridge.
 
 *** =potserv_mpi=
 
@@ -61,6 +77,7 @@ mpirun -n N potserv_mpi <port> <PotentialType>
 #+end_src
 
 - Inputs :: the arguments of =potserv=.
+  This program computes one call at a time.
 - Units :: as =potserv=.
 - Outputs :: the same source as =potserv=, built with =RGPOT_POTSERV_MPI= and
   linked to MPI.
@@ -86,8 +103,9 @@ rgpot-eval Name [key value ...] < geometry
   kernel reports a stress, a =stress= line with nine row-major values.
   Numbers carry 17 significant digits.
 - Errors :: exit status 2 for a usage error or a malformed geometry, with the
-  missing item named on standard error; 1 when the potential cannot be built or
-  throws, with its message on standard error.
+  missing item named on standard error; 1 when the potential cannot be built,
+  throws or gives a number that is not finite, with the message on standard
+  error.
 
 *** =rgpot-lj=
 
@@ -361,7 +379,8 @@ potctl ci metatomic-test [--build-dir DIR] [--rpc]
 - Inputs :: =--build-dir= (default =bbdir-mta=) and =--rpc=, which builds with
   the RPC stack and so turns on the =libuma_engine= plugin.
 - Units :: none.
-- Outputs :: the Meson metatomic and vesin build and test.
+- Outputs :: the Meson metatomic build and test.
+  The job still installs the vesin wheel those packages import.
 - Errors :: the failure of the first step that fails.
 
 *** =potctl ci plugin-test=

@@ -255,8 +255,16 @@ class PlantedFactMistakes(unittest.TestCase):
     def test_engine_table_exports_against_the_adapter(self):
         page = (ROOT / doccheck.ENGINE_ABI_PAGE).read_text(encoding="utf-8")
         self.assertEqual(doccheck.engine_table_export_errors(ROOT), [])
-        planted = page.replace("=rgpot_engine_hvp=, ", "", 1)
-        self.assertNotEqual(page, planted)
+        # Snapper may break the export sentence after a comma.
+        # Drop the symbol from that sentence, not from a later mention.
+        start = page.find("Every library above")
+        end = page.find("None of them exports", start)
+        self.assertGreater(start, -1)
+        self.assertGreater(end, start)
+        sentence = page[start:end]
+        planted_sentence = sentence.replace("=rgpot_engine_hvp=,", "", 1)
+        self.assertNotEqual(sentence, planted_sentence)
+        planted = page[:start] + planted_sentence + page[end:]
         errors = "\n".join(doccheck.engine_table_export_errors(ROOT, _page(planted)))
         self.assertIn("export rgpot_engine_hvp is not in the library export list", errors)
 
@@ -346,6 +354,20 @@ class PlantedBrokenExamples(unittest.TestCase):
             info = doccheck.build_info(build, ROOT)
         self.assertIn("-DRGPOT_HAS_CACHE=TRUE", info.cpp_flags)
 
+    def test_cpp_flags_reach_a_bundled_dispersion_library(self):
+        with tempfile.TemporaryDirectory(prefix="doccheck-build-") as tmp:
+            build = Path(tmp).resolve()
+            commands = [
+                {"directory": str(build), "file": "../CppCore/tests/CxxLayoutTest.cc",
+                 "arguments": ["c++", "-DA_TEST", "-c", "../CppCore/tests/CxxLayoutTest.cc"]},
+                {"directory": str(build), "file": "../CppCore/rgpot/D3Pot/D3Pot.cc",
+                 "arguments": ["c++", "-DA_SOURCE", "-Isub/s-dftd3/include", "-c",
+                               "../CppCore/rgpot/D3Pot/D3Pot.cc"]},
+            ]
+            (build / "compile_commands.json").write_text(json.dumps(commands), encoding="utf-8")
+            info = doccheck.build_info(build, ROOT)
+        self.assertEqual(info.cpp_flags, ["-DA_TEST", f"-I{build / 'sub/s-dftd3/include'}"])
+
     def test_link_dirs_from_elf_and_mach_o_libraries(self):
         with tempfile.TemporaryDirectory(prefix="doccheck-build-") as tmp:
             build = Path(tmp).resolve()
@@ -354,6 +376,19 @@ class PlantedBrokenExamples(unittest.TestCase):
                 (build / lib).touch()
             info = doccheck.build_info(build, ROOT)
         self.assertEqual(info.lib_dirs, [str(build / "elf"), str(build / "macho")])
+
+    def test_link_dirs_leave_out_cargo_intermediates(self):
+        with tempfile.TemporaryDirectory(prefix="doccheck-build-") as tmp:
+            build = Path(tmp).resolve()
+            for lib in (
+                "cargo-target/debug/librgpot_core.dylib",
+                "cargo-target/debug/deps/librgpot_core.dylib",
+                "cargo-target/debug/build/linkcell/1f/out/liblinkcell.dylib",
+            ):
+                (build / lib).parent.mkdir(parents=True, exist_ok=True)
+                (build / lib).touch()
+            info = doccheck.build_info(build, ROOT)
+        self.assertEqual(info.lib_dirs, [str(build / "cargo-target/debug")])
 
     def test_link_line_of_the_plainest_program_in_the_block_language(self):
         def exe(name, lang, args):
@@ -371,6 +406,16 @@ class PlantedBrokenExamples(unittest.TestCase):
         info = doccheck.BuildInfo(Path("/build"), [], [], [], False, {}, targets)
         self.assertEqual(doccheck._meson_link(info, ["rgpot"], "c"), (["c++"], ["CppCore/librgpot.a", "-ldl"]))
         self.assertEqual(doccheck._meson_link(info, ["rgpot"], "cpp"), (["c++"], ["CppCore/librgpot.a"]))
+        # pthread is not a built library. The recorded line stays, so a static
+        # librgpot keeps the dependencies meson put on it, and -pthread is added.
+        self.assertEqual(
+            doccheck._snippet_link(info, ["rgpot", "pthread"], "c", "cc"),
+            (["c++"], ["CppCore/librgpot.a", "-ldl", "-pthread"]),
+        )
+        self.assertEqual(
+            doccheck._snippet_link(info, ["rgpot", "pthread"], "cpp", "c++"),
+            (["c++"], ["CppCore/librgpot.a", "-pthread"]),
+        )
         self.assertIsNone(doccheck._meson_link(info, ["m"], "c"))
         self.assertIsNone(doccheck._meson_link(info, [], "c"))
 
@@ -484,7 +529,12 @@ class PlantedBrokenExamples(unittest.TestCase):
             "#+attr_rgpot: run link=cxxlib\n#+begin_src c\nint cxxlib_answer(void);\n"
             "int main(void) { return cxxlib_answer() == 42 ? 0 : 1; }\n#+end_src\n"
         )
+        pthread = (
+            "#+attr_rgpot: run link=cxxlib,pthread\n#+begin_src c\nint cxxlib_answer(void);\n"
+            "int main(void) { return cxxlib_answer() == 42 ? 0 : 1; }\n#+end_src\n"
+        )
         [block] = self._blocks(text)
+        [extra] = self._blocks(pthread)
         with tempfile.TemporaryDirectory(prefix="doccheck-build-") as tmp:
             build = Path(tmp).resolve()
             # libdep.a stands in for rocksdb, and new and throw for the C++
@@ -516,6 +566,8 @@ class PlantedBrokenExamples(unittest.TestCase):
             (build / "meson-info" / "intro-targets.json").write_text(json.dumps(targets), encoding="utf-8")
             info = doccheck.build_info(build, ROOT)
             self.assertEqual(doccheck.run_block(block, info, ROOT), ("ok", ""))
+            # An extra system library must not drop libdep.a from meson's line.
+            self.assertEqual(doccheck.run_block(extra, info, ROOT), ("ok", ""))
 
     @unittest.skipUnless(shutil.which(os.environ.get("CXX", "c++")), "needs c++")
     def test_client_only_build_skips_blocks_that_link_librgpot(self):
@@ -650,6 +702,17 @@ class GeneratedFiles(unittest.TestCase):
 
     def test_the_tree_is_current(self):
         self.assertEqual(doccheck.generated_errors(ROOT), [])
+
+    def test_schema_page_leaves_annotations_out_and_names_whole(self):
+        gen = _load("rgpot_gen_capnp_test", "docs/gen_capnp_reference.py")
+        field = ['  title @8 :Text = "a;b $c" $Common.meta(', '    aliases = [(key = "title")]', "  );"]
+        self.assertEqual(gen._default(field, 1), '"a;b $c"')
+        self.assertEqual(gen._default(["  scale @1 :Float64 = 1e-3 $Common.unit(ev);"], 1), "1e-3")
+        self.assertEqual(gen._default(["  oracle @0 :PotentialSpec $Common.meta(a = 1);"], 1), "")
+        self.assertEqual(
+            gen._sentences("S. Grimme, J. Comput. Chem. 27, 1787 (2006). The defaults are BLYP."),
+            ["S. Grimme, J. Comput. Chem. 27, 1787 (2006).", "The defaults are BLYP."],
+        )
 
     def test_llms_files_follow_the_pages(self):
         gen = _load("rgpot_gen_llms_test", "scripts/gen_llms.py")
@@ -809,6 +872,11 @@ class GeneratedFiles(unittest.TestCase):
         self.assertEqual(dois.check(tree), [])
         (tree / "docs" / "dois.json").write_text(json.dumps({"10.1000/999": {}}), encoding="utf-8")
         self.assertEqual(len(dois.check(tree)), 2)
+
+    def test_doi_extraction_separates_org_link_labels(self):
+        dois = _load("rgpot_verify_dois_org", "scripts/verify_dois.py")
+        text = "[[https://doi.org/10.1063/5.0304911][Metatensor and Metatomic paper]]"
+        self.assertEqual(dois.dois_in(text), {"10.1063/5.0304911"})
 
     def test_doi_extraction_drops_sentence_punctuation(self):
         dois = _load("rgpot_verify_dois_test", "scripts/verify_dois.py")

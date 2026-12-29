@@ -25,6 +25,10 @@ namespace rgpot::nlist {
 /// coordinates, is returned without a search when a bound from its
 /// fractional coordinates shows that no other image is as short. The
 /// search would return the same bits.
+///
+/// rgpot_minimage_wrap (rgpot/nlist/rgpot_minimage.h) answers another
+/// question on a sheared cell: its fold is the nearest image only for a
+/// vector shorter than half the smallest face width.
 class MinimumImage {
 public:
   MinimumImage() noexcept = default;

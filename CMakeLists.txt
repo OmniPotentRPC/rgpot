@@ -15,7 +15,7 @@ endif()
 project(
   rgpot
   # [[[cog import rgpot_version as v; cog.outl(f"  VERSION {v.VERSION}")]]]
-  VERSION 3.9.0
+  VERSION 4.1.0
   # [[[end]]]
   DESCRIPTION "Cpp core for potential energy surface functionality"
   HOMEPAGE_URL "https://github.com/OmniPotentRPC/rgpot"
@@ -99,6 +99,8 @@ option(RGPOT_WITH_CBE "CH5 2008 surface of the linked potlibc library" OFF)
 option(RGPOT_WITH_MDI
        "Optional MDI engine frontend over rgpot_potential_t (builds rgpot-core with cargo; uses the official MDI Library at runtime)"
        OFF)
+option(RGPOT_NEIGHBOUR_LIBS
+       "Install linkcell and minimage beside librgpot, from the environment or built with cargo" ON)
 option(RGPOT_BUILD_TESTS "Build tests" ${RGPOT_IS_TOP_LEVEL})
 option(RGPOT_WITH_CP2K
        "CP2KPot, the potserv CP2K backend and libcp2kc_rgpot against libcp2k (pkg-config libcp2k)" OFF)
@@ -287,28 +289,34 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/D2Pot/D2CpmdPot.cc
       CppCore/rgpot/D2Pot/D2Pot.cc
       CppCore/rgpot/abi/CxxLayout.cc
+      CppCore/rgpot/detail/EngineNote.cc
       CppCore/rgpot/plugin/PluginRegistry.cc
       CppCore/rgpot/plugin/PluginBridge.cc
       CppCore/rgpot/plugin/builtins/lj_plugin.cpp
       CppCore/rgpot/LennardJones/LJPot.cc
+      CppCore/rgpot/LennardJones/LJImages.cc
       CppCore/rgpot/LennardJones/LJClusterPot.cc
       CppCore/rgpot/LennardJones/LJClusterKernel.cc
       CppCore/rgpot/Morse/MorsePot.cc
+      CppCore/rgpot/Morse/MorseImages.cc
       CppCore/rgpot/Models/ModelPots.cc
       CppCore/rgpot/Models/ModelCapi.cc
       CppCore/rgpot/ZBL/ZBLPot.cc
       CppCore/rgpot/Buckingham/BuckinghamPot.cc
+      CppCore/rgpot/Buckingham/BuckinghamImages.cc
       CppCore/rgpot/Born/BornPot.cc
+      CppCore/rgpot/Born/BornImages.cc
       CppCore/rgpot/Mie/MiePot.cc
+      CppCore/rgpot/Mie/MieImages.cc
       CppCore/rgpot/simd/dispatch.cc
       CppCore/rgpot/simd/scalar_kernels.cc
       CppCore/rgpot/CuH2/cuh2Utils.cc
       CppCore/rgpot/fortran/FortranPots.cc
       CppCore/rgpot/SuttonChen/SuttonChenPot.cc
+      CppCore/rgpot/SuttonChen/SuttonChenImages.cc
+      CppCore/rgpot/QSC/QSCPot.cc
       CppCore/rgpot/ReducedPair/ReducedPair.cc
       CppCore/rgpot/SuttonChen/SuttonChenScales.cc
-      CppCore/rgpot/nlist/HalfShellWalk.cc
-      CppCore/rgpot/nlist/HalfShell.cc
       CppCore/rgpot/StillingerWeber/SWSi.cc
       CppCore/rgpot/StillingerWeber/SWPot.cc
       CppCore/rgpot/Tersoff/TersoffSiC.cc
@@ -316,8 +324,8 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/MEAM/MEAMReader.cc
       CppCore/rgpot/MEAM/MEAMPot.cc)
   # The rest of Meson's librgpot: pots potserv does not serve, and the
-  # MOPAC, XTB and external-engine frontends, which load their engines at
-  # run time.
+  # MOPAC, gpridge, XTB and external-engine frontends, which load their
+  # engines at run time.
   set(_rgpot_emt_sources
       CppCore/rgpot/EMT/Asap/NeighborList.cpp
       CppCore/rgpot/EMT/Asap/GhostAtoms.cpp
@@ -338,6 +346,9 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
        CppCore/rgpot/EAM/EAMPot.cc
        CppCore/rgpot/MOPACPot/MOPACPot.cc
        CppCore/rgpot/ORCACPot/ORCACPot.cc
+       CppCore/rgpot/GPRPot/GPRPot.cc
+       CppCore/rgpot/GPRPot/detail/GpridgeApi.cc
+       CppCore/rgpot/GPRPot/detail/ModelData.cc
        CppCore/rgpot/XTBPot/XTBDlopen.cc
        CppCore/rgpot/ExternalPot/ExternalPot.cc
        CppCore/rgpot/ExternalPot/detail/LoadedIdentity.cc
@@ -347,6 +358,10 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/CppCore/rgpot/EMT/Asap")
   set_source_files_properties(CppCore/rgpot/EAM/EAM.cpp CppCore/rgpot/EAM/EAMPot.cc
     PROPERTIES COMPILE_DEFINITIONS EAM_STANDALONE)
+  # gpridge_c.h, at the commit third_party/gpridge/PIN names.
+  set_source_files_properties(CppCore/rgpot/GPRPot/GPRPot.cc
+    CppCore/rgpot/GPRPot/detail/GpridgeApi.cc PROPERTIES
+    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/gpridge")
 
   if(RGPOT_WITH_HIGHWAY)
     list(APPEND RGPOT_SOURCES CppCore/rgpot/simd/hwy_kernels.cc)
@@ -406,6 +421,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
 
   if(RGPOT_WITH_ORCA)
     list(APPEND RGPOT_SOURCES CppCore/rgpot/ORCAPot/ORCAFiles.cc
+         CppCore/rgpot/ORCAPot/ORCAGuards.cc
          CppCore/rgpot/ORCAPot/ORCAPot.cc)
   endif()
 
@@ -439,6 +455,20 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   target_include_directories(rgpot_nlist PRIVATE
       "${CMAKE_CURRENT_SOURCE_DIR}/third_party/linkcell"
       "${CMAKE_CURRENT_SOURCE_DIR}/third_party/minimage")
+  # A program linked with a static librgpot holds the loader itself, so the
+  # loader looks in the installed library directory last.
+  include(GNUInstallDirs)
+  set(_rgpot_loader_definitions "")
+  if(RGPOT_IS_TOP_LEVEL)
+    if(WIN32)
+      set(_rgpot_runtime_dir "${CMAKE_INSTALL_FULL_BINDIR}")
+    else()
+      set(_rgpot_runtime_dir "${CMAKE_INSTALL_FULL_LIBDIR}")
+    endif()
+    set(_rgpot_loader_definitions
+        "RGPOT_INSTALL_LIBDIR=\"${_rgpot_runtime_dir}/\"")
+  endif()
+  target_compile_definitions(rgpot_nlist PRIVATE ${_rgpot_loader_definitions})
   target_link_libraries(rgpot_nlist PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
   include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/RgpotMsvcLibomp.cmake")
   rgpot_use_prefix_libomp(REQUIRE_FLAG)
@@ -452,44 +482,13 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   endif()
   set_target_properties(rgpot_nlist PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-  file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/vesin/VESIN_VERSION"
-       _rgpot_vesin_versions REGEX "^[0-9]+\\.[0-9]+\\.[0-9]+$")
-  list(LENGTH _rgpot_vesin_versions _rgpot_vesin_version_count)
-  if(NOT _rgpot_vesin_version_count EQUAL 1)
-    message(
-      FATAL_ERROR
-        "third_party/vesin/VESIN_VERSION must contain exactly one version")
-  endif()
-  list(GET _rgpot_vesin_versions 0 RGPOT_VESIN_VERSION)
-  file(STRINGS
-       "${CMAKE_CURRENT_SOURCE_DIR}/third_party/vesin/vesin-single-build.cpp"
-       _rgpot_vesin_source_version REGEX "^// vesin version: ")
-  if(NOT _rgpot_vesin_source_version STREQUAL
-     "// vesin version: ${RGPOT_VESIN_VERSION}")
-    message(
-      FATAL_ERROR
-        "vendored vesin source does not match VERSION ${RGPOT_VESIN_VERSION}")
-  endif()
-
-  add_library(rgpot_vesin STATIC third_party/vesin/vesin-single-build.cpp)
-  add_library(rgpot::vesin ALIAS rgpot_vesin)
-  set_target_properties(rgpot_vesin PROPERTIES
-    EXPORT_NAME vesin
-    POSITION_INDEPENDENT_CODE ON
-    CXX_VISIBILITY_PRESET hidden)
-  target_include_directories(rgpot_vesin
-    PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/third_party/vesin>
-           $<INSTALL_INTERFACE:include/rgpot/vesin>)
-  target_link_libraries(rgpot_vesin PRIVATE Threads::Threads)
   # The sources meson compiles without contraction: the core archive,
   # the halfshell neighbour list, the simd helpers, and the potential
   # libraries. Tests compare their bits with unfused references, and
   # arm64 contracts a*b+c by default, so a source missing here fails
   # there and nowhere else. tools/check_test_parity.sh checks this list
-  # against meson. HalfShell.cc and HalfShellWalk.cc are compiled into
-  # rgpot; the other halfshell sources are compiled into rgpot_nlist.
-  # The property applies to both, and to the test archive of the same
-  # sources.
+  # against meson. The halfshell sources are compiled into rgpot_nlist and
+  # into a test archive, and the property applies to both.
   set(_rgpot_unfused_sources
       CppCore/rgpot/CalculatorGroup.cc
       CppCore/rgpot/KeptExit.cc
@@ -501,12 +500,11 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/D2Pot/D2CpmdPot.cc
       CppCore/rgpot/D2Pot/D2Pot.cc
       CppCore/rgpot/abi/CxxLayout.cc
+      CppCore/rgpot/detail/EngineNote.cc
       CppCore/rgpot/plugin/PluginRegistry.cc
       CppCore/rgpot/plugin/PluginBridge.cc
       CppCore/rgpot/plugin/builtins/lj_plugin.cpp
       CppCore/rgpot/nlist/MinimumImage.cpp
-      CppCore/rgpot/nlist/HalfShell.cc
-      CppCore/rgpot/nlist/HalfShellWalk.cc
       CppCore/rgpot/nlist/LinkcellClient.cc
       CppCore/rgpot/nlist/MinimageClient.cc
       CppCore/rgpot/nlist/MinimageWrap.cc
@@ -518,17 +516,24 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/simd/scalar_kernels.cc
       CppCore/rgpot/simd/hwy_kernels.cc
       CppCore/rgpot/LennardJones/LJPot.cc
+      CppCore/rgpot/LennardJones/LJImages.cc
       CppCore/rgpot/LennardJones/LJClusterPot.cc
       CppCore/rgpot/LennardJones/LJClusterKernel.cc
       CppCore/rgpot/Morse/MorsePot.cc
+      CppCore/rgpot/Morse/MorseImages.cc
       CppCore/rgpot/Morse/cambridge_morse.c
       CppCore/rgpot/ZBL/ZBLPot.cc
       CppCore/rgpot/Buckingham/BuckinghamPot.cc
+      CppCore/rgpot/Buckingham/BuckinghamImages.cc
       CppCore/rgpot/Born/BornPot.cc
+      CppCore/rgpot/Born/BornImages.cc
       CppCore/rgpot/Mie/MiePot.cc
+      CppCore/rgpot/Mie/MieImages.cc
       CppCore/rgpot/Gupta/gupta.c
       CppCore/rgpot/SuttonChen/SuttonChenPot.cc
+      CppCore/rgpot/SuttonChen/SuttonChenImages.cc
       CppCore/rgpot/SuttonChen/SuttonChenScales.cc
+      CppCore/rgpot/QSC/QSCPot.cc
       CppCore/rgpot/Tersoff/TersoffSiC.cc
       CppCore/rgpot/MEAM/MEAMModel.cc
       CppCore/rgpot/MEAM/MEAMReader.cc
@@ -555,6 +560,9 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/EMT/Asap/SuperCell.cpp
       CppCore/rgpot/MOPACPot/MOPACPot.cc
       CppCore/rgpot/ORCACPot/ORCACPot.cc
+      CppCore/rgpot/GPRPot/GPRPot.cc
+      CppCore/rgpot/GPRPot/detail/GpridgeApi.cc
+      CppCore/rgpot/GPRPot/detail/ModelData.cc
       CppCore/rgpot/XTBPot/XTBDlopen.cc
       CppCore/rgpot/ExternalPot/ExternalPot.cc
       CppCore/rgpot/ExternalPot/detail/LoadedIdentity.cc
@@ -568,6 +576,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/EAMTable/EAMTablePot.cc
       CppCore/rgpot/EAMTable/EAMTableImages.cc
       CppCore/rgpot/ORCAPot/ORCAFiles.cc
+      CppCore/rgpot/ORCAPot/ORCAGuards.cc
       CppCore/rgpot/ORCAPot/ORCAPot.cc
       CppCore/rgpot/QMCPot/QMCPot.cc
       CppCore/rgpot/CP2KPot/CP2KPot.cc
@@ -605,7 +614,38 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
                  NO_DEFAULT_PATH REQUIRED)
     list(APPEND RGPOT_SOURCES CppCore/rgpot/CBEPot/CBEPot.cc)
   endif()
+  # EAM and Cambridge Morse use the same pinned headers as Meson. An
+  # offline source directory has to provide exactly the same bytes.
+  set(_scalar_pin "${CMAKE_CURRENT_SOURCE_DIR}/subprojects/rgsafemath.wrap")
+  file(STRINGS "${_scalar_pin}" _scalar_rev REGEX "^revision = ")
+  string(REGEX REPLACE "^.* = " "" _scalar_rev "${_scalar_rev}")
+  include(FetchContent)
+  function(rgpot_math_header key name)
+    file(STRINGS "${_scalar_pin}" digest REGEX "^# ${key}_header_sha256 = ")
+    string(REGEX REPLACE "^.* = " "" digest "${digest}")
+    if(FETCHCONTENT_SOURCE_DIR_RGPOT_SCALAR)
+      set(directory "${FETCHCONTENT_SOURCE_DIR_RGPOT_SCALAR}")
+    else()
+      FetchContent_Declare(
+        rgpot_${key}
+        URL "https://raw.githubusercontent.com/OmniPotentRPC/rgsafemath/${_scalar_rev}/include/${name}"
+        URL_HASH "SHA256=${digest}"
+        DOWNLOAD_NO_EXTRACT TRUE)
+      FetchContent_MakeAvailable(rgpot_${key})
+      set(directory "${rgpot_${key}_SOURCE_DIR}")
+    endif()
+    file(SHA256 "${directory}/${name}" actual)
+    if(NOT actual STREQUAL digest)
+      message(FATAL_ERROR "${name} differs from the rgsafemath pin")
+    endif()
+    set(_${key}_dir "${directory}" PARENT_SCOPE)
+    set(_${key}_header "${directory}/${name}" PARENT_SCOPE)
+  endfunction()
+  rgpot_math_header(scalar rgsafemath_scalar.hpp)
+  rgpot_math_header(exp rgsafemath_exp.h)
   add_library(rgpot ${RGPOT_SOURCES})
+  target_include_directories(rgpot PUBLIC "$<BUILD_INTERFACE:${_scalar_dir}>"
+                                  PRIVATE "${_exp_dir}")
   # A static rgpot passes rgpot_nlist's OpenMP::OpenMP_CXX to its consumers
   # as a link-only dependency, so the installed package has to define it.
   # Link-only drops the imported target's link options, so the prefix
@@ -624,6 +664,9 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
     endif()
   endif()
   target_compile_definitions(rgpot PRIVATE RGPOT_MODEL_BUILD)
+  # Core builds always include the Fortran potentials. Export the same
+  # definition Meson passes, so potserv serves CuH2 and EAMAl.
+  target_compile_definitions(rgpot PUBLIC RGPOT_HAS_FORTRAN_POTS)
   if(WIN32 AND _rgpot_type STREQUAL "STATIC_LIBRARY")
     target_compile_definitions(rgpot INTERFACE
       $<BUILD_INTERFACE:RGPOT_STATIC>
@@ -642,9 +685,16 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
     target_compile_options(rgpot INTERFACE
       "$<INSTALL_INTERFACE:$<$<COMPILE_LANGUAGE:Fortran>:${RGPOT_FORTRAN_FP_CONTRACT_OFF}>>")
   endif()
+  # The headers use C++20, and older compilers default to C++17.
+  target_compile_features(rgpot PUBLIC cxx_std_20)
+  # As for OpenMP above, a static rgpot names Highway in its package.
+  set(RGPOT_CONFIG_FIND_HIGHWAY OFF)
   if(RGPOT_WITH_HIGHWAY)
     target_link_libraries(rgpot PRIVATE hwy)
     target_compile_definitions(rgpot PRIVATE RGPOT_WITH_HIGHWAY)
+    if(_rgpot_type STREQUAL "STATIC_LIBRARY")
+      set(RGPOT_CONFIG_FIND_HIGHWAY ON)
+    endif()
   endif()
   set_target_properties(rgpot PROPERTIES LINKER_LANGUAGE CXX
                                         POSITION_INDEPENDENT_CODE ON
@@ -673,6 +723,16 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
         target_link_directories(
           rgpot_cuh2 PRIVATE ${CMAKE_Fortran_IMPLICIT_LINK_DIRECTORIES})
       endif()
+      # A static umbrella puts its neighbour objects into the plugin. Export
+      # only the names of the Windows .def file, so that this copy and its
+      # generation counter stay private: dyld merges exported inline
+      # functions with those of the host.
+      file(STRINGS CppCore/rgpot/fortran/rgpot_cuh2.def _rgpot_cuh2_exports
+           REGEX "^ +rgpot_")
+      foreach(name IN LISTS _rgpot_cuh2_exports)
+        string(STRIP "${name}" name)
+        target_link_options(rgpot_cuh2 PRIVATE "LINKER:-exported_symbol,_${name}")
+      endforeach()
       foreach(runtime IN LISTS CMAKE_Fortran_IMPLICIT_LINK_LIBRARIES)
         target_link_libraries(rgpot_cuh2 PRIVATE "${runtime}")
       endforeach()
@@ -771,7 +831,38 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
     # The shared library, which meson's pkg-config lookup links, keeps
     # jemalloc behind libc.
     if(TARGET RocksDB::rocksdb-shared)
-      target_link_libraries(rgpot PUBLIC RocksDB::rocksdb-shared xxHash::xxhash)
+      # RocksDB can need a newer libstdc++ than the compiler's own, as conda's
+      # does with GCC 13. The linker keeps the first libstdc++ it opens, so the
+      # one beside RocksDB goes ahead of the compiler's.
+      set(RGPOT_ROCKSDB_RUNTIME "")
+      if(UNIX AND NOT APPLE)
+        include(CheckCXXSourceCompiles)
+        set(_rgpot_rocksdb_src
+            "extern \"C\" void *rocksdb_options_create(void);
+             int main() { return rocksdb_options_create() == nullptr; }")
+        set(CMAKE_REQUIRED_LIBRARIES RocksDB::rocksdb-shared)
+        check_cxx_source_compiles("${_rgpot_rocksdb_src}" RGPOT_ROCKSDB_LINKS)
+        if(NOT RGPOT_ROCKSDB_LINKS)
+          get_target_property(_rgpot_rocksdb_file RocksDB::rocksdb-shared
+                              LOCATION)
+          get_filename_component(_rgpot_rocksdb_dir "${_rgpot_rocksdb_file}"
+                                 DIRECTORY)
+          find_library(RGPOT_ROCKSDB_LIBSTDCXX stdc++
+                       PATHS "${_rgpot_rocksdb_dir}" NO_DEFAULT_PATH)
+          if(RGPOT_ROCKSDB_LIBSTDCXX)
+            set(CMAKE_REQUIRED_LIBRARIES ${RGPOT_ROCKSDB_LIBSTDCXX}
+                                         RocksDB::rocksdb-shared)
+            check_cxx_source_compiles("${_rgpot_rocksdb_src}"
+                                      RGPOT_ROCKSDB_LINKS_WITH_ITS_LIBSTDCXX)
+            if(RGPOT_ROCKSDB_LINKS_WITH_ITS_LIBSTDCXX)
+              set(RGPOT_ROCKSDB_RUNTIME ${RGPOT_ROCKSDB_LIBSTDCXX})
+            endif()
+          endif()
+        endif()
+        unset(CMAKE_REQUIRED_LIBRARIES)
+      endif()
+      target_link_libraries(rgpot PUBLIC ${RGPOT_ROCKSDB_RUNTIME}
+                                         RocksDB::rocksdb-shared xxHash::xxhash)
     else()
       target_link_libraries(rgpot PUBLIC RocksDB::rocksdb xxHash::xxhash)
     endif()
@@ -928,12 +1019,16 @@ if(RGPOT_WITH_MDI)
     COMMENT "Building rgpot-core with cargo (features: ${_rgpot_cargo_feature_list})"
     USES_TERMINAL)
   add_library(rgpot_rust_core STATIC IMPORTED GLOBAL)
+  set(_rgpot_rust_core_link_libs "Threads::Threads;${CMAKE_DL_LIBS}")
+  if(UNIX AND NOT APPLE)
+    list(APPEND _rgpot_rust_core_link_libs stdc++)
+  endif()
   set_target_properties(
     rgpot_rust_core
     PROPERTIES IMPORTED_LOCATION "${_rgpot_rust_built}"
                INTERFACE_INCLUDE_DIRECTORIES
                "${CMAKE_CURRENT_SOURCE_DIR}/rgpot-core/include"
-               INTERFACE_LINK_LIBRARIES "Threads::Threads;${CMAKE_DL_LIBS}")
+               INTERFACE_LINK_LIBRARIES "${_rgpot_rust_core_link_libs}")
   add_dependencies(rgpot_rust_core rgpot_rust_core_build)
 
   if(RGPOT_RPC_CLIENT_ONLY OR WIN32)
@@ -953,9 +1048,9 @@ if(RGPOT_WITH_MDI)
 
     add_executable(rgpot-mdi "${_rgpot_engines_dir}/rgpot_mdi.cpp")
     target_link_libraries(rgpot-mdi PRIVATE rgpot_pot_spec rgpot_rust_core
-                                            rgpot_vesin ${CMAKE_DL_LIBS})
+                                            ${CMAKE_DL_LIBS})
     add_executable(rgpot-eval "${_rgpot_engines_dir}/rgpot_eval.cpp")
-    target_link_libraries(rgpot-eval PRIVATE rgpot_pot_spec rgpot_vesin)
+    target_link_libraries(rgpot-eval PRIVATE rgpot_pot_spec)
     foreach(_rgpot_engine rgpot-mdi rgpot-eval)
       set_target_properties(${_rgpot_engine} PROPERTIES LINKER_LANGUAGE CXX)
       if(OpenMP_CXX_FOUND)
@@ -1000,16 +1095,18 @@ if(RGPOT_IS_TOP_LEVEL)
   endif()
 
   if(NOT RGPOT_RPC_CLIENT_ONLY)
+    if(RGPOT_NEIGHBOUR_LIBS)
+      include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/RgpotNeighbourLibs.cmake")
+      rgpot_install_neighbour_libs()
+    endif()
     install(
-      TARGETS rgpot rgpot_fortran_kernels rgpot_nlist rgpot_vesin
+      TARGETS rgpot rgpot_fortran_kernels rgpot_nlist
       EXPORT rgpotTargets
       LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
       ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
       RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
       INCLUDES
       DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-    install(FILES third_party/vesin/vesin.h
-            DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/rgpot/vesin)
     install(TARGETS rgpot_cuh2
             LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
             RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -1018,6 +1115,7 @@ if(RGPOT_IS_TOP_LEVEL)
               LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
               RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     endif()
+    install(FILES "${_scalar_header}" "${_exp_header}" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
     install(FILES CppCore/rgpot/calculator_mpi_abi.h include/rgpot/plugin.h
             DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/rgpot)
     install(
@@ -1025,9 +1123,12 @@ if(RGPOT_IS_TOP_LEVEL)
       DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
       FILES_MATCHING
       PATTERN "ExternalPot/detail" EXCLUDE
+      PATTERN "GPRPot/detail" EXCLUDE
       PATTERN "Morse/detail" EXCLUDE
       PATTERN "SuttonChen/detail" EXCLUDE
       PATTERN "nlist/detail" EXCLUDE
+      PATTERN "units_table.hpp" EXCLUDE
+      PATTERN "__pycache__" EXCLUDE
       PATTERN "*.hpp"
       PATTERN "*.h")
   endif()

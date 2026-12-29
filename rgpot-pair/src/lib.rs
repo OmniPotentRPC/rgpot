@@ -226,7 +226,7 @@ pub fn lj_arithmetic(sigma: &[f64], cutoff: f64, positions: &[f64], gradient: &m
 #[inline(always)]
 pub fn morse_unit(rho: f64, r2: f64) -> (f64, f64, f64) {
     let r = r2.sqrt();
-    let a = (rho * (1.0 - r)).exp();
+    let a = rgsafemath_core::exp_certified(rho * (1.0 - r));
     let energy = a * (a - 2.0);
     let coef = 2.0 * rho * (a - a * a) / r;
     let curv = 2.0 * rho * rho * (2.0 * a * a - a);
@@ -243,7 +243,7 @@ pub fn morse_pair(epsilon: f64, rho: f64, re: f64, r2: f64) -> (f64, f64, f64) {
         return morse_unit(rho, r2);
     }
     let r = r2.sqrt();
-    let b = (rho * (1.0 - r / re)).exp();
+    let b = rgsafemath_core::exp_certified(rho * (1.0 - r / re));
     let energy = epsilon * b * (b - 2.0);
     let coef = epsilon * 2.0 * rho / re * b * (1.0 - b) / r;
     let db = -b * rho / re;

@@ -17,6 +17,13 @@
  *
  * Calls on one instance are serialised; engines that allow concurrent calls
  * on a handle are still called one at a time through this class.
+ *
+ * An engine that learns from its calls takes a new point into its model at
+ * an incorporation boundary, which its host declares. This class declares
+ * none and asks for each geometry with rgpot_engine_force, because a
+ * potential returns the same answer for the same geometry whatever it was
+ * asked before. Such an engine answers every call from its oracle here. A
+ * host that wants the model drives the engine through the C ABI.
  */
 
 #include <cstddef>

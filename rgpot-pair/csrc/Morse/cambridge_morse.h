@@ -10,9 +10,8 @@
  *
  * Energy and the force coefficient (dV/dr)/r are one pass. Each force
  * component is an fma into the running sum, which is the anneal
- * PairPotential accumulation. libm exp is the Morse transcendental:
- * on this kernel it is faster than the portable polynomial in
- * rgpot/simd/exp.hpp (about 29 us against 38 us at 80 atoms).
+ * PairPotential accumulation. The exponential uses the same range
+ * reduction and rounding as rgsafemath's exp_certified.
  */
 #include <stddef.h>
 #ifdef __cplusplus

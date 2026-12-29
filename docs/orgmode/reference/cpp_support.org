@@ -11,9 +11,10 @@ This page covers the value types, handles, enums and helper classes that the
 potential classes of [[file:cpp_potentials.org][C++ potentials]] and
 [[file:cpp_backends.org][C++ engine-backed potentials]] take or return.
 Nested types are described with the type that holds them.
-The UMA loader keeps its archive and executable-stack helpers in
-=aoti_unpack.hpp= and =aoti_execstack.hpp=; they implement =UmaPot= and are not
-a supported interface.
+The UMA loader keeps its unpacking and executable-stack helpers in
+=aoti_unpack.hpp= and =aoti_execstack.hpp=, and =ZipReader.hpp= and
+=NpzReader.hpp= read ZIP and NumPy archives.
+None of the four is a supported interface.
 
 Lengths are in Angstrom, energies in eV and forces in eV/Angstrom unless an
 entry says otherwise.
@@ -744,6 +745,17 @@ entry says otherwise.
   sum_i m_i recip[i].
 - Errors :: none.
 
+*** =rgpot::lr::ShortCell=
+
+- Inputs :: =short_cell(box)= takes a row-major cell of nine values.
+- Units :: Angstrom.
+- Outputs :: =box=, the vectors a reciprocal sum works in, and =partner=, the
+  caller's vector of the same rank in length for each of them.
+  The caller's vectors come back unless the shorter ones are at most as long,
+  rank by rank.
+- Errors :: =short_cell= throws =std::invalid_argument= for a null cell and for
+  one that =nlist::reduceCell= refuses.
+
 *** =rgpot::lr::Neumaier=
 
 - Inputs :: values added with =add(x)= or another accumulator.
@@ -808,6 +820,7 @@ entry says otherwise.
   counts.
 - Outputs :: the time spent in the spread, FFT, kernel, gather and real-space
   stages of a particle-mesh Ewald call and the team size each used.
+  =rgpot::lr::pme_trace()= returns that of the calling thread's last call.
 - Errors :: none.
 
 *** =rgpot::lr::CudaCoulombIn=
@@ -909,8 +922,11 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
 
 - Inputs :: none; an enum.
 - Units :: none.
-- Outputs :: =Half= keeps one direction of each pair, with the same image rule
-  vesin uses for a self image; =Full= keeps both directions.
+- Outputs :: =Half= keeps one direction of each pair.
+  Of the images =S= and =-S= of an atom with itself it keeps the one whose three
+  shifts have a positive sum, and for a sum of zero the one whose last nonzero
+  shift is positive.
+  =Full= keeps both directions.
 - Errors :: none.
 
 *** =rgpot::nlist::Pairs=
@@ -1074,10 +1090,35 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   A cell whose condition estimate would spend more than half the double
   significand is Minkowski-reduced, and a basis that is still ill-conditioned
   searches the 27 images with coefficients in -1, 0 and 1.
+  A cell with an open axis is reduced with =reduceCell=, which combines the
+  periodic vectors only.
   The static =searches()= counts the folds on the calling thread that searched
   over images.
 - Errors :: a singular or non-finite cell, or an index that does not fit in an
   =int64=, throws.
+
+*** =rgpot::nlist::ReducedCell=
+
+- Inputs :: =reduceCell(box, periodic)=, a row-major cell of nine values and
+  three periodic flags; =changeCell(box, periodic, change)= takes the nine
+  integers of an earlier reduction as well.
+- Units :: Angstrom.
+- Outputs :: the same lattice in the vectors with the widest face spacings.
+  =box= holds the vectors, =inverse= the matrix to fractional coordinates,
+  =height= the face spacings, and =change= the integers that make each vector
+  from the caller's.
+  =changed= is false when the caller's vectors were kept, bit for bit.
+  =rounding= bounds the rounding error of one step along each vector.
+  =callerShift(h, k, l)= rewrites an image of this cell as an image of the
+  caller's cell and returns false when it does not fit in an =int=.
+  =images(reach)= counts the lattice shifts within a distance.
+  The vector of an open axis is not combined with others; it is replaced by its
+  part at right angles to the periodic ones.
+- Errors :: none are thrown.
+  =refused= is true when the cell is not finite, spans no volume, or has vectors
+  longer than its face spacings by a factor near 1e7.
+  The potentials and neighbour searches then throw =std::invalid_argument= with
+  the text =kRefusedCell=.
 
 *** =rgpot::nlist::Neighbours=
 
@@ -1086,7 +1127,10 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
 - Outputs :: candidate pairs around one configuration.
   A stored list is reused while every atom has moved by at most half the skin
   and the cell, the count and the spec are unchanged; skin 0 reuses it only when
-  the coordinates and the cell match.
+  the coordinates match.
+  Any edge along an open axis counts as unchanged, and so does a periodic edge
+  of an orthogonal cell that is longer than the spread of the atoms by more than
+  the cutoff plus the skin.
   An infinite cutoff or skin makes every pair a candidate, bins nothing and
   stores nothing.
   =forDirected=, =forHalf=, =forCellTeam= and the per-atom walks visit the
@@ -1115,33 +1159,102 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   positive half space of the shift, in ascending =i=, then =j=, then shift.
   They are candidates read from the linkcell row grid at a radius a little wider
   than the cutoff, so the reader keeps a row by the distance it computes.
-  =visitHalfImages= in =rgpot/nlist/MultiImage.hpp= does that.
+  =visitHalfImages= bins a short orthogonal cell itself, and uses this walk
+  otherwise.
+  =binned()= is false when the grid cannot bin the geometry, so =next= returns
+  every pair with every shift the cutoff can reach.
 - Errors ::
   =std::runtime_error= when no linkcell library can be loaded, and =std::invalid_argument=
   when the geometry is refused.
+
+*** =rgpot::nlist::ThreeBodyNeighbours=
+
+- Inputs ::
+  =ThreeBodyNeighbours(cells, positions, n_atoms, box, cutoff, mode, cache, kernel)=,
+  with =cells= as the =Neighbours= of the potential, =cache= as a =NeighborList=
+  or null, and =kernel= as the name an error starts with.
+- Units :: Angstrom.
+- Outputs :: =collect(i, nb, accept)= calls =accept(i, j, dx, dy, dz, r2)= with
+  =d = r_i - r_j= for each candidate bond of atom =i=, and leaves =nb= in the
+  order of =j=.
+  While twice the cutoff is below every face spacing of the cell, the bonds come
+  from =cells=.
+  In a shorter cell every image inside the cutoff is a bond, an atom's own
+  images included, and =cells= and =cache= then hold no list.
+  A cell vector of length zero is an open direction.
+- Errors :: see =MinimumImage= for a rejected cell.
+  =std::invalid_argument= when a short cell has more than 262144 images to
+  visit, or when a position in it is not finite.
+
+*** =rgpot::nlist::ClosedInput=
+
+- Inputs :: =ClosedInput(in, range)=, with =in= as the =ForceInput= of a call
+  and =range= as the distance beyond which two atoms do not interact.
+- Units :: Angstrom.
+- Outputs :: =get()= is the call for the kernel.
+  For a cell with one or two vectors of length zero it holds a cell with a long
+  vector in place of each and asks for no stress.
+  Any other call comes back as it is.
+  =changed()= says whether a vector was replaced.
+- Errors :: =std::invalid_argument= when the other two vectors are parallel or
+  not finite.
 
 *** =rgpot::nlist::NeighborList=
 
 - Inputs :: =skin=, the extra search distance in Angstrom.
 - Units :: Angstrom.
-- Outputs :: a reusable pair list for =orderedPairs=.
-  A null list passed to =orderedPairs= rebuilds every call.
-  The stored pairs (=lo=, =hi= and the folded =dx=, =dy=, =dz=) are reused while
-  every atom has moved by at most skin/2 and the cell is unchanged; skin 0
-  reuses the list only when the coordinates match.
-  =use_stored= is true when =dx=, =dy= and =dz= match the current coordinates,
-  and =clear()= drops the list.
+- Outputs :: the coordinates of the pair list a Stillinger-Weber or Tersoff
+  kernel holds.
+  The pairs themselves stay in the kernel.
+  With a positive =skin= the kernel searches that far beyond its cutoff.
+  It then sets =built= and writes the positions =ref=, the cell =box=, the atom
+  count =n=, =cutoff= and =skin_used= of a build.
+  With a =skin= of 0 it uses its own skin and leaves the record alone.
+  =clear()= resets =built=, and the next call fills the record from its own
+  coordinates.
 - Errors :: none.
 
 *** =rgpot::nlist::Overlap=
 
 - Inputs :: none; an enum.
 - Units :: none.
-- Outputs :: what a pair of atoms on one point does: =Skip= ignores it and
-  =Poison= makes the energy NaN.
-- Errors :: none.
+- Outputs :: =Skip= and =Poison=, for the deprecated form of =nlist::sumPairs=.
+  Both do the same now.
+  New code gives =sumPairs= a sentence for the error in their place.
+- Errors :: none by itself; =sumPairs= throws =std::domain_error= for two atoms
+  on one point.
+
+*** =rgpot::nlist::Coincident=
+
+- Inputs :: =pair(i, j, r2)= takes two atoms and their squared separation.
+- Units :: Angstrom^2.
+- Outputs :: =pair= returns true when the atoms are on one point, and notes
+  them.
+  It returns true for =r2= NaN too, and notes nothing.
+  A walk on a team calls it from every thread, and the lowest pair stays.
+- Errors :: =require(what)= throws =std::domain_error= when a pair was noted,
+  with the sentence =what= and, in brackets, both atoms, counted from zero.
+
+=CppCore/rgpot/nlist/Coincident.hpp= holds the class and the functions around
+it.
+=onePoint(r2)= is the test: true for zero and for a separation between 1e-20 and
+1e-10 Angstrom.
+=requireSeparateAtoms(pos, n, box, what)= makes the test for all atoms at once,
+in a time that grows with their number and not with the number of pairs.
+=box= holds the lattice vectors in rows, null for an open system, and a lattice
+vector of length zero is an open direction.
+An atom on a lattice image of another counts, and an atom with a coordinate that
+is not finite is left to the kernel.
 
 ** Engine table, handshake and plugins
+
+*** =rgpot::engine::BackendError=
+
+- Inputs :: the C ABI return =code= and the message string.
+- Units :: none.
+- Outputs :: a =std::runtime_error= that carries the backend's C ABI return
+  code, which =code()= returns.
+- Errors :: none.
 
 *** =rgpot::engine::Unsupported=
 
@@ -1160,6 +1273,12 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   =model_path= whose SHA-256 identifies the loaded model (empty without a model file), and the optional hooks =set_charge_spin(charge, spin)=, =set_num_threads(intra_op, inter_op)=, =select_orbitals(key)=
   and =copy_orbitals(from_key, to_key)=.
   An empty hook means the backend does not support that setting.
+  =range= is the distance, in Angstrom, beyond which two atoms do not interact,
+  or 0 for a kernel that keeps the nearest image and has no cutoff; the adapter
+  sizes the cell along an open direction by it, and refuses open directions when
+  it is empty.
+  =mirror= says that the kernel reflects the atoms in a plane through the
+  origin.
 - Errors :: =set_charge_spin= throws =Unsupported=, before changing anything,
   for a value it cannot take.
 
@@ -1206,10 +1325,12 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
 - Units :: none.
 - Outputs :: what the host requires of a backend: the protocol =family= (default
   =rgpot.potentials=) and
-  =protocol_major= (1) with =protocol_minor_min=, the =schema_id=, the bridge
-  =bridge_abi_major=, =bridge_abi_minor_max=, =bridge_layout=, the DLPack
-  =dlpack_major= and =dlpack_minor_max=, =bridge_features= (0x3, gradient and
-  batch) and =required_operations= (default energy and forces).
+  =protocol_major= (1) with =protocol_minor_min=, the =schema_id=, the DLPack
+  =dlpack_major= and =dlpack_minor_max= and =required_operations= (default
+  energy and forces).
+  =bridge_abi_major=, =bridge_abi_minor_max=, =bridge_layout= and
+  =bridge_features= name the eindir bridge of this build and have no effect:
+  they are not compared with a backend.
 - Errors :: none.
 
 *** =rgpot::abi::ProfileResult=
@@ -1221,6 +1342,39 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   and the others), which makes the prefix-generic function pointers of
   =ProfileLoader= well defined.
 - Errors :: none.
+
+*** =rgpot::abi::AbiSpeak=
+
+- Inputs :: none; an enumeration.
+- Units :: none.
+- Outputs :: how a loaded library answers a generation check.
+  =matches= means the library reports the expected generation, =missing= means
+  it does not export the symbol, and =differs= means it reports another
+  generation.
+- Errors :: none.
+
+*** =rgpot::abi::AbiReport=
+
+- Inputs :: none; a struct.
+- Units :: none.
+- Outputs :: =speak=, an =AbiSpeak=, and =reported=, the generation a library
+  with =speak= of =differs= returns.
+  When the symbol is absent, =reported= keeps its default.
+- Errors :: none.
+
+*** =rgpot::abi::OpenedLibrary=
+
+- Inputs :: none; a struct filled by =open_first_accepted=.
+- Units :: none.
+- Outputs :: =opened= is true when a candidate was accepted, and =path= is that
+  library.
+  =refused= is true when a library opened and was refused, and =error= is then
+  the last refusal, including when a later candidate does not open.
+  When nothing opened and nothing was refused, =error= is the last failure to
+  open.
+- Errors :: none.
+  The search does not throw.
+  A refused library is closed and the next candidate is tried.
 
 *** =rgpot::abi::ProfileLoader=
 
@@ -1236,6 +1390,8 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   =potential_result_size_for_force_input= and =capabilities_result=.
   =loaded()=, =prefix()= and =capabilities()= (the flat =Capabilities= message
   bytes) report the state.
+  =attach(prefix, path, library)= takes an already opened library and resolves
+  the same symbols.
 - Errors :: =load= throws =std::runtime_error= naming every missing symbol, so a
   non-conforming build fails at load time instead of at dispatch.
 
@@ -1310,6 +1466,14 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
 - Inputs :: none; a struct.
 - Units :: none.
 - Outputs :: loader options that rank or filter engine candidates.
+- Errors :: none.
+
+*** =rgpot::abi::SonameFormat=
+
+- Inputs :: none; an enum (=Elf=, =Darwin=, =Windows=).
+- Units :: none.
+- Outputs :: selects the shared-library soname convention used by
+  =versioned_library_name= and =engine_candidates=.
 - Errors :: none.
 
 *** =rgpot::abi::PinnedEngine=
@@ -1466,5 +1630,5 @@ arrays, the friction in inverse time and the time step in time.
   =run= throws =std::invalid_argument= for bad settings, plane or walls.
   It throws the same for positions that start outside a wall.
   It throws =std::runtime_error= when the constraints are degenerate, the
-  constraint solve or the position iteration does not converge, or the walls
-  cannot return the state inside.
+  constraint solve or the position iteration does not converge, the walls cannot
+  return the state inside, or the potential energy or a force is not finite.

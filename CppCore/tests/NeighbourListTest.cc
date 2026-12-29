@@ -202,6 +202,27 @@ TEST_CASE("small periodic cells enumerate every image", "[nlist][api]") {
   }
 }
 
+TEST_CASE("a diamond crystal lists every nearest bond", "[nlist][api]") {
+  // Silicon, 216 atoms. The first shell is at 2.352 Angstrom and the second
+  // at 3.840, so the cutoff keeps the four bonds of each atom.
+  const double a0 = 5.431;
+  const double box[9] = {3 * a0, 0, 0, 0, 3 * a0, 0, 0, 0, 3 * a0};
+  const std::array<bool, 3> periodic{{true, true, true}};
+  const double cutoff = 3.77;
+  std::vector<double> pos;
+  rgpot::test_fixtures::appendDiamond(pos, 3, a0);
+  for (bool full : {false, true}) {
+    require_image_sum(pos, box, cutoff, full, periodic);
+    rgpot::nlist::Query query;
+    query.cutoff = cutoff;
+    query.shape = rgpot::nlist::Pairs{full ? rgpot::nlist::Shell::Full
+                                           : rgpot::nlist::Shell::Half};
+    rgpot::nlist::Table table;
+    rgpot::nlist::build(table, pos.data(), pos.size() / 3, box, query);
+    REQUIRE(table.size() == (full ? 864 : 432));
+  }
+}
+
 TEST_CASE("neighbour query matches a triclinic brute force", "[nlist][api]") {
   const double box[9] = {4.0, 0.2, 0.1, 0.3, 4.5, -0.2, 0.05, 0.15, 4.2};
   const std::vector<double> pos = {0.2, 0.3, 0.4, 3.6, 0.5, 0.2, 1.0, 3.8, 0.7,

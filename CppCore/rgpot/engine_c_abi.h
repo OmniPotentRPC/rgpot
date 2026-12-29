@@ -29,7 +29,10 @@
  *   evaluation or the setting failed (the reason is in
  *   rgpot_engine_last_error), 3 the backend does not support the operation,
  *   -2 acquiring an engine or handle lock failed (leaving the handle
- *   unusable), and for force the host transform's own nonzero code.
+ *   unusable), and for force the host transform's own nonzero code. Any
+ *   negative code is fatal, including -1, which an engine backed by a worker
+ *   process returns when that worker exits or breaks its protocol; destroy
+ *   the handle instead of retrying it.
  *
  * Thread safety of a handle. Any thread may call force and force_batch on any
  * handle. What happens inside depends on the backend's capabilities
@@ -39,10 +42,11 @@
  * the process across all handles of the library. A host that wants
  * parallelism from a backend that reports 1 or 2 creates one handle per
  * worker (1 only). rgpot_engine_set_num_threads,
- * rgpot_engine_set_charge_spin, rgpot_engine_select_orbitals,
+ * rgpot_engine_set_charge_spin, rgpot_engine_set_periodic,
+ * rgpot_engine_set_scc_rescue, rgpot_engine_select_orbitals,
  * rgpot_engine_set_callbacks, rgpot_engine_set_cache, rgpot_engine_hint
  * and rgpot_engine_destroy must not run concurrently with a call on the
- * same handle. rgpot_engine_last_error and
+ * same handle. rgpot_engine_last_error, rgpot_engine_last_eval_flags and
  * rgpot_engine_model_digest may run at any time.
  * - Capability discovery is by symbol presence: entry points marked
  *   optional are probed with dlsym. An absent symbol means the engine
@@ -58,6 +62,10 @@
  *   incorporation happens only at declared boundaries (a batch call,
  *   a certify event, an explicit host hint), each of which may
  *   increment it and fire on_model_update.
+ * - The surrogate of a learning engine is a function of the positions.
+ *   The atomic numbers and the box of the first evaluation on a handle
+ *   belong to it, and the engine need not compare those of a later call
+ *   with them. A host creates one handle per system.
  */
 #pragma once
 
@@ -103,7 +111,7 @@ typedef int (*rgpot_engine_coord_transform)(void *user, long nAtoms,
  * minor 0, layout 1.
  */
 #define RGPOT_ENGINE_ABI_VERSION 1
-#define RGPOT_ENGINE_ABI_MINOR 11
+#define RGPOT_ENGINE_ABI_MINOR 14
 #define RGPOT_ENGINE_ABI_LAYOUT_REVISION 1
 
 #define RGPOT_ENGINE_OK 0
@@ -138,15 +146,10 @@ RGPOT_ENGINE_API RgpotEnginePot *rgpot_engine_create(const void *config,
 /**
  * Gate settings for a learning engine, passed as the config blob.
  *
- * INTERIM. The config arm is specified as a Cap'n Proto message and
- * becomes GprParams once Potentials.capnp carries a nested
- * PotentialSpec (rgpot-b7zw). Until then a learning engine has no way
- * to be configured at all, which leaves certifyBelowForce at zero and
- * so leaves a driver's convergence claim unbacked by ground truth --
- * the one guarantee such an engine exists to provide. A fixed-layout
- * struct with a magic word closes that hole without pretending to be
- * capnp: an engine dispatches on the magic, so the capnp message can
- * replace it later without either side guessing which it received.
+ * GprParams of Potentials.capnp carries the same settings and names the
+ * oracle. This fixed-layout struct is for a host that writes no Cap'n
+ * Proto and registers its oracle with rgpot_engine_set_callbacks. An
+ * engine tells the two apart by the magic word.
  */
 #define RGPOT_ENGINE_GPR_GATE_MAGIC 0x47505247u /* "GRPG" */
 #define RGPOT_ENGINE_GPR_GATE_VERSION 1u
@@ -156,7 +159,8 @@ typedef struct {
   unsigned version; /**< RGPOT_ENGINE_GPR_GATE_VERSION */
   /** Answer from the model below this multiple of its likelihood noise. */
   double sigmaLoFactor;
-  /** Above this multiple the geometry is not learned from. */
+  /** Above this multiple the geometry is not learned from. Positive
+   *  infinity sets no bound, which a model without training data needs. */
   double sigmaHiFactor;
   /** Predicted force magnitude under this (eV/Angstrom) forces a
    *  ground-truth call, so a driver's convergence claim is checked
@@ -255,6 +259,20 @@ RGPOT_ENGINE_API int rgpot_engine_taylor_jet(
     double *jet_out, RgpotEngineDerivativeReport *report, const double *boxes);
 
 /**
+ * Exact energy Hessian, row-major (3*nAtoms)^2 doubles, in eV/Angstrom^2.
+ * hessian_out must not overlap positions, atomicNrs or box. Returns
+ * RGPOT_ENGINE_OK (0) on success, RGPOT_ENGINE_ERR_INVALID (1) for invalid
+ * or overlapping arguments, and RGPOT_ENGINE_ERR_UNSUPPORTED (3) when the
+ * backend advertises neither analytic_hessian nor analytic_hvp. A backend
+ * with analytic_hessian writes the matrix from its dense Hessian; one with
+ * only analytic_hvp gets the analytic product on each unit direction as the
+ * columns. It is never a finite difference.
+ */
+RGPOT_ENGINE_API int rgpot_engine_hessian(
+    RgpotEnginePot *pot, long nAtoms, const double *positions,
+    const int *atomicNrs, double *hessian_out, const double *box);
+
+/**
  * Strided-uniform batched evaluation: nSystems systems sharing one
  * composition (atomicNrs, nAtoms). positions and forces hold
  * 3*nAtoms*nSystems doubles with system stride 3*nAtoms, energies
@@ -337,7 +355,9 @@ RGPOT_ENGINE_API int rgpot_engine_set_callbacks(
  * Runtime hint/tunable message: a Cap'n Proto flat-array whose root is
  * the engine's hint arm on the shared Potentials.capnp wire (never a
  * string-keyed channel). Also the host-initiated incorporation
- * boundary for learning engines. The engine validates the resulting
+ * boundary for learning engines: a NULL msg with msg_len 0 changes no
+ * setting, declares the boundary alone, and succeeds when no acquired
+ * point waits for one. The engine validates the resulting
  * configuration as a whole before it takes effect; on failure the
  * previous configuration stays active and errbuf holds the reason.
  */
@@ -382,6 +402,7 @@ typedef struct {
   int orbital_copy;        /**< copy_orbitals is supported */
   int analytic_hvp;        /**< rgpot_engine_hvp is exact for this potential */
   int jet_order;           /**< highest order of rgpot_engine_taylor_jet; 0 none */
+  int analytic_hessian;    /**< rgpot_engine_hessian is the exact energy Hessian */
 } RgpotEngineCaps;
 
 RGPOT_ENGINE_API int rgpot_engine_caps(const RgpotEnginePot *pot,
@@ -439,6 +460,29 @@ RGPOT_ENGINE_API int rgpot_engine_set_num_threads(RgpotEnginePot *pot,
  */
 RGPOT_ENGINE_API int rgpot_engine_set_charge_spin(RgpotEnginePot *pot,
                                                   int charge, int spin);
+
+/**
+ * Name the cell vectors the system repeats along, for every later evaluation
+ * on the handle (minor 12). periodic[k] is nonzero when the system repeats
+ * along row k of the box and 0 when that direction is open: a slab has one
+ * open direction, a wire two, a cluster three. A new handle repeats along all
+ * three, and three nonzero flags bring that back. The engine does not read the
+ * row of an open direction, so the host may leave it zero. The atoms are not
+ * wrapped along an open direction. Force, batch, Hessian-vector and Taylor-jet
+ * calls all follow the flags.
+ *
+ * Returns 0 on success, 1 for a NULL argument, and 3 for flags the backend
+ * cannot follow, with the reason in last_error; a refused call changes
+ * nothing. A backend that is not periodic accepts three zero flags and three
+ * nonzero ones, and answers the same for both. With open directions an
+ * evaluation returns 2 when a periodic row is zero or two periodic rows are
+ * parallel. Must not run concurrently with another call on the same handle.
+ *
+ * Optional symbol: a host looks it up, and an engine without it repeats every
+ * system along all three rows.
+ */
+RGPOT_ENGINE_API int rgpot_engine_set_periodic(RgpotEnginePot *pot,
+                                               const int periodic[3]);
 
 /**
  * Name the calculation the next force belongs to. A backend that keeps a
@@ -525,6 +569,60 @@ RGPOT_ENGINE_API long rgpot_engine_last_components(
 RGPOT_ENGINE_API size_t rgpot_engine_component_name(const RgpotEnginePot *pot,
                                                     long index, char *buf,
                                                     size_t len);
+
+/**
+ * Bits of rgpot_engine_last_eval_flags, minor 14. A set bit qualifies an
+ * evaluation that returned success; 0 is a plain evaluation.
+ *
+ * - RGPOT_ENGINE_EVAL_SCC_RESCUED: the SCC did not converge at the
+ *   configured settings and converged only after the engine's rescue (a
+ *   smeared occupation at a higher electronic temperature, then a single
+ *   point at the configured temperature from that density). The state it
+ *   reaches can lie far from the one a plain SCC reaches.
+ * - RGPOT_ENGINE_EVAL_SCC_RETRIED: the first SCC attempt did not converge
+ *   and a second attempt at the configured settings, from the engine's own
+ *   guess, did.
+ * - RGPOT_ENGINE_EVAL_CACHED: the attached result cache served the answer,
+ *   so the call evaluated nothing and the bits of the evaluation that
+ *   stored it are unknown.
+ */
+#define RGPOT_ENGINE_EVAL_SCC_RESCUED 0x1u
+#define RGPOT_ENGINE_EVAL_SCC_RETRIED 0x2u
+#define RGPOT_ENGINE_EVAL_CACHED 0x4u
+
+/**
+ * Evaluation flags of the last rgpot_engine_force or
+ * rgpot_engine_force_batch call on the handle, minor 14: one
+ * RGPOT_ENGINE_EVAL_* bit set per system, in system order. Writes up to
+ * capacity values into flags and returns the number of systems the last
+ * call evaluated (call with capacity 0 to size): 1 after force, nSystems
+ * after force_batch, 0 before the first call and after a failed one. -1 for
+ * a NULL pot. A backend that tells nothing about its evaluations reports
+ * 0 for each system. May run at any time.
+ */
+RGPOT_ENGINE_API long rgpot_engine_last_eval_flags(const RgpotEnginePot *pot,
+                                                   uint64_t *flags,
+                                                   long capacity);
+
+/**
+ * Turn the SCC rescue of the backend on (nonzero, the default of every
+ * engine in this repository) or off (0), minor 14. With it off, an SCC that
+ * does not converge fails the evaluation with RGPOT_ENGINE_ERR_EVAL and a
+ * last_error that says so, instead of returning a rescued answer. Returns 0
+ * on success, 1 for a NULL pot, 2 when the setting fails and 3 for a backend
+ * without an SCC rescue; codes 2 and 3 record the reason in last_error. Must
+ * not run concurrently with a call on the same handle.
+ */
+RGPOT_ENGINE_API int rgpot_engine_set_scc_rescue(RgpotEnginePot *pot,
+                                                 int enabled);
+
+/**
+ * Source revision the engine library was built from (a git short hash), or
+ * "" when the build had none to record, minor 14. Together with
+ * rgpot_engine_version it identifies the build. The pointer refers to
+ * static storage.
+ */
+RGPOT_ENGINE_API const char *rgpot_engine_source_revision(void);
 
 #define RGPOT_ENGINE_UNLOAD_RESIDENT 0
 #define RGPOT_ENGINE_UNLOAD_SAFE 1

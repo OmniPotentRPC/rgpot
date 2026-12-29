@@ -18,7 +18,11 @@ from typing import Any
 
 import numpy as np
 import pytest
-from ase.calculators.calculator import Calculator, PropertyNotImplementedError
+from ase.calculators.calculator import (
+    Calculator,
+    CalculatorError,
+    PropertyNotImplementedError,
+)
 
 pytest.importorskip("capnp")
 
@@ -124,47 +128,58 @@ def test_unset_periodic_capability_keeps_stress_on_a_periodic_cell() -> None:
         calc.close()
 
 
-def test_unsupported_periodic_capability_refuses_before_the_stress_call() -> None:
-    """The refusal is client-side and does not replace the older errors."""
-    message = _capabilities(
-        "energy", "forces", "stress", periodic="unsupported"
+_NO_BOUNDARIES = "has no periodic boundaries"
+
+
+@pytest.mark.parametrize("pbc", [True, (True, True, False), (False, False, True)])
+@pytest.mark.parametrize("wanted", ["energy", "forces"])
+def test_a_periodic_structure_is_refused_without_periodic_boundaries(
+    wanted: str, pbc: Any
+) -> None:
+    """The server would return the energy of the open molecule."""
+    pot = _FakePotential(
+        _capabilities("energy", "forces", "stress", periodic="unsupported"),
+        _DIAGONAL_STRESS,
     )
-    assert _periodic_support(message) is False
-    pot = _FakePotential(message, _DIAGONAL_STRESS)
+    calc = _OfflineCalculator(pot)
+    try:
+        atoms = lj_crystal()
+        atoms.set_pbc(pbc)
+        with pytest.raises(CalculatorError, match=_NO_BOUNDARIES):
+            calc.calculate(atoms, [wanted])
+        with pytest.raises(CalculatorError, match=f"{_NO_BOUNDARIES}.*geometry 1"):
+            calc.calculate_many([lj_dimer(), atoms])
+        atoms.set_pbc(False)
+        calc.calculate(atoms, [wanted])
+        assert calc.results["energy"] == -1.25
+        assert pot.stress_calls == 0
+
+        # Another client configures a periodic potential.
+        pot._capabilities = _capabilities("energy", "forces", periodic="supported")
+        atoms.set_pbc(True)
+        calc.calculate(atoms, [wanted])
+        assert calc.results["energy"] == -1.25
+    finally:
+        calc.close()
+
+
+def test_the_stress_of_an_open_molecule_is_refused() -> None:
+    pot = _FakePotential(
+        _capabilities("energy", "forces", "stress", periodic="unsupported"),
+        _DIAGONAL_STRESS,
+    )
     calc = _OfflineCalculator(pot)
     try:
         atoms = lj_crystal()
         atoms.calc = calc
-        assert atoms.get_potential_energy() == -1.25
-        assert "stress" not in calc.results
-        assert pot.stress_calls == 0
-        with pytest.raises(
-            PropertyNotImplementedError,
-            match="does not apply periodic boundaries",
-        ):
+        with pytest.raises(CalculatorError, match=_NO_BOUNDARIES):
             atoms.get_stress()
-        assert pot.stress_calls == 0
-        assert "stress" in calc.implemented_properties
-
         cluster = lj_dimer()
         cluster.calc = calc
         with pytest.raises(PropertyNotImplementedError, match="fully periodic"):
             cluster.get_stress()
         assert pot.stress_calls == 0
-    finally:
-        calc.close()
-
-    missing = _capabilities("energy", "forces", periodic="unsupported")
-    pot = _FakePotential(missing, _DIAGONAL_STRESS)
-    calc = _OfflineCalculator(pot)
-    try:
-        atoms = lj_crystal()
-        atoms.calc = calc
-        with pytest.raises(
-            PropertyNotImplementedError, match="does not provide stress"
-        ):
-            atoms.get_stress()
-        assert pot.stress_calls == 0
+        assert "stress" in calc.implemented_properties
     finally:
         calc.close()
 
@@ -185,10 +200,7 @@ def test_supported_periodic_capability_and_reconfigure_to_unsupported() -> None:
         pot._capabilities = _capabilities(
             "energy", "forces", "stress", periodic="unsupported"
         )
-        with pytest.raises(
-            PropertyNotImplementedError,
-            match="does not apply periodic boundaries",
-        ):
+        with pytest.raises(CalculatorError, match=_NO_BOUNDARIES):
             atoms.get_stress()
         assert pot.stress_calls == 1
         assert calc._server_periodic is False
@@ -196,7 +208,7 @@ def test_supported_periodic_capability_and_reconfigure_to_unsupported() -> None:
         calc.close()
 
 
-@pytest.mark.parametrize("periodic", [None, "unknown", "supported", "unsupported"])
+@pytest.mark.parametrize("periodic", [None, "unknown", "supported"])
 @pytest.mark.parametrize(
     "pbc",
     [(True, True, False), (True, False, False)],
@@ -223,24 +235,20 @@ def test_partially_periodic_cell_behaves_consistently(
 
 
 @pytest.mark.rpc
-def test_nonperiodic_potential_refuses_stress_on_a_periodic_cell(
+def test_a_cluster_potential_refuses_a_periodic_structure(
     potserv_bin: Path,
 ) -> None:
     atoms = lj_crystal()
-    with RgpotRpcCalculator.spawn(str(potserv_bin), potential="ZBL") as rpc:
+    with RgpotRpcCalculator.spawn(str(potserv_bin), potential="LJCluster") as rpc:
         assert rpc._server_periodic is False
         assert "stress" in rpc.implemented_properties
         atoms.calc = rpc
-        energy = atoms.get_potential_energy()
-        assert np.isfinite(energy)
-        with pytest.raises(
-            PropertyNotImplementedError,
-            match="does not apply periodic boundaries",
-        ):
-            atoms.get_stress()
-        forces = atoms.get_forces()
-        assert forces.shape == (len(atoms), 3)
-        assert np.all(np.isfinite(forces))
+        for ask in (atoms.get_potential_energy, atoms.get_forces, atoms.get_stress):
+            with pytest.raises(CalculatorError, match=_NO_BOUNDARIES):
+                ask()
+        atoms.set_pbc(False)
+        assert np.isfinite(atoms.get_potential_energy())
+        assert np.all(np.isfinite(atoms.get_forces()))
 
 
 @pytest.mark.rpc

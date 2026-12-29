@@ -105,11 +105,12 @@ Until `orchestrator.ncl` exists, edit the orchestrator directly but **prefer add
 | `release.yml` | Nickel `release.ncl` → `gen-gha` | `v*` tags |
 | `release-prepare.yml` | Nickel `release_prepare.ncl` | path-filtered PR + `workflow_dispatch` |
 | `ci_docs.yml` | Nickel `ci_docs.ncl` | docs build/deploy (write + gh-pages) |
+| `gpu-sim.yml` | Nickel `gpu_sim.ncl` | `workflow_dispatch` and weekly `schedule` (optional, CUDA long-range test on a simulated GPU) |
 | `ci_doc_commenter.yml` | Nickel `ci_doc_commenter.ncl` | `workflow_run` after docs |
 | `cosmo-potctl.yml` | Nickel `cosmo_potctl.ncl` | path-filtered cosmo potctl |
 | `isa-audit.yml` | Hand-maintained reusable workflow | `workflow_call` from a build job |
 | `isa-audit-selftest.yml` | Hand-maintained | push to main and ci/** when the audit files change, and pull request; calls `isa-audit.yml` |
-| `xtb.yml` | Hand-maintained | Linux `-Dwith_xtb=true`, `meson test --suite xtb` on every PR |
+| `xtb.yml` | Hand-maintained | Linux `-Dwith_xtb=true`, `meson test --suite xtb` and the SCC rescue pytest cases on every PR, with the locked xtb and with xtb 6.7; a second job adds `-Dwith_cache=true` and runs the `[cache-db]` cases |
 
 **Removed** (folded into orchestrator): `build.yml`, `potentials.yml`, `prek.yml`,
 `docs_quality.yml`, `towncrier.yml`, `cosmo-potctl-spike.yml`.
@@ -128,6 +129,7 @@ prek ∥ docs_snapper ∥ docs_lychee ∥ towncrier(PR) ∥ ci-tools
     ↓ (after ci-tools; skipped on schedule except docs_*)
 build_and_test ∥ rust_tests ∥ client_bridge_stress
   ∥ potentials_metatomic ∥ potentials_uma_engine ∥ potentials_tight_binding
+  ∥ potentials_dxtb
   ∥ potentials_tblite_06 ∥ potentials_plugins (plugin-test) ∥ xckernel_goldens
   ∥ build_windows_meson ∥ nodownload_rehearsal ∥ build_rust_core_msrv ∥ thread_limit
   ∥ test_parity ∥ eonviz_pins   (need `prepare` only; no potctl)
@@ -170,6 +172,7 @@ jobs, matrix legs pooled: the last 100 completed orchestrator runs and the last
 
 | Jobs | p95 (min) | Longest test timeout | `timeout-minutes` |
 |------|-----------|----------------------|-------------------|
+| `potentials_dxtb` | new | 1800 s, `DxtbEngineTest` | 35 |
 | `potentials_uma_engine` | 10.9 | 1200 s, `doccheck_examples` | 35 |
 | `build_and_test`, `thread_limit`, `potentials_metatomic` | 7.2, 5.2, 8.4 | 1200 s | 30 |
 | `coverage-cpp`, `coverage-fortran` (`coverage.yml`) | 6.3, 6.1 | 3600 s, `StreamParityTest` at registry 900 s times the coverage multiplier of 4 (`D2PotTest` 2400 s, `NeighbourLayerTest` 1800 s with its extra multiple) | 70 |

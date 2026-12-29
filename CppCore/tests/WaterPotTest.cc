@@ -7,14 +7,19 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <limits>
+#include <memory>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
 
+#include "CoincidentAtoms.hpp"
 #include "rgpot/Water/WaterPots.hpp"
 #include "rgpot/Water/ccl.hpp"
 #include "rgpot/Water/potential_base.hpp"
+#include "rgpot/Water/tip4p_ccl.hpp"
 #include "rgpot/Water/zhu_philpott.hpp"
 
 using Catch::Matchers::WithinAbs;
@@ -47,8 +52,8 @@ const std::array<std::array<double, 3>, 3> kBox = {{
 double maxForce(const rgpot::types::AtomMatrix &forces) {
   double worst = 0.0;
   for (std::size_t i = 0; i < forces.rows(); ++i) {
-    const double n2 = forces(i, 0) * forces(i, 0) + forces(i, 1) * forces(i, 1) +
-                      forces(i, 2) * forces(i, 2);
+    const double n2 = forces(i, 0) * forces(i, 0) +
+                      forces(i, 1) * forces(i, 1) + forces(i, 2) * forces(i, 2);
     worst = std::max(worst, std::sqrt(n2));
   }
   return worst;
@@ -109,7 +114,8 @@ TEST_CASE("SPC/E energy and force on one distorted water", "[water]") {
   REQUIRE(pot.getType() == rgpot::PotType::SPCE);
   requireNetForce(forces);
   rgpot::TIP4PPot tip(rgpot::WaterConfig{});
-  const auto [tipEnergy, tipForces, tipVar] = tip(waterPositions(), types, kBox);
+  const auto [tipEnergy, tipForces, tipVar] =
+      tip(waterPositions(), types, kBox);
   REQUIRE(energy != tipEnergy);
   (void)tipForces;
   (void)tipVar;
@@ -148,6 +154,70 @@ TEST_CASE("TIP4P-Pt energy on one water and one platinum", "[water]") {
   }
 }
 
+namespace {
+
+/// Energy of the atoms @p pos with atomic numbers @p z, or none when null.
+double energyOf(const auto &pot, const std::vector<double> &pos, const int *z) {
+  const double box[9] = {40, 0, 0, 0, 40, 0, 0, 0, 40};
+  std::vector<double> forces(pos.size(), 0.0);
+  rgpot::ForceOut out{};
+  out.F = forces.data();
+  pot.forceImpl(
+      {.nAtoms = pos.size() / 3, .pos = pos.data(), .atmnrs = z, .box = box},
+      &out);
+  return out.energy;
+}
+
+void requireRefused(const auto &pot, const std::vector<double> &pos,
+                    const std::vector<std::vector<int>> &orders) {
+  for (const auto &z : orders) {
+    INFO("atomic numbers " << Catch::rangeToString(z));
+    CHECK_THROWS_AS(energyOf(pot, pos, z.data()), std::invalid_argument);
+  }
+}
+
+} // namespace
+
+TEST_CASE("A water potential refuses atoms out of its order",
+          "[water][elements]") {
+  // Two molecules, H H H H O O, 3 angstrom apart.
+  const std::vector<double> water = {0.80, 0.10, 0.50, -0.70, 0.05, 0.55,
+                                     3.80, 0.10, 0.50, 2.30,  0.05, 0.55,
+                                     0.0,  0.0,  0.0,  3.0,   0.0,  0.0};
+  const std::vector<int> right = {1, 1, 1, 1, 8, 8};
+  const std::vector<std::vector<int>> wrong = {
+      {8, 1, 1, 8, 1, 1}, {1, 1, 8, 1, 1, 8},  {8, 8, 1, 1, 1, 1},
+      {1, 1, 1, 1, 1, 1}, {1, 1, 1, 1, 8, 16}, {1, 1, 1, 9, 8, 8},
+      {0, 1, 1, 1, 8, 8}};
+  const auto check = [&](const auto &pot) {
+    const double energy = energyOf(pot, water, right.data());
+    REQUIRE(std::isfinite(energy));
+    // A caller that names no element answers for the order.
+    REQUIRE(energyOf(pot, water, nullptr) == energy);
+    requireRefused(pot, water, wrong);
+  };
+  SECTION("TIP4P") { check(rgpot::TIP4PPot{}); }
+  SECTION("SPC/E") { check(rgpot::SPCEPot{}); }
+  SECTION("TIP4P-Pt") {
+    const rgpot::TIP4PPtPot pot;
+    const std::vector<double> pos = {0.80, 0.10, 2.50, -0.70, 0.05, 2.55,
+                                     0.0,  0.0,  2.0,  0.0,   0.0,  0.0};
+    const std::vector<int> z = {1, 1, 8, 78};
+    REQUIRE(std::isfinite(energyOf(pot, pos, z.data())));
+    requireRefused(pot, pos,
+                   {{1, 6, 8, 78},
+                    {1, 8, 1, 78},
+                    {8, 1, 1, 78},
+                    {1, 1, 78, 8},
+                    {1, 1, 8, 79},
+                    {1, 1, 8, 1},
+                    {78, 1, 1, 8},
+                    {1, 1, 1, 8},
+                    {8, 78, 78, 78}});
+    REQUIRE_THROWS_AS(energyOf(pot, pos, nullptr), std::invalid_argument);
+  }
+}
+
 TEST_CASE("computePt keeps an LJ pair when one atom is fixed", "[water][pt]") {
   auto evalPair = [](bool fixed0, bool fixed1) {
     PtLjProbe pot;
@@ -180,7 +250,50 @@ TEST_CASE("computePt keeps an LJ pair when one atom is fixed", "[water][pt]") {
   }
 }
 
-TEST_CASE("Ccl::computeHH_O_ handles null fixed mask without crashing", "[water]") {
+TEST_CASE("Two fixed molecules of water add no pair energy", "[water]") {
+  forcefields::Tip4p kernel(8.5, 1.0);
+  const forcefields::Cell cell{40, 0, 0, 0, 40, 0, 0, 0, 40};
+  // The molecule of waterPositions() twice, 3 angstrom apart: H, H, H, H, O, O.
+  const double pos[18] = {0.80, 0.10, 0.50, -0.70, 0.05, 0.55, 3.80, 0.10, 0.50,
+                          2.30, 0.05, 0.55, 0.0,   0.0,  0.0,  3.0,  0.0,  0.0};
+  const auto energyWith = [&](bool first, bool second) {
+    const bool fixed[6] = {first, first, second, second, first, second};
+    double forces[18] = {};
+    double energy = 0.0;
+    kernel.computeHH_O_(6, pos, forces, energy, cell, fixed);
+    return energy;
+  };
+  double alone = 0.0;
+  double forces[9] = {};
+  const double one[9] = {0.80, 0.10, 0.50, -0.70, 0.05, 0.55, 0.0, 0.0, 0.0};
+  kernel.computeHH_O_(3, one, forces, alone, cell);
+  const double free = energyWith(false, false);
+  REQUIRE(std::abs(free - 2.0 * alone) > 1e-3);
+  REQUIRE(energyWith(true, false) == free);
+  REQUIRE(energyWith(false, true) == free);
+  // The intramolecular terms of both molecules are left.
+  REQUIRE_THAT(energyWith(true, true), WithinAbs(2.0 * alone, 1e-12));
+}
+
+TEST_CASE("A water potential refuses a cutoff and a width that do not fit",
+          "[water]") {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const std::vector<rgpot::WaterConfig> bad = {
+      {1.0, 2.0}, {8.5, -1.0}, {0.0, 0.0}, {-2.0, -3.0},
+      {nan, 1.0}, {8.5, nan},  {inf, 1.0}, {inf, inf}};
+  for (const rgpot::WaterConfig &config : bad) {
+    INFO("cutoff " << config.cutoff << " width " << config.switching_width);
+    REQUIRE_THROWS_AS(rgpot::TIP4PPot(config), std::invalid_argument);
+    REQUIRE_THROWS_AS(rgpot::SPCEPot(config), std::invalid_argument);
+    REQUIRE_THROWS_AS(rgpot::TIP4PPtPot(config), std::invalid_argument);
+  }
+  REQUIRE_NOTHROW(rgpot::TIP4PPot(rgpot::WaterConfig{8.5, 0.0}));
+  REQUIRE_NOTHROW(rgpot::TIP4PPot(rgpot::WaterConfig{8.5, 8.5}));
+}
+
+TEST_CASE("Ccl::computeHH_O_ handles null fixed mask without crashing",
+          "[water]") {
   forcefields::Ccl ccl;
   double pos[9] = {0.80, 0.10, 0.50, -0.70, 0.05, 0.55, 0.0, 0.0, 0.0};
   double forces[9] = {};
@@ -191,7 +304,8 @@ TEST_CASE("Ccl::computeHH_O_ handles null fixed mask without crashing", "[water]
   REQUIRE(energy > 0.0);
 }
 
-TEST_CASE("ZhuPhilpott copy and assignment preserve cutoff and switching width", "[water]") {
+TEST_CASE("ZhuPhilpott copy and assignment preserve cutoff and switching width",
+          "[water]") {
   forcefields::ZhuPhilpott<> src(9.25, 1.75);
   forcefields::ZhuPhilpott<> copied(src);
   CHECK_THAT(copied.getCutoff(), WithinAbs(9.25, 1e-12));
@@ -240,4 +354,27 @@ TEST_CASE("Water potentials are thread-safe across distinct boxes", "[water]") {
     th.join();
   }
   REQUIRE(failures.load() == 0);
+}
+
+TEST_CASE("A water potential refuses two atoms on one point",
+          "[water][coincident]") {
+  coincident::System two;
+  two.positions = {0.96, 0.0,  0.0, -0.24, 0.93, 0.0, 3.96, 0.1, 0.2,
+                   2.76, 1.03, 0.2, 0.0,   0.0,  0.0, 3.0,  0.1, 0.2};
+  two.numbers = {1, 1, 1, 1, 8, 8};
+  two.box = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
+  const rgpot::WaterConfig config;
+  coincident::requireAllRefused(
+      "TIP4P", [&] { return std::make_unique<rgpot::TIP4PPot>(config); }, two);
+  coincident::requireAllRefused(
+      "SPC/E", [&] { return std::make_unique<rgpot::SPCEPot>(config); }, two);
+  // The metal is a mirror in the plane z = 0.
+  for (std::size_t atom = 0; atom < 6; ++atom) {
+    two.positions[3 * atom + 2] += 2.5;
+  }
+  two.positions.insert(two.positions.end(), {1.0, 1.0, -3.0, 3.7, 1.0, -3.0});
+  two.numbers.insert(two.numbers.end(), {78, 78});
+  coincident::requireAllRefused(
+      "TIP4P-Pt", [&] { return std::make_unique<rgpot::TIP4PPtPot>(config); },
+      two);
 }

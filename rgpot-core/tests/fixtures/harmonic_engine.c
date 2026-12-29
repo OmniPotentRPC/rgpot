@@ -1,16 +1,22 @@
 /* A harmonic engine behind the generic engine C ABI, for tests/engine.rs.
- * E = k/2 sum x^2 over all coordinates, F = -k x. The create message is one
- * native-endian double, k. An atomic number of zero fails the evaluation with
- * a recoverable code, a negative one with a fatal code. Compile definitions
- * drop symbols or change the ABI major. ACCEPT_CALLBACK_REPLACEMENT makes a
+ * E = k/2 sum x^2 over all coordinates, F = -k x. A host that asks for the
+ * variance gets sum x^2, or 0 for an answer of the oracle. The create message
+ * is one native-endian double, k. An atomic number of zero fails the evaluation
+ * with a recoverable code, a negative one with a fatal code. Compile
+ * definitions drop symbols or change the ABI major. VARIANCE_OUTPUT is written
+ * in place of the variance. ACCEPT_CALLBACK_REPLACEMENT makes a
  * second callback registration succeed. RETAIN_REFUSED_CALLBACKS makes the
  * refused one stay registered although the call fails, as an engine written
  * before the header forbade it might. FIXTURE_UNLOAD_POLICY exports
  * rgpot_engine_unload_policy returning that value. REPLACE_SELF_IN_CREATE
  * makes the first create call rename "<its own file>.next" over its own file,
- * as a build that rewrites the plugin while it loads would. REENTER_IN_FINALIZER
- * calls the function whose address is in RGPOT_FIXTURE_FINI_CALLBACK from the
- * library destructor, which runs when the library is unloaded. */
+ * as a build that rewrites the plugin while it loads would.
+ * REENTER_IN_FINALIZER calls the function whose address is in
+ * RGPOT_FIXTURE_FINI_CALLBACK from the library destructor, which runs when the
+ * library is unloaded. From ABI minor 14, unless NO_EVAL_FLAGS is defined, an
+ * atomic number of 1000 stands for an SCC that converges only through the
+ * rescue (flagged, or a recoverable failure with the rescue off) and 1001 for
+ * one that converges on a retry. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE 1
 #endif
@@ -55,6 +61,10 @@
 #ifndef FIXTURE_REENTRANCY
 #define FIXTURE_REENTRANCY 0
 #endif
+#if !defined(NO_EVAL_FLAGS) && (FIXTURE_ABI_MINOR >= 14)
+#define FIXTURE_EVAL_FLAGS 1
+#endif
+#define FIXTURE_MAX_FLAGS 16
 
 struct RgpotEnginePot {
   double k;
@@ -66,6 +76,11 @@ struct RgpotEnginePot {
   int cache_attached;
 #endif
   int active;
+  int scc_rescue_off;
+  int in_batch;
+  uint64_t current_flags;
+  uint64_t flags[FIXTURE_MAX_FLAGS];
+  long n_flags;
   char error[128];
 };
 
@@ -73,6 +88,7 @@ static int created = 0;
 static int destroyed = 0;
 static int native_calls = 0;
 static int batch_calls = 0;
+static int variance_requests = 0;
 static int null_callback_clears = 0;
 static int last_oracle_rc = -1000000;
 #ifdef REENTER_IN_INITIALIZER
@@ -172,6 +188,10 @@ int fixture_max_handle_concurrent(void) {
   return __atomic_load_n(&max_handle_concurrent_calls, __ATOMIC_SEQ_CST);
 }
 int fixture_batch_call_count(void) { return batch_calls; }
+/* Systems whose variance a host asked for with a non-null pointer. */
+int fixture_variance_request_count(void) {
+  return __atomic_load_n(&variance_requests, __ATOMIC_SEQ_CST);
+}
 int fixture_null_callback_clear_count(void) { return null_callback_clears; }
 int fixture_last_oracle_rc(void) { return last_oracle_rc; }
 void fixture_reset_concurrent(void) {
@@ -255,6 +275,17 @@ RgpotEnginePot *rgpot_engine_create(const void *config, size_t config_len,
   return pot;
 }
 
+#if FIXTURE_ABI_MINOR >= 12
+int rgpot_engine_set_periodic(RgpotEnginePot *pot, const int periodic[3]) {
+  if (!periodic[0]) {
+    snprintf(pot->error, sizeof pot->error, "flags %d %d %d refused",
+             periodic[0], periodic[1], periodic[2]);
+    return RGPOT_ENGINE_ERR_UNSUPPORTED;
+  }
+  return RGPOT_ENGINE_OK;
+}
+#endif
+
 #ifdef FIXTURE_CACHE
 int rgpot_engine_set_cache(RgpotEnginePot *pot, const char *path) {
   if (path && strcmp(path, "cache/geometry results") != 0) {
@@ -290,10 +321,16 @@ int rgpot_engine_force(RgpotEnginePot *pot, long n, const double *positions,
                        rgpot_engine_coord_transform transform, void *user) {
   long i;
   double e = 0.0;
+  double squares = 0.0;
   double *scratch = NULL;
   double scratch_box[9];
   count_native_call();
-  (void)variance;
+  if (variance != NULL) {
+    __atomic_add_fetch(&variance_requests, 1, __ATOMIC_SEQ_CST);
+  }
+  pot->current_flags = 0;
+  if (!pot->in_batch)
+    pot->n_flags = 0;
   if (transform != NULL) {
     int rc;
     scratch = malloc((size_t)(3 * n) * sizeof(double));
@@ -338,6 +375,20 @@ int rgpot_engine_force(RgpotEnginePot *pot, long n, const double *positions,
       leave_call(pot);
       return -1;
     }
+#ifdef FIXTURE_EVAL_FLAGS
+    if (atomic_nrs[i] == 1000) {
+      if (pot->scc_rescue_off) {
+        snprintf(pot->error, sizeof pot->error,
+                 "SCC did not converge (SCC rescue disabled)");
+        free(scratch);
+        leave_call(pot);
+        return RGPOT_ENGINE_ERR_EVAL;
+      }
+      pot->current_flags |= RGPOT_ENGINE_EVAL_SCC_RESCUED;
+    }
+    if (atomic_nrs[i] == 1001)
+      pot->current_flags |= RGPOT_ENGINE_EVAL_SCC_RETRIED;
+#endif
   }
   if (pot->callbacks.oracle != NULL) {
     int rc;
@@ -355,6 +406,7 @@ int rgpot_engine_force(RgpotEnginePot *pot, long n, const double *positions,
     }
 #endif
     if (rc == 0) {
+      if (variance != NULL) *variance = 0.0;
       pot->model_state += 1;
       if (pot->callbacks.on_model_update != NULL)
         pot->callbacks.on_model_update(pot->callbacks.ctx, pot->model_state);
@@ -383,12 +435,24 @@ int rgpot_engine_force(RgpotEnginePot *pot, long n, const double *positions,
 #endif
   for (i = 0; i < 3 * n; i++) {
     e += 0.5 * pot->k * positions[i] * positions[i];
+    squares += positions[i] * positions[i];
     forces[i] = -pot->k * positions[i];
   }
   *energy = e;
+#ifdef VARIANCE_OUTPUT
+  squares = VARIANCE_OUTPUT;
+#endif
+  if (variance != NULL) *variance = squares;
   pot->last_energy = e;
   pot->evaluated = 1;
   pot->error[0] = '\0';
+  if (pot->in_batch) {
+    if (pot->n_flags < FIXTURE_MAX_FLAGS)
+      pot->flags[pot->n_flags++] = pot->current_flags;
+  } else {
+    pot->flags[0] = pot->current_flags;
+    pot->n_flags = 1;
+  }
   free(scratch);
   leave_call(pot);
   return 0;
@@ -406,17 +470,26 @@ int rgpot_engine_force_batch(RgpotEnginePot *pot, long n_systems, long n,
   int first = 0;
   count_native_call();
   batch_calls += 1;
-  (void)variances;
+  pot->n_flags = 0;
+  pot->in_batch = 1;
   for (s = 0; s < n_systems; s++) {
     int rc = rgpot_engine_force(pot, n, positions + 3 * n * s, atomic_nrs,
-                                forces + 3 * n * s, energies + s, NULL,
+                                forces + 3 * n * s, energies + s,
+                                variances != NULL ? variances + s : NULL,
                                 boxes + 9 * s, transform, user);
 #ifdef BATCH_ALL_SYSTEMS
     if (rc != 0 && first == 0) first = rc;
 #else
-    if (rc != 0) return rc;
+    if (rc != 0) {
+      pot->in_batch = 0;
+      pot->n_flags = 0;
+      return rc;
+    }
 #endif
   }
+  pot->in_batch = 0;
+  if (first != 0)
+    pot->n_flags = 0;
   return first;
 }
 #endif
@@ -476,8 +549,30 @@ size_t rgpot_engine_last_error(const RgpotEnginePot *pot, char *buf, size_t len)
 #endif
 
 #ifndef NO_CAPS
+#ifdef SHORT_CAPS
+/* The layout before analytic_hessian was appended. The host must keep a
+ * field it did not receive as the zero it wrote, not as a bit this plugin
+ * never stored. */
+typedef struct {
+  unsigned size;
+  int reentrancy;
+  int per_image_instances;
+  int batched;
+  int periodic;
+  int stress;
+  int group_collective;
+  int orbital_selection;
+  int orbital_copy;
+  int analytic_hvp;
+} RgpotEngineCapsPrefix;
+#endif
+
 int rgpot_engine_caps(const RgpotEnginePot *pot, RgpotEngineCaps *out) {
+#ifdef SHORT_CAPS
+  RgpotEngineCapsPrefix filled;
+#else
   RgpotEngineCaps filled;
+#endif
   unsigned room;
   count_native_call();
 #ifdef CAPS_LOCK_ERROR
@@ -498,6 +593,9 @@ int rgpot_engine_caps(const RgpotEnginePot *pot, RgpotEngineCaps *out) {
   filled.periodic = 1;
 #if !defined(NO_HVP) && !defined(NO_HVP_CAP)
   filled.analytic_hvp = 1;
+#if !defined(SHORT_CAPS) && (FIXTURE_ABI_MINOR >= 13)
+  filled.analytic_hessian = 1;
+#endif
 #endif
 #if !defined(NO_JET) && !defined(NO_JET_CAP) && (FIXTURE_ABI_MINOR >= 11)
   filled.jet_order = FIXTURE_JET_ORDER;
@@ -506,6 +604,11 @@ int rgpot_engine_caps(const RgpotEnginePot *pot, RgpotEngineCaps *out) {
 #endif
 #endif
   room = out->size < sizeof filled ? out->size : sizeof filled;
+#if FIXTURE_ABI_MINOR < 13
+  if (room > offsetof(RgpotEngineCaps, analytic_hessian)) {
+    room = (unsigned)offsetof(RgpotEngineCaps, analytic_hessian);
+  }
+#endif
 #ifdef FIXTURE_CAPS_MINOR4
   /* A minor-4 engine's caps struct ends before jet_order. */
   if (room > offsetof(RgpotEngineCaps, jet_order)) {
@@ -516,6 +619,7 @@ int rgpot_engine_caps(const RgpotEnginePot *pot, RgpotEngineCaps *out) {
 #ifdef FIXTURE_CAPS_DIRTY_TAIL
   /* Bytes past the size the engine reports are not part of the answer. */
   out->jet_order = FIXTURE_JET_ORDER;
+  out->analytic_hessian = 1;
 #endif
   out->size = room;
   return 0;
@@ -611,6 +715,46 @@ int rgpot_engine_hvp(RgpotEnginePot *pot, long n, const double *positions,
 }
 #endif
 
+#if !defined(NO_HESSIAN) && (FIXTURE_ABI_MINOR >= 13)
+int rgpot_engine_hessian(RgpotEnginePot *pot, long n, const double *positions,
+                         const int *atomic_nrs, double *hessian_out,
+                         const double *box) {
+  count_native_call();
+  (void)positions;
+  (void)box;
+#if defined(NO_HVP) || defined(NO_HVP_CAP) || defined(HESSIAN_UNSUPPORTED)
+  (void)n;
+  (void)atomic_nrs;
+  (void)hessian_out;
+  if (pot) {
+    snprintf(pot->error, sizeof pot->error,
+             "harmonic engine built without analytic Hessian");
+  }
+  return RGPOT_ENGINE_ERR_UNSUPPORTED;
+#else
+  long i;
+  long dim;
+  if (!pot || !positions || !atomic_nrs || !hessian_out || !box || n <= 0) {
+    if (pot) {
+      snprintf(pot->error, sizeof pot->error, "invalid Hessian argument");
+    }
+    return RGPOT_ENGINE_ERR_INVALID;
+  }
+  enter_call(pot);
+  dim = 3 * n;
+  for (i = 0; i < dim * dim; i++) {
+    hessian_out[i] = 0.0;
+  }
+  for (i = 0; i < dim; i++) {
+    hessian_out[i * dim + i] = pot->k;
+  }
+  pot->error[0] = '\0';
+  leave_call(pot);
+  return 0;
+#endif
+}
+#endif
+
 #if !defined(NO_COMPONENTS) && (FIXTURE_ABI_MINOR >= 5)
 long rgpot_engine_last_components(const RgpotEnginePot *pot,
                                   RgpotEngineComponent *out, double *forces,
@@ -646,6 +790,27 @@ size_t rgpot_engine_component_name(const RgpotEnginePot *pot, long index,
 
 #ifdef FIXTURE_UNLOAD_POLICY
 int rgpot_engine_unload_policy(void) { return FIXTURE_UNLOAD_POLICY; }
+#endif
+
+#ifdef FIXTURE_EVAL_FLAGS
+long rgpot_engine_last_eval_flags(const RgpotEnginePot *pot, uint64_t *out,
+                                  long capacity) {
+  long i;
+  if (!pot)
+    return -1;
+  for (i = 0; out && i < capacity && i < pot->n_flags; i++)
+    out[i] = pot->flags[i];
+  return pot->n_flags;
+}
+
+int rgpot_engine_set_scc_rescue(RgpotEnginePot *pot, int enabled) {
+  if (!pot)
+    return RGPOT_ENGINE_ERR_INVALID;
+  pot->scc_rescue_off = !enabled;
+  return RGPOT_ENGINE_OK;
+}
+
+const char *rgpot_engine_source_revision(void) { return "fixture-rev"; }
 #endif
 
 #if !defined(NO_JET) && (FIXTURE_ABI_MINOR >= 11)

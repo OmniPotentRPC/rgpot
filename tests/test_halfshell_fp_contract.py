@@ -29,7 +29,7 @@ def test_missing_flag_fails():
     assert len(errors) == len(check.HALFSHELL)
     assert any("NeighbourList.cc" in error and "0 times" in error for error in errors)
     assert any("Neighbours.cc" in error for error in errors)
-    assert any("HalfShell.cc" in error for error in errors)
+    assert any("MinimageWrap.cc" in error for error in errors)
 
 
 def test_flag_once_passes():
@@ -57,10 +57,12 @@ def test_absent_source_fails():
     commands = [
         entry
         for entry in _all("-ffp-contract=off")
-        if not entry["file"].endswith("/HalfShell.cc")
+        if not entry["file"].endswith("/MinimageWrap.cc")
     ]
     errors = check.problems(commands)
-    assert errors == ["CppCore/rgpot/nlist/HalfShell.cc: not in compile_commands.json"]
+    assert errors == [
+        "CppCore/rgpot/nlist/MinimageWrap.cc: not in compile_commands.json"
+    ]
 
 
 def test_other_sources_are_ignored():

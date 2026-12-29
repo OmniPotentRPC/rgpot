@@ -32,11 +32,10 @@
 //! and the embedding energy is extended linearly above `rhomax`.
 //!
 //! A pair counts when `r` is below the cutoff of the file. A periodic
-//! evaluation keeps the nearest image of each partner, so it needs the cutoff
-//! under half of every face spacing of the cell, and refuses a smaller cell.
-//! The pair search visits every pair, which costs the square of the atom
-//! count and suits the cells of a few hundred atoms that a saddle search
-//! evaluates.
+//! evaluation sums every image of every atom inside that cutoff, including
+//! an atom and a lattice image of itself. The search is a linked-cell list.
+//! An optional skin keeps the list until an atom moves by more than half
+//! the skin, or the cell or the elements change.
 //!
 //! [`EamTable::zhou_cu`] is the Zhou, Johnson and Wadley copper potential,
 //! sampled from its analytic forms into a setfl table; see [`zhou`].
@@ -50,11 +49,16 @@ use std::fmt;
 use std::fs;
 use std::os::raw::c_int;
 use std::path::Path;
+use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 
 use crate::potential::PotentialImpl;
 use crate::status::rgpot_status_t;
 use crate::stress::StressAccumulator;
 use crate::tensor::create_owned_f64_tensor;
+#[cfg(test)]
+use std::collections::HashMap;
+#[cfg(test)]
+use std::sync::OnceLock;
 
 pub mod zhou;
 pub use zhou::{zhou_cu_embedding, zhou_cu_pair, zhou_cu_setfl};
@@ -75,6 +79,22 @@ const HARTREE_BOHR: f64 = 27.2 * 0.529;
 
 /// Coefficients of one cubic of an interpolation table.
 const COEFFICIENTS: usize = 7;
+
+/// Square of 1e-10 Angstrom. An atom and the lattice image of another on its
+/// point differ by the rounding of the coordinates, and not by zero, so two
+/// atoms this close are on one point.
+const SAME_POINT2: f64 = 1.0e-20;
+
+/// Square of 1e-20 Angstrom, far below the rounding of a coordinate. A
+/// smaller separation that is not zero was given as such, next to the
+/// origin, and has a direction.
+const GIVEN_APART2: f64 = 1.0e-40;
+
+/// Relative margin on the reach of the pair search. The search measures
+/// folded coordinates and the evaluation the positions as given, so rounding
+/// can put one pair on different sides of the cutoff. The margin keeps such a
+/// pair in the rows, and the evaluation decides.
+const REACH_MARGIN: f64 = 1.0e-8;
 
 /// File layout of a table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,7 +171,7 @@ pub enum EamTableError {
     Malformed(String),
     /// The geometry cannot be evaluated: a wrong array length, a
     /// non-finite coordinate, an atomic number the table lacks, or a cell
-    /// that is too small or has no volume.
+    /// that has no volume.
     Geometry(String),
     /// The evaluation gave a non-finite energy or force.
     NonFinite,
@@ -243,6 +263,25 @@ impl EamTable {
         &self.z
     }
 
+    /// The grid and the arrays laid end to end, in the order of the C++
+    /// `EAMTable`. A funcfl table keeps its `rhomax`, which sits one
+    /// spacing past its last point and so has no place in a setfl or
+    /// Finnis-Sinclair file.
+    pub(crate) fn flat(&self) -> FlatEamTable {
+        FlatEamTable {
+            nrho: self.nrho,
+            drho: self.drho,
+            nr: self.nr,
+            dr: self.dr,
+            cutoff: self.cutoff,
+            rhomax: self.rhomax,
+            z: self.z.clone(),
+            frho: self.frho.concat(),
+            rhor: self.rhor.concat(),
+            z2r: self.z2r.concat(),
+        }
+    }
+
     fn parse(text: &str, layout: Layout) -> Result<Self, EamTableError> {
         let mut input = Scanner::new(text);
         if layout == Layout::Funcfl {
@@ -323,6 +362,20 @@ impl EamTable {
             z2r,
         })
     }
+}
+
+/// [`EamTable::flat`].
+pub(crate) struct FlatEamTable {
+    pub(crate) nrho: usize,
+    pub(crate) drho: f64,
+    pub(crate) nr: usize,
+    pub(crate) dr: f64,
+    pub(crate) cutoff: f64,
+    pub(crate) rhomax: f64,
+    pub(crate) z: Vec<i32>,
+    pub(crate) frho: Vec<f64>,
+    pub(crate) rhor: Vec<f64>,
+    pub(crate) z2r: Vec<f64>,
 }
 
 struct Grid {
@@ -514,15 +567,44 @@ impl<'a> Knot<'a> {
 
 /// A table with its cubics, and the evaluation of a geometry.
 ///
-/// The potential is immutable once built, so one instance serves any number
-/// of threads.
-#[derive(Debug, Clone)]
+/// The spline tables are fixed. The pair list is scratch behind a lock. A
+/// call that finds another thread at the list searches for itself, so threads
+/// can share one instance. A clone starts with an empty list.
 pub struct EamTablePotential {
     table: EamTable,
     frho: Vec<Vec<f64>>,
     rhor: Vec<Vec<f64>>,
     z2r: Vec<Vec<f64>>,
     periodic: bool,
+    /// Extra reach of a kept pair list. Zero rebuilds after any move.
+    skin: f64,
+    list: Mutex<ImageList>,
+}
+
+impl Clone for EamTablePotential {
+    fn clone(&self) -> Self {
+        Self {
+            table: self.table.clone(),
+            frho: self.frho.clone(),
+            rhor: self.rhor.clone(),
+            z2r: self.z2r.clone(),
+            periodic: self.periodic,
+            skin: self.skin,
+            list: Mutex::new(ImageList::default()),
+        }
+    }
+}
+
+impl fmt::Debug for EamTablePotential {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let list = self.list();
+        f.debug_struct("EamTablePotential")
+            .field("periodic", &self.periodic)
+            .field("skin", &self.skin)
+            .field("list_builds", &list.builds)
+            .field("list_ready", &list.ready)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Energy in eV and forces in eV/Angstrom of one geometry.
@@ -543,8 +625,8 @@ struct Pair {
 
 impl EamTablePotential {
     /// Read the table at `path` and build the potential. With `periodic`
-    /// set, an evaluation keeps the nearest image of each partner and needs
-    /// a cell; otherwise the cell is ignored.
+    /// set, an evaluation sums every image inside the cutoff and needs a
+    /// cell; otherwise the cell is ignored.
     pub fn open(
         path: &Path,
         format: EamTableFormat,
@@ -587,7 +669,53 @@ impl EamTablePotential {
             z2r: cubics(&table.z2r, table.dr),
             table,
             periodic,
+            skin: 0.0,
+            list: Mutex::new(ImageList::default()),
         })
+    }
+
+    /// Keep pairs out to the cutoff plus `skin` and reuse them until an atom
+    /// moves by more than half of `skin`, or the cell or the elements change.
+    ///
+    /// `skin` is a length in Angstrom. Zero is the default and rebuilds the
+    /// list after any move. A clone starts with an empty list. The skin is
+    /// not part of the C ABI.
+    pub fn with_skin(mut self, skin: f64) -> Result<Self, EamTableError> {
+        if !(skin.is_finite() && skin >= 0.0) {
+            return geometry("the skin must be finite and not negative");
+        }
+        if !(self.table.cutoff + skin).is_finite() {
+            return geometry("the cutoff plus the skin is not finite");
+        }
+        self.skin = skin;
+        self.list = Mutex::new(ImageList::default());
+        Ok(self)
+    }
+
+    /// The skin passed to [`Self::with_skin`], or zero.
+    pub fn skin(&self) -> f64 {
+        self.skin
+    }
+
+    /// How many times this instance has built its pair list. A call that
+    /// searched for itself, because another thread held the list, counts
+    /// neither here nor in [`Self::list_reuses`].
+    pub fn list_builds(&self) -> u64 {
+        self.list().builds
+    }
+
+    /// How many times this instance has reused its pair list.
+    pub fn list_reuses(&self) -> u64 {
+        self.list().reuses
+    }
+
+    /// Whether the last evaluation reused the pair list.
+    pub fn list_reused(&self) -> bool {
+        self.list().last_reused
+    }
+
+    fn list(&self) -> MutexGuard<'_, ImageList> {
+        self.list.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The table this potential evaluates.
@@ -595,7 +723,7 @@ impl EamTablePotential {
         &self.table
     }
 
-    /// Whether an evaluation keeps the nearest image of each partner.
+    /// Whether an evaluation sums periodic images.
     pub fn periodic(&self) -> bool {
         self.periodic
     }
@@ -628,76 +756,68 @@ impl EamTablePotential {
         )
     }
 
-    /// The pair list within the cutoff, each pair once, `d = r_i - r_j`.
-    fn pairs(&self, positions: &[f64], cell: &[f64; 9]) -> Result<Vec<Pair>, EamTableError> {
-        let n = positions.len() / 3;
-        let cutoff = self.table.cutoff;
-        let cut2 = cutoff * cutoff;
-        let inverse = if self.periodic {
-            Some(self.cell_inverse(cell)?)
+    /// Pairs inside the cutoff, each unordered pair once.
+    ///
+    /// `d` points from the image of `j` to `i`. A row with `i == j` is an
+    /// atom and one lattice image of itself. The kept list serves the call
+    /// unless [`ImageList::stale`] asks for a new search.
+    fn pairs(
+        &self,
+        positions: &[f64],
+        atomic_numbers: &[i32],
+        cell: &[f64; 9],
+    ) -> Result<Vec<Pair>, EamTableError> {
+        let lattice = if self.periodic {
+            Some(Lattice::new(cell)?)
         } else {
             None
         };
+        let xyz = positions.as_chunks::<3>().0.to_vec();
+        if xyz.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut shared = match self.list.try_lock() {
+            Ok(list) => Some(list),
+            Err(TryLockError::Poisoned(poison)) => Some(poison.into_inner()),
+            Err(TryLockError::WouldBlock) => None,
+        };
+        let mut own = ImageList::default();
+        let list = shared.as_deref_mut().unwrap_or(&mut own);
+        if list.stale(&xyz, cell, atomic_numbers, self.skin) {
+            let reach = (self.table.cutoff + self.skin) * (1.0 + REACH_MARGIN);
+            list.build(&xyz, lattice.as_ref(), cell, atomic_numbers, reach)?;
+        } else {
+            list.reuses += 1;
+            list.last_reused = true;
+        }
+        let cut2 = self.table.cutoff * self.table.cutoff;
         let mut pairs = Vec::new();
-        for i in 0..n {
-            for j in i + 1..n {
-                let mut d = [0.0; 3];
-                for (k, v) in d.iter_mut().enumerate() {
-                    *v = positions[3 * i + k] - positions[3 * j + k];
-                }
-                if let Some(inverse) = &inverse {
-                    d = nearest_image(d, cell, inverse);
-                }
-                let r2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-                if r2 > 0.0 && r2 < cut2 {
-                    pairs.push(Pair {
-                        i,
-                        j,
-                        d,
-                        r: r2.sqrt(),
-                    });
-                }
+        for row in &list.rows {
+            let from = xyz[row.i];
+            let to = xyz[row.j];
+            let raw = [from[0] - to[0], from[1] - to[1], from[2] - to[2]];
+            let d = match &lattice {
+                Some(lattice) => lattice.image(raw, row.shift),
+                None => raw,
+            };
+            let r2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+            if r2 <= SAME_POINT2 && !(r2 > 0.0 && r2 < GIVEN_APART2) {
+                return geometry(format!(
+                    "the force is undefined for coincident atoms ({} and {})",
+                    row.i.min(row.j),
+                    row.i.max(row.j)
+                ));
+            }
+            if r2 < cut2 {
+                pairs.push(Pair {
+                    i: row.i,
+                    j: row.j,
+                    d,
+                    r: r2.sqrt(),
+                });
             }
         }
         Ok(pairs)
-    }
-
-    /// The inverse of the cell, after the check that one image of each
-    /// partner is all there is within the cutoff.
-    fn cell_inverse(&self, cell: &[f64; 9]) -> Result<[f64; 9], EamTableError> {
-        let row = |k: usize| [cell[3 * k], cell[3 * k + 1], cell[3 * k + 2]];
-        let cross = |u: [f64; 3], v: [f64; 3]| {
-            [
-                u[1] * v[2] - u[2] * v[1],
-                u[2] * v[0] - u[0] * v[2],
-                u[0] * v[1] - u[1] * v[0],
-            ]
-        };
-        let normals: Vec<[f64; 3]> = (0..3)
-            .map(|k| cross(row((k + 1) % 3), row((k + 2) % 3)))
-            .collect();
-        let a = row(0);
-        let det = a[0] * normals[0][0] + a[1] * normals[0][1] + a[2] * normals[0][2];
-        let volume = det.abs();
-        if volume <= 0.0 || !volume.is_finite() {
-            return geometry("periodic evaluation needs a cell");
-        }
-        for normal in &normals {
-            let area =
-                (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
-            if volume / area <= 2.0 * self.table.cutoff {
-                return geometry("cutoff exceeds half a face spacing");
-            }
-        }
-        // Columns of the inverse are the cross products of the other rows
-        // over the determinant: inverse[m][k] = normals[k][m] / det.
-        let mut inverse = [0.0; 9];
-        for m in 0..3 {
-            for k in 0..3 {
-                inverse[3 * m + k] = normals[k][m] / det;
-            }
-        }
-        Ok(inverse)
     }
 
     /// Energy and forces of one geometry.
@@ -713,6 +833,19 @@ impl EamTablePotential {
     ) -> Result<EamEvaluation, EamTableError> {
         self.evaluate(positions, atomic_numbers, cell, false)
             .map(|(answer, _)| answer)
+    }
+
+    /// Energy, forces and, for a periodic cell, the Cauchy stress.
+    ///
+    /// The stress is `None` for a cluster and for a cell with no positive
+    /// finite volume. The arguments are those of [`Self::force`].
+    pub fn force_stress(
+        &self,
+        positions: &[f64],
+        atomic_numbers: &[i32],
+        cell: &[f64; 9],
+    ) -> Result<(EamEvaluation, Option<[f64; 9]>), EamTableError> {
+        self.evaluate(positions, atomic_numbers, cell, true)
     }
 
     fn evaluate(
@@ -744,13 +877,19 @@ impl EamTablePotential {
             }
         }
 
-        let pairs = self.pairs(positions, cell)?;
+        let pairs = self.pairs(positions, atomic_numbers, cell)?;
         let mut rho = vec![0.0; n];
         for pair in &pairs {
             let (at_i, at_j, _) = self.couple(element[pair.i], element[pair.j]);
             let at = place(pair.r, 1.0 / self.table.dr, self.table.nr);
-            rho[pair.i] += Knot::new(at_i, at).value();
-            rho[pair.j] += Knot::new(at_j, at).value();
+            let rho_i = Knot::new(at_i, at).value();
+            if pair.i == pair.j {
+                // The half list keeps one of the two opposite images.
+                rho[pair.i] += 2.0 * rho_i;
+            } else {
+                rho[pair.i] += rho_i;
+                rho[pair.j] += Knot::new(at_j, at).value();
+            }
         }
 
         let mut energy = 0.0;
@@ -774,9 +913,14 @@ impl EamTablePotential {
             let phip = z2.slope() * recip - phi * recip;
             let fscale = -(fprime[pair.i] * rhojp + fprime[pair.j] * rhoip + phip) * recip;
             energy += phi;
-            for k in 0..3 {
-                forces[3 * pair.i + k] += fscale * pair.d[k];
-                forces[3 * pair.j + k] -= fscale * pair.d[k];
+            // An atom and its own image sit a lattice vector apart, which
+            // does not depend on the atom's coordinate, so the force is zero.
+            // The energy and the virial still count that image.
+            if pair.i != pair.j {
+                for k in 0..3 {
+                    forces[3 * pair.i + k] += fscale * pair.d[k];
+                    forces[3 * pair.j + k] -= fscale * pair.d[k];
+                }
             }
             stress.pair_force(fscale, pair.d);
         }
@@ -800,6 +944,367 @@ impl EamTablePotential {
     }
 }
 
+/// One row of the kept half list: atoms `i` and `j` and the lattice image
+/// of `j`. The Cartesian vector is recomputed from the current positions.
+struct ImageRow {
+    i: usize,
+    j: usize,
+    shift: [i32; 3],
+}
+
+#[derive(Default)]
+struct ImageList {
+    ready: bool,
+    rows: Vec<ImageRow>,
+    reference: Vec<[f64; 3]>,
+    cell: [f64; 9],
+    elements: Vec<i32>,
+    builds: u64,
+    reuses: u64,
+    last_reused: bool,
+}
+
+impl ImageList {
+    /// Whether the rows no longer hold every pair of this geometry: there are
+    /// none, the atom count, the cell or the elements differ, or an atom has
+    /// moved by more than half the skin from the positions of the last build.
+    ///
+    /// The move is the raw Cartesian displacement. A coordinate wrapped back
+    /// into the cell therefore rebuilds the rows, whose shifts belong to the
+    /// positions as they were given.
+    fn stale(&self, xyz: &[[f64; 3]], cell: &[f64; 9], elements: &[i32], skin: f64) -> bool {
+        if !self.ready
+            || self.reference.len() != xyz.len()
+            || self.cell != *cell
+            || self.elements != elements
+        {
+            return true;
+        }
+        // A zero skin rebuilds on any position that compares unequal. Squaring
+        // a subnormal displacement underflows, so a squared test would keep
+        // the list after a real move.
+        if skin == 0.0 {
+            return xyz != self.reference;
+        }
+        let half = skin * 0.5;
+        let limit2 = half * half;
+        if !limit2.is_finite() {
+            return true;
+        }
+        for (point, reference) in xyz.iter().zip(&self.reference) {
+            let d2 = (point[0] - reference[0]).powi(2)
+                + (point[1] - reference[1]).powi(2)
+                + (point[2] - reference[2]).powi(2);
+            if d2.is_nan() || d2 > limit2 {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Search every image within `reach` and keep the geometry it belongs to.
+    fn build(
+        &mut self,
+        xyz: &[[f64; 3]],
+        lattice: Option<&Lattice>,
+        cell: &[f64; 9],
+        elements: &[i32],
+        reach: f64,
+    ) -> Result<(), EamTableError> {
+        self.ready = false;
+        self.rows = image_rows(xyz, lattice, reach)?;
+        self.reference = xyz.to_vec();
+        self.cell = *cell;
+        self.elements = elements.to_vec();
+        self.ready = true;
+        self.builds += 1;
+        self.last_reused = false;
+        Ok(())
+    }
+}
+
+/// The half list of every image within `reach`. The rows are sorted by atoms
+/// and image, so one geometry has one order of summation.
+fn image_rows(
+    xyz: &[[f64; 3]],
+    lattice: Option<&Lattice>,
+    reach: f64,
+) -> Result<Vec<ImageRow>, EamTableError> {
+    let found = match lattice {
+        Some(lattice) => {
+            lattice.check_images(reach)?;
+            let edge = bin_edge(lattice.link.widths(), xyz.len(), reach);
+            linkcell::pairs_within(xyz, &lattice.link, reach, None, edge, true)
+        }
+        None => {
+            // Coordinates are taken from the lower corner of the cluster, so
+            // the bin numbers stay small wherever the cluster is.
+            let (low, extent) = bounds(xyz);
+            let edge = bin_edge(extent, xyz.len(), reach);
+            let local: Vec<[f64; 3]> = xyz
+                .iter()
+                .map(|point| [point[0] - low[0], point[1] - low[1], point[2] - low[2]])
+                .collect();
+            linkcell::pairs_open(&local, reach, edge)
+        }
+    };
+    let mut rows: Vec<ImageRow> = found
+        .map_err(link_failure)?
+        .into_iter()
+        .map(|row| ImageRow {
+            i: row.i,
+            j: row.j,
+            shift: row.shift,
+        })
+        .collect();
+    rows.sort_unstable_by_key(|row| (row.i, row.j, row.shift));
+    Ok(rows)
+}
+
+/// The lower corner of the points and the lengths of their bounding box.
+fn bounds(xyz: &[[f64; 3]]) -> ([f64; 3], [f64; 3]) {
+    let mut low = [f64::INFINITY; 3];
+    let mut high = [f64::NEG_INFINITY; 3];
+    for point in xyz {
+        for k in 0..3 {
+            low[k] = low[k].min(point[k]);
+            high[k] = high[k].max(point[k]);
+        }
+    }
+    (low, [high[0] - low[0], high[1] - low[1], high[2] - low[2]])
+}
+
+/// How many bins of `edge` a box with these face widths holds.
+fn bin_count(widths: [f64; 3], edge: f64) -> f64 {
+    widths
+        .iter()
+        .map(|width| (width / edge).floor().max(1.0))
+        .product()
+}
+
+/// The bin edge of a search out to `reach` in a box with these face widths,
+/// or `None` for the edge the search chooses.
+///
+/// The search stores every bin with the bins around it, whether or not they
+/// hold an atom. Bins of one reach are right for a filled box. In a wide box
+/// with few atoms they would cost time and memory for the empty space, so the
+/// edge grows until the bins do not outnumber the atoms.
+fn bin_edge(widths: [f64; 3], atoms: usize, reach: f64) -> Option<f64> {
+    let most = atoms.max(1) as f64;
+    let mut edge = reach;
+    while bin_count(widths, edge) > most {
+        edge *= 1.25;
+    }
+    (edge > reach).then_some(edge)
+}
+
+/// Most lattice images one pair may have within the search radius. The C++
+/// image sum has the same limit.
+const MAX_IMAGES: f64 = 262_144.0;
+
+/// The cell of a periodic evaluation: the shortest vectors of the caller's
+/// lattice, their inverse, and the search built on them. Everything that
+/// leaves an evaluation is Cartesian, so no image is mapped back.
+struct Lattice {
+    link: linkcell::Cell,
+    cell: [f64; 9],
+    inverse: [f64; 9],
+}
+
+impl Lattice {
+    fn new(given: &[f64; 9]) -> Result<Self, EamTableError> {
+        cell_inverse(given)?;
+        let cell = shortest_vectors(given)?;
+        let link = linkcell::Cell::from_vectors(
+            [cell[0], cell[1], cell[2]],
+            [cell[3], cell[4], cell[5]],
+            [cell[6], cell[7], cell[8]],
+            [0.0, 0.0, 0.0],
+        )
+        .map_err(|err| link_failure(linkcell::Error::from(err)))?;
+        Ok(Self {
+            link,
+            cell,
+            inverse: cell_inverse(&cell)?,
+        })
+    }
+
+    /// Refuses a cell so thin that the images within `reach` would take the
+    /// memory of the machine.
+    fn check_images(&self, reach: f64) -> Result<(), EamTableError> {
+        let images: f64 = self
+            .link
+            .widths()
+            .iter()
+            .map(|width| 2.0 * (reach / width).ceil() + 1.0)
+            .product();
+        if images <= MAX_IMAGES {
+            Ok(())
+        } else {
+            geometry(format!(
+                "a pair has about {images:.0} periodic images within the cutoff, and the limit \
+                 is {MAX_IMAGES}; use a larger cell"
+            ))
+        }
+    }
+
+    /// The displacement `raw` seen from the image `shift` of the partner.
+    ///
+    /// `shift` counts the vectors the search stores. A diagonal cell with a
+    /// negative edge is stored with a positive one, so the shift becomes a
+    /// Cartesian vector before it is compared in the cell. The
+    /// nearest image goes through rounded fractional coordinates, and every
+    /// other image subtracts its lattice vector.
+    fn image(&self, raw: [f64; 3], shift: [i32; 3]) -> [f64; 3] {
+        let vector = self.link.lattice_shift(shift[0], shift[1], shift[2]);
+        if rounded_shift(vector, &self.inverse) == rounded_shift(raw, &self.inverse) {
+            nearest_image(raw, &self.cell, &self.inverse)
+        } else {
+            [raw[0] - vector[0], raw[1] - vector[1], raw[2] - vector[2]]
+        }
+    }
+}
+
+/// `n[0] a + n[1] b + n[2] c` for the columns of `cell`, with the rounding of
+/// each product and sum carried along: a slanted cell cancels nearly all of
+/// every term.
+fn combine(n: [f64; 3], cell: &[f64; 9]) -> [f64; 3] {
+    let mut out = [0.0; 3];
+    for (c, slot) in out.iter_mut().enumerate() {
+        let (mut sum, mut error) = (0.0_f64, 0.0_f64);
+        for k in 0..3 {
+            let x = cell[3 * k + c];
+            let product = n[k] * x;
+            let next = sum + product;
+            let back = next - sum;
+            error += n[k].mul_add(x, -product) + ((sum - (next - back)) + (product - back));
+            sum = next;
+        }
+        *slot = sum + error;
+    }
+    out
+}
+
+/// The shortest vectors of the lattice of `cell`, as rows: no row gets
+/// shorter by adding whole multiples of the others (Minkowski's conditions).
+///
+/// A search counts images by the face widths of its cell, and a slanted cell
+/// is thin between its faces however wide the lattice is. A cell whose
+/// vectors are already that short comes back as it is. One whose vectors are
+/// so long that rounding hides the short ones is refused.
+fn shortest_vectors(cell: &[f64; 9]) -> Result<[f64; 9], EamTableError> {
+    // A step has to gain more than rounding does, or equal lengths swap for
+    // ever.
+    const GAIN: f64 = 1.0 - 1e-9;
+    const STEPS: usize = 10_000;
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let scale = cell.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+    let unit = cell.map(|v| v / scale);
+    let mut change = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    let mut rows = change.map(|n| combine(n, &unit));
+    let mut moved = false;
+    'reduce: for step in 0.. {
+        if step == STEPS {
+            return geometry(SLANTED);
+        }
+        for r in 0..3 {
+            let (s, t) = ((r + 1) % 3, (r + 2) % 3);
+            let length2 = dot(rows[r], rows[r]);
+            let along = |k: usize| -(dot(rows[r], rows[k]) / dot(rows[k], rows[k])).round();
+            let tries = [
+                (along(s), 0.0),
+                (0.0, along(t)),
+                (1.0, 1.0),
+                (1.0, -1.0),
+                (-1.0, 1.0),
+                (-1.0, -1.0),
+            ];
+            for (x, y) in tries {
+                let mut n = change[r];
+                for (k, slot) in n.iter_mut().enumerate() {
+                    *slot += x * change[s][k] + y * change[t][k];
+                }
+                if n.iter().any(|v| v.is_nan() || v.abs() >= 2.0_f64.powi(30)) {
+                    return geometry(SLANTED);
+                }
+                let row = combine(n, &unit);
+                if dot(row, row) < GAIN * length2 {
+                    change[r] = n;
+                    rows[r] = row;
+                    moved = true;
+                    continue 'reduce;
+                }
+            }
+        }
+        break;
+    }
+    if !moved {
+        return Ok(*cell);
+    }
+    // The caller's vectors carry a relative rounding of `EPSILON`, and each
+    // one enters a short row as often as `change` says.
+    let shortest = rows
+        .iter()
+        .map(|row| dot(*row, *row).sqrt())
+        .fold(f64::INFINITY, f64::min);
+    let length = |k: usize| (0..3).map(|c| unit[3 * k + c].powi(2)).sum::<f64>().sqrt();
+    let rounding = change
+        .iter()
+        .map(|n| (0..3).map(|k| n[k].abs() * length(k)).sum::<f64>() * f64::EPSILON)
+        .fold(0.0, f64::max);
+    if rounding > f64::EPSILON.sqrt() * shortest {
+        return geometry(SLANTED);
+    }
+    let mut out = [0.0; 9];
+    for (r, n) in change.iter().enumerate() {
+        out[3 * r..3 * r + 3].copy_from_slice(&combine(*n, cell));
+    }
+    Ok(out)
+}
+
+const SLANTED: &str = "the vectors of the cell are so slanted that rounding hides the short \
+                       vectors of the lattice; write the cell with shorter vectors";
+
+/// Inverse of a row-major cell. A zero or non-finite volume is refused.
+fn cell_inverse(cell: &[f64; 9]) -> Result<[f64; 9], EamTableError> {
+    let row = |k: usize| [cell[3 * k], cell[3 * k + 1], cell[3 * k + 2]];
+    let cross = |u: [f64; 3], v: [f64; 3]| {
+        [
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        ]
+    };
+    let normals: Vec<[f64; 3]> = (0..3)
+        .map(|k| cross(row((k + 1) % 3), row((k + 2) % 3)))
+        .collect();
+    let a = row(0);
+    let det = a[0] * normals[0][0] + a[1] * normals[0][1] + a[2] * normals[0][2];
+    let volume = det.abs();
+    if volume <= 0.0 || !volume.is_finite() {
+        return geometry("periodic evaluation needs a cell");
+    }
+    // Columns of the inverse are the cross products of the other rows
+    // over the determinant: inverse[m][k] = normals[k][m] / det.
+    let mut inverse = [0.0; 9];
+    for m in 0..3 {
+        for k in 0..3 {
+            inverse[3 * m + k] = normals[k][m] / det;
+        }
+    }
+    Ok(inverse)
+}
+
+/// Integer cell counts of `d` in the caller basis, rounded to the nearest.
+fn rounded_shift(d: [f64; 3], inverse: &[f64; 9]) -> [i32; 3] {
+    let mut shift = [0; 3];
+    for (k, slot) in shift.iter_mut().enumerate() {
+        let fractional = d[0] * inverse[k] + d[1] * inverse[3 + k] + d[2] * inverse[6 + k];
+        *slot = fractional.round() as i32;
+    }
+    shift
+}
+
 /// The nearest image of the displacement `d` in the cell of lattice vectors
 /// `cell` (rows) with inverse `inverse`: the fractional coordinates are
 /// rounded to the nearest whole cell.
@@ -814,6 +1319,16 @@ fn nearest_image(d: [f64; 3], cell: &[f64; 9], inverse: &[f64; 9]) -> [f64; 3] {
         *v = s[0] * cell[k] + s[1] * cell[3 + k] + s[2] * cell[6 + k];
     }
     out
+}
+
+fn link_failure(err: linkcell::Error) -> EamTableError {
+    let why = match err {
+        linkcell::Error::BadBox | linkcell::Error::Degenerate => {
+            "periodic evaluation needs a cell".to_owned()
+        }
+        other => other.to_string(),
+    };
+    EamTableError::Geometry(why)
 }
 
 /// Drops the `Box<T>` behind `user_data`. A panic in the drop is caught and
@@ -839,6 +1354,13 @@ unsafe fn drop_boxed<T>(user_data: *mut c_void) {
 /// Frees the potential of [`EamTablePotential::into_potential`] and of
 /// `rgpot_potential_new_eam_table`.
 pub(crate) unsafe extern "C" fn drop_eam_table(user_data: *mut c_void) {
+    #[cfg(test)]
+    if !user_data.is_null() {
+        let seen = DROP_SEEN.get_or_init(|| Mutex::new(HashMap::new()));
+        let key = user_data as usize;
+        let mut map = seen.lock().expect("drop map lock");
+        *map.entry(key).or_insert(0) += 1;
+    }
     unsafe { drop_boxed::<EamTablePotential>(user_data) };
 }
 
@@ -923,14 +1445,20 @@ unsafe fn eam_table_run(
 }
 
 #[cfg(test)]
+static DROP_SEEN: OnceLock<Mutex<HashMap<usize, usize>>> = OnceLock::new();
+
+#[cfg(test)]
 mod tests {
     use super::*;
+    use crate::c_api::potential::rgpot_potential_calculate;
+    use crate::c_api::types::{rgpot_force_input_create, rgpot_force_input_free};
+    use crate::types::{rgpot_force_input_t, rgpot_force_out_t};
 
     /// Two-element eam/fs table of constants: F_A = -rho, F_B = -2 rho, no
     /// pair term, rho_AA = 1, rho_BA = 3, rho_AB = 5, rho_BB = 7, with
     /// rho_ab the density a b neighbor puts at an a site. The same table as
     /// `two_element_fs` of `CppCore/tests/EAMTablePotTest.cc`.
-    fn two_element_fs() -> String {
+    pub(super) fn two_element_fs() -> String {
         let row = |f: &dyn Fn(usize) -> f64| {
             let mut line: String = (0..11).map(|m| format!("{} ", f(m))).collect();
             line.push('\n');
@@ -1018,15 +1546,20 @@ mod tests {
     }
 
     #[test]
-    fn a_cell_under_twice_the_cutoff_is_refused() {
+    fn a_flat_cell_is_refused_and_a_small_cell_is_not() {
         let table = EamTable::from_text(&two_element_fs(), EamTableFormat::FinnisSinclair).unwrap();
         let pot = EamTablePotential::new(table, true).unwrap();
-        let positions = [0.0, 0.0, 0.0, 2.0, 0.0, 0.0];
-        let small = [7.0, 0.0, 0.0, 0.0, 7.0, 0.0, 0.0, 0.0, 7.0];
-        let err = pot.force(&positions, &[13, 13], &small).unwrap_err();
-        assert!(err.to_string().contains("half a face spacing"), "{err}");
+        // Face translations of this cube lie inside the cutoff and edge
+        // translations lie outside it. Each face adds density 1 and F = -rho.
+        let edge = 3.0;
+        let cutoff = pot.table().cutoff();
+        assert!(edge < cutoff && edge * 2.0_f64.sqrt() > cutoff);
+        let small = [edge, 0.0, 0.0, 0.0, edge, 0.0, 0.0, 0.0, edge];
+        let got = pot.force(&[0.0, 0.0, 0.0], &[13], &small).unwrap();
+        assert_eq!(got.energy, -6.0);
+        assert_eq!(got.forces, vec![0.0, 0.0, 0.0]);
         let flat = [0.0; 9];
-        let err = pot.force(&positions, &[13, 13], &flat).unwrap_err();
+        let err = pot.force(&[0.0, 0.0, 0.0], &[13], &flat).unwrap_err();
         assert!(err.to_string().contains("needs a cell"), "{err}");
     }
 
@@ -1077,8 +1610,78 @@ mod tests {
         assert_eq!(direct.energy, folded.energy);
         // The second atom sits one cell vector from its image, not two.
         let across = [0.0, 0.0, 0.0, 9.0, 0.0, 0.0];
-        let pairs = pot.pairs(&across, &cell).unwrap();
+        let pairs = pot.pairs(&across, &[13, 28], &cell).unwrap();
         assert_eq!(pairs.len(), 1);
         assert!((pairs[0].r - 1.0).abs() < f64::EPSILON * 16.0);
     }
+
+    #[test]
+    fn minimal_funcfl_drops_the_last_point_and_keeps_rhomax() {
+        let text = concat!(
+            "minimal funcfl\n",
+            "29 63.546 3.615 fcc\n",
+            "5 0.5 5 0.25 1.0\n",
+            "0.0 1.0 2.0 3.0 4.0\n",
+            "1.0 1.0 1.0 1.0 1.0\n",
+            "0.0 0.0 0.0 0.0 0.0\n",
+        );
+        let table = EamTable::from_text(text, EamTableFormat::Funcfl).unwrap();
+        assert_eq!(table.nrho, 4);
+        assert_eq!(table.nr, 4);
+        assert_eq!(table.rhomax, 2.0);
+        assert_eq!(table.frho[0], [0.0, 1.0, 2.0, 3.0]);
+        assert_eq!(table.rhor[0].len(), 4);
+        assert_eq!(table.z2r[0].len(), 4);
+
+        let flat = table.flat();
+        assert_eq!((flat.nrho, flat.nr), (4, 4));
+        assert_eq!(flat.rhomax, 2.0);
+        assert_eq!(flat.frho, table.frho[0]);
+        assert_eq!(flat.rhor, table.rhor[0]);
+        assert_eq!(flat.z2r, table.z2r[0]);
+    }
+
+    fn handle_drop_count(ptr: *mut c_void) -> usize {
+        let seen = DROP_SEEN.get_or_init(|| Mutex::new(HashMap::new()));
+        seen.lock()
+            .expect("drop map lock")
+            .get(&(ptr as usize))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    #[test]
+    fn into_potential_frees_user_data_once() {
+        let table = EamTable::from_text(&two_element_fs(), EamTableFormat::FinnisSinclair).unwrap();
+        let potential = EamTablePotential::new(table, false)
+            .unwrap()
+            .into_potential();
+        let user_data = potential.as_handle().pot_user_data;
+        let drops_before = handle_drop_count(user_data);
+
+        let mut pos = [0.0, 0.0, 0.0, 2.0, 0.0, 0.0];
+        let mut z = [13_i32, 28_i32];
+        let mut cell = [0.0_f64; 9];
+        let mut input: rgpot_force_input_t = unsafe {
+            rgpot_force_input_create(2, pos.as_mut_ptr(), z.as_mut_ptr(), cell.as_mut_ptr())
+        };
+        let mut output = rgpot_force_out_t {
+            forces: std::ptr::null_mut(),
+            energy: 0.0,
+            variance: 0.0,
+        };
+        let status =
+            unsafe { rgpot_potential_calculate(potential.as_handle(), &input, &mut output) };
+        assert_eq!(status, rgpot_status_t::RGPOT_SUCCESS);
+        unsafe {
+            crate::tensor::rgpot_tensor_free(output.forces);
+            rgpot_force_input_free(&mut input);
+        }
+        drop(potential);
+        assert_eq!(handle_drop_count(user_data), drops_before + 1);
+    }
 }
+
+#[cfg(test)]
+#[path = "eam_table_images.rs"]
+mod image_tests;

@@ -6,10 +6,17 @@
 //!
 //! The host states what it speaks as an [`Expectation`]. A backend that
 //! declares an incompatible protocol family or major, a lower protocol minor
-//! than required, a different schema identity, an incompatible eindir bridge
-//! or DLPack revision, or that lacks a required operation is refused with a
-//! message naming the first mismatch. Metadata a backend leaves unset (empty
-//! family, zero bridge major) is not a declaration and is not checked.
+//! than required, a different schema identity, an incompatible DLPack
+//! revision, or that lacks a required operation is refused with a message
+//! naming the first mismatch. Metadata a backend leaves unset (empty family,
+//! zero DLPack major) is not a declaration and is not checked.
+//!
+//! The eindir bridge fields are neither stated nor compared. They describe a
+//! struct in memory, and only Cap'n Proto messages pass between a host and an
+//! engine library or between a client and a server. A program that hands over an
+//! `eindir_objective_t` calls `rgpot_eindir_abi_compatible`. Hosts and clients
+//! from 3.5.0 to 4.0.0 compare the fields, but accept a peer that leaves them
+//! unset.
 
 use crate::Potentials_capnp::capabilities::{Builder, Operation, Reader};
 
@@ -38,16 +45,33 @@ pub struct Expectation {
     /// Lowest protocol minor the host accepts.
     pub protocol_minor_min: u16,
     pub schema_id: &'static str,
+    /// The eindir bridge of this build. Without effect: no peer is compared
+    /// with it, and the field stays so that code which sets it compiles.
     pub bridge_abi_major: u16,
-    /// Highest bridge minor the host can consume.
+    /// As `bridge_abi_major`, without effect.
     pub bridge_abi_minor_max: u16,
+    /// As `bridge_abi_major`, without effect.
     pub bridge_layout: u32,
     pub dlpack_major: u16,
     /// Highest DLPack minor the host can consume.
     pub dlpack_minor_max: u16,
-    /// Bridge feature bits the host understands.
+    /// As `bridge_abi_major`, without effect.
     pub bridge_features: u64,
     pub required_operations: Vec<Operation>,
+}
+
+impl Expectation {
+    /// Whether a server that meets `self` also meets `other`, for two
+    /// expectations of this build. They differ only in the lowest protocol
+    /// minor and in the required operations.
+    #[cfg(feature = "rpc")]
+    pub(crate) fn covers(&self, other: &Self) -> bool {
+        self.protocol_minor_min >= other.protocol_minor_min
+            && other
+                .required_operations
+                .iter()
+                .all(|operation| self.required_operations.contains(operation))
+    }
 }
 
 /// Expectation for a request that sets the orbital-key `ForceInput` fields.
@@ -132,36 +156,6 @@ pub fn check_capabilities(caps: Reader<'_>, want: &Expectation) -> Result<(), St
     if !schema_id.is_empty() && !schema_ids_match(&schema_id, want.schema_id) {
         return Err(format!("schema id {schema_id} is not {}", want.schema_id));
     }
-    if caps.get_bridge_abi_major() != 0 {
-        if caps.get_bridge_abi_major() != want.bridge_abi_major {
-            return Err(format!(
-                "eindir bridge ABI major {} is not {}",
-                caps.get_bridge_abi_major(),
-                want.bridge_abi_major
-            ));
-        }
-        if caps.get_bridge_abi_minor() > want.bridge_abi_minor_max {
-            return Err(format!(
-                "eindir bridge ABI minor {} exceeds the supported {}",
-                caps.get_bridge_abi_minor(),
-                want.bridge_abi_minor_max
-            ));
-        }
-        if caps.get_bridge_layout() != want.bridge_layout {
-            return Err(format!(
-                "eindir objective layout {} is not {}",
-                caps.get_bridge_layout(),
-                want.bridge_layout
-            ));
-        }
-        if caps.get_bridge_features() & !want.bridge_features != 0 {
-            return Err(format!(
-                "eindir bridge features {:#x} include bits outside {:#x}",
-                caps.get_bridge_features(),
-                want.bridge_features
-            ));
-        }
-    }
     if caps.get_dlpack_major() != 0 {
         if caps.get_dlpack_major() != want.dlpack_major {
             return Err(format!(
@@ -240,19 +234,14 @@ pub fn check_capabilities_words(words: &[u64], want: &Expectation) -> Result<(),
     check_capabilities(caps, want)
 }
 
-/// Fill the compatibility fields of `caps` with what this build speaks.
+/// Fill the compatibility fields of `caps` with what this build speaks. The
+/// eindir bridge and DLPack fields stay unset, because released peers refuse
+/// a revision above their own.
 pub fn fill_compatibility(mut caps: Builder<'_>) {
-    let want = Expectation::default();
-    caps.set_protocol_family(want.family);
-    caps.set_protocol_major(want.protocol_major);
+    caps.set_protocol_family(PROTOCOL_FAMILY);
+    caps.set_protocol_major(PROTOCOL_MAJOR);
     caps.set_protocol_minor(PROTOCOL_MINOR);
-    caps.set_schema_id(want.schema_id);
-    caps.set_bridge_abi_major(want.bridge_abi_major);
-    caps.set_bridge_abi_minor(want.bridge_abi_minor_max);
-    caps.set_bridge_layout(want.bridge_layout);
-    caps.set_dlpack_major(want.dlpack_major);
-    caps.set_dlpack_minor(want.dlpack_minor_max);
-    caps.set_bridge_features(want.bridge_features);
+    caps.set_schema_id(SCHEMA_ID);
     #[cfg(rgpot_schema_build_identity)]
     {
         caps.set_build_version(env!("CARGO_PKG_VERSION"));
@@ -268,17 +257,25 @@ pub fn describe_server(caps: Builder<'_>, analytic_hvp: bool) {
 /// Like [`describe_server`], and also advertises `Operation::Stress` when
 /// `stress` is true, that is when the potential behind the server computes
 /// Cauchy stress.
-pub fn describe_server_with(mut caps: Builder<'_>, analytic_hvp: bool, stress: bool) {
+pub fn describe_server_with(caps: Builder<'_>, analytic_hvp: bool, stress: bool) {
+    let mut derivatives = Vec::new();
+    if analytic_hvp {
+        derivatives.push(Operation::HessianVector);
+    }
+    if stress {
+        derivatives.push(Operation::Stress);
+    }
+    describe_server_serving(caps, &derivatives);
+}
+
+/// Like [`describe_server`], for a server that serves `derivatives` besides
+/// `Operation::Energy` and `Operation::Forces`.
+pub fn describe_server_serving(mut caps: Builder<'_>, derivatives: &[Operation]) {
     caps.set_backend_name("rgpot");
     caps.set_backend_version(env!("CARGO_PKG_VERSION"));
     caps.set_available(true);
     let mut served = vec![Operation::Energy, Operation::Forces];
-    if analytic_hvp {
-        served.push(Operation::HessianVector);
-    }
-    if stress {
-        served.push(Operation::Stress);
-    }
+    served.extend_from_slice(derivatives);
     let mut ops = caps.reborrow().init_operations(served.len() as u32);
     for (i, op) in served.into_iter().enumerate() {
         ops.set(i as u32, op);
@@ -309,6 +306,20 @@ pub async fn check_server(
         .and_then(|r| r.get_capabilities())
         .map_err(|e| format!("capabilities unreadable: {e}"))?;
     check_capabilities(caps, want).map_err(|why| format!("server refused: {why}"))
+}
+
+/// The eindir bridge and DLPack fields of `caps`. A peer from 3.5.0 to 4.0.0
+/// skips them when they are zero.
+#[cfg(test)]
+pub(crate) fn stated_revisions(caps: Reader<'_>) -> [u64; 6] {
+    [
+        caps.get_bridge_abi_major().into(),
+        caps.get_bridge_abi_minor().into(),
+        caps.get_bridge_layout().into(),
+        caps.get_bridge_features(),
+        caps.get_dlpack_major().into(),
+        caps.get_dlpack_minor().into(),
+    ]
 }
 
 #[cfg(test)]
@@ -373,33 +384,16 @@ mod tests {
                 "schema id",
             ),
             (
-                "bridge major",
-                Box::new(|c| c.set_bridge_abi_major(2)),
-                "bridge ABI major",
-            ),
-            (
-                "bridge minor",
-                Box::new(|c| c.set_bridge_abi_minor(9)),
-                "bridge ABI minor",
-            ),
-            (
-                "layout",
-                Box::new(|c| c.set_bridge_layout(7)),
-                "objective layout",
-            ),
-            (
-                "features",
-                Box::new(|c| c.set_bridge_features(1 << 40)),
-                "bridge features",
-            ),
-            (
                 "dlpack major",
                 Box::new(|c| c.set_dlpack_major(2)),
                 "DLPack major",
             ),
             (
                 "dlpack minor",
-                Box::new(|c| c.set_dlpack_minor(9)),
+                Box::new(|c| {
+                    c.set_dlpack_major(1);
+                    c.set_dlpack_minor(9);
+                }),
                 "DLPack minor",
             ),
             (
@@ -433,19 +427,37 @@ mod tests {
     }
 
     #[test]
-    fn expectation_default_tracks_the_eindir_stamp() {
+    fn eindir_bridge_fields_are_not_compared() {
+        type Edit = fn(&mut Builder<'_>);
+        let released_engine: Edit = |c| {
+            c.set_bridge_abi_major(1);
+            c.set_bridge_layout(1);
+        };
+        let later: Edit = |c| {
+            c.set_bridge_abi_major(2);
+            c.set_bridge_abi_minor(9);
+            c.set_bridge_layout(7);
+            c.set_bridge_features(1 << 40);
+        };
+        for edit in [released_engine, later] {
+            assert_eq!(verdict(edit, &Expectation::default()), Ok(()));
+        }
+    }
+
+    #[test]
+    fn this_build_states_no_eindir_or_dlpack_revision() {
+        let msg = message(|_| {});
+        let caps = msg.get_root_as_reader::<Reader<'_>>().unwrap();
+        assert_eq!(stated_revisions(caps), [0; 6]);
+    }
+
+    #[test]
+    fn expectation_default_tracks_the_dlpack_revision_of_eindir() {
         let want = Expectation::default();
         assert_eq!(
-            (
-                want.bridge_abi_major,
-                want.bridge_abi_minor_max,
-                want.bridge_layout,
-                want.dlpack_major,
-                want.dlpack_minor_max,
-                want.bridge_features
-            ),
-            (1, 0, 1, 1, 0, 0x3),
-            "update Expectation in CppCore/rgpot/abi/Compat.hpp with these"
+            (want.dlpack_major, want.dlpack_minor_max),
+            (1, 0),
+            "update Expectation in CppCore/rgpot/abi/Handshake.hpp with these"
         );
     }
 
@@ -554,6 +566,39 @@ mod server_tests {
         }
     }
 
+    /// The `Capabilities` that a server of rgpot 4.0.0 answered, as a flat
+    /// Cap'n Proto message in hex.
+    const SERVER_4_0_0: &str = concat!(
+        "000000001a0000000000000004000a0000000000010001000200010000000100",
+        "0100000000000000030000000000000025000000320000002500000032000000",
+        "2500000013000000000000000000000000000000000000000000000000000000",
+        "190000008a000000210000009a0000002900000032000000290000000a000000",
+        "7267706f74000000342e302e3000000000000100000000007267706f742e706f",
+        "74656e7469616c73000000000000000030786264316638396661313733363931",
+        "3033000000000000342e302e300000000000000000000000",
+    );
+
+    struct Released;
+    impl potential::Server for Released {
+        fn get_capabilities(
+            &mut self,
+            _p: potential::GetCapabilitiesParams,
+            mut r: potential::GetCapabilitiesResults,
+        ) -> Promise<(), capnp::Error> {
+            let bytes: Vec<u8> = (0..SERVER_4_0_0.len())
+                .step_by(2)
+                .map(|at| u8::from_str_radix(&SERVER_4_0_0[at..at + 2], 16).unwrap())
+                .collect();
+            let message =
+                capnp::serialize::read_message(bytes.as_slice(), Default::default()).unwrap();
+            let caps = message.get_root::<Reader<'_>>().unwrap();
+            assert_eq!(caps.get_backend_version().unwrap(), "4.0.0");
+            assert_eq!(stated_revisions(caps), [1, 0, 1, 3, 1, 0]);
+            r.get().set_capabilities(caps).unwrap();
+            Promise::ok(())
+        }
+    }
+
     fn verdict<S: potential::Server + 'static>(server: S) -> Result<(), String> {
         let rt = tokio::runtime::Builder::new_current_thread()
             .build()
@@ -568,6 +613,11 @@ mod server_tests {
     #[test]
     fn current_server_is_accepted() {
         assert_eq!(verdict(Current), Ok(()));
+    }
+
+    #[test]
+    fn server_of_4_0_0_is_accepted() {
+        assert_eq!(verdict(Released), Ok(()));
     }
 
     #[test]

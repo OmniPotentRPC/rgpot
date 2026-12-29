@@ -7,7 +7,8 @@
  * pycapnp, mmap, or another language binding that writes the standard flat
  * Cap'n Proto stream format.
  *
- * Units at ABI: geometry Angstrom, energy Hartree, gradient Hartree/Bohr.
+ * Units at ABI: geometry Angstrom, energy Hartree, gradient Hartree/Bohr,
+ * Hessian Hartree/Bohr^2.
  */
 #pragma once
 
@@ -22,6 +23,16 @@ extern "C" {
 #else
 #define RGPOT_NWCHEMC_API
 #endif
+
+/* Generation named by the nwchemc header. The loader compares
+ * nwchemc_abi_version() with this. This package does not include that
+ * header, so the number is mirrored here and a test compares the two. */
+#define NWCHEMC_ABI_VERSION 1
+
+/* Generation of a nwchemc library that does not export
+ * nwchemc_abi_version. The loader accepts that library while this
+ * equals NWCHEMC_ABI_VERSION. */
+#define NWCHEMC_PRE_SYMBOL_GENERATION 1
 
 /** Result of energy+gradient (atomic units). */
 typedef struct NWChemCResult {
@@ -52,6 +63,20 @@ RGPOT_NWCHEMC_API NWChemCResult nwchemc_energy_gradient(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,
     double *grad_h_bohr);
+
+/**
+ * Analytic energy Hessian, or a failure whose message names the reason.
+ *
+ * A library without this symbol still loads. It has no function that
+ * returns only analytic second derivatives, so NWChemPot then reports none.
+ *
+ * @param hessian_h_bohr2 out (n_atoms*3)^2 Hartree/Bohr^2, row-major, in the
+ *                        atom order of positions_ang
+ */
+RGPOT_NWCHEMC_API NWChemCResult nwchemc_analytic_hessian(
+    int n_atoms, const double *positions_ang, const int *atomic_numbers,
+    const void *params_capnp, size_t params_capnp_size_bytes,
+    double *hessian_h_bohr2);
 
 /** Engine version string (static buffer). */
 RGPOT_NWCHEMC_API const char *nwchemc_version(void);

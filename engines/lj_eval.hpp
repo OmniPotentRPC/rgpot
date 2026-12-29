@@ -30,9 +30,25 @@ int rgpot_lj_eval2(const double *xyz, const int *atomic_numbers, size_t n,
                    double *forces, double *energy, int *has_stress,
                    double stress[9], int compute_stress);
 
+/* Like rgpot_lj_eval, with switch_width (Angstrom, 0 for no switch) and
+ * tail_correction (nonzero to add the continuum long-range tail
+ * correction on a periodic cell and leave the pair term unshifted). */
+int rgpot_lj_eval_ext(const double *xyz, const int *atomic_numbers, size_t n,
+                      const double *box9, double u0, double cutoff, double psi,
+                      double switch_width, int tail_correction, double *forces,
+                      double *energy, int *has_stress, double stress[9]);
+
+/* rgpot_lj_eval_ext with the compute_stress request of rgpot_lj_eval2. */
+int rgpot_lj_eval_ext2(const double *xyz, const int *atomic_numbers, size_t n,
+                       const double *box9, double u0, double cutoff, double psi,
+                       double switch_width, int tail_correction, double *forces,
+                       double *energy, int *has_stress, double stress[9],
+                       int compute_stress);
+
 /* Load an rgpot_engine_* plugin and evaluate one frame. config may be
- * null. The library is kept open for the process. Returns 0, or 1 and
- * writes a sentence into err (err_len bytes, including the NUL). */
+ * null. Each library and config starts its own engine, which is kept for
+ * the process. Returns 0, or 1 and writes a sentence into err (err_len
+ * bytes, including the NUL). */
 int rgpot_engine_eval(const char *library, const void *config, size_t config_len,
                       const double *xyz, const int *atomic_numbers, size_t n,
                       const double *box9, double *forces, double *energy,

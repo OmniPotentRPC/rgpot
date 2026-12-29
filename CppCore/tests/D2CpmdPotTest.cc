@@ -297,6 +297,12 @@ TEST_CASE("CPMD's D2 tables, functionals and limits", "[d2cpmd]") {
   const Result fr = run(pot, std::vector<int>{87, 8}, pos, box);
   REQUIRE(fr.energy == 0.0);
   REQUIRE_THROWS_AS(run(pot, std::vector<int>{100, 8}, pos, box), std::invalid_argument);
+  for (const double value : {std::numeric_limits<double>::quiet_NaN(),
+                             std::numeric_limits<double>::infinity()}) {
+    const std::vector<double> lost{0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, value, 3.0};
+    REQUIRE_THROWS_AS(run(pot, std::vector<int>{8, 8, 8}, lost, box), std::invalid_argument);
+    REQUIRE_THROWS_AS(run(pot, std::vector<int>{8, 8, 8}, lost, none), std::invalid_argument);
+  }
   // An all-zero box is a molecule: no image at all.
   const Result mol = run(pot, std::vector<int>{8, 8}, pos, none);
   REQUIRE(mol.energy < 0.0);

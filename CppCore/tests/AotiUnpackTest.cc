@@ -28,11 +28,16 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+// minwindef.h defines far and near as empty legacy macros.
+#undef far
+#undef near
 #endif
 
 #include <catch2/catch_all.hpp>
 
+#include "Wine.hpp"
 #include "rgpot/UmaPot/aoti_unpack.hpp"
+#include "zip_io.hpp"
 
 namespace fs = std::filesystem;
 namespace unpack = rgpot::aoti_unpack;
@@ -129,71 +134,10 @@ std::vector<uint8_t> elf64_gnu_stack(uint32_t flags) {
   return elf;
 }
 
-struct Member {
-  std::string name;
-  std::vector<uint8_t> data;
-  uint16_t method = 0;
-};
+using Member = rgpot::testio::ZipMember;
 
-// Stored ZIP with one central directory record per member.
 std::vector<uint8_t> zip(const std::vector<Member> &members) {
-  std::vector<uint8_t> z;
-  auto push16 = [&](std::vector<uint8_t> &v, uint16_t x) {
-    v.push_back(uint8_t(x));
-    v.push_back(uint8_t(x >> 8));
-  };
-  auto push32 = [&](std::vector<uint8_t> &v, uint32_t x) {
-    for (int i = 0; i < 4; ++i)
-      v.push_back(uint8_t(x >> (8 * i)));
-  };
-  std::vector<uint8_t> central;
-  for (const auto &m : members) {
-    const auto offset = static_cast<uint32_t>(z.size());
-    const auto size = static_cast<uint32_t>(m.data.size());
-    const auto namelen = static_cast<uint16_t>(m.name.size());
-    push32(z, execstack::kZipLocal);
-    push16(z, 20);
-    push16(z, 0);
-    push16(z, m.method);
-    push16(z, 0);
-    push16(z, 0);
-    push32(z, 0);
-    push32(z, size);
-    push32(z, size);
-    push16(z, namelen);
-    push16(z, 0);
-    z.insert(z.end(), m.name.begin(), m.name.end());
-    z.insert(z.end(), m.data.begin(), m.data.end());
-    push32(central, execstack::kZipCentral);
-    push16(central, 20);
-    push16(central, 20);
-    push16(central, 0);
-    push16(central, m.method);
-    push16(central, 0);
-    push16(central, 0);
-    push32(central, 0);
-    push32(central, size);
-    push32(central, size);
-    push16(central, namelen);
-    push16(central, 0);
-    push16(central, 0);
-    push16(central, 0);
-    push16(central, 0);
-    push32(central, 0);
-    push32(central, offset);
-    central.insert(central.end(), m.name.begin(), m.name.end());
-  }
-  const auto central_off = static_cast<uint32_t>(z.size());
-  z.insert(z.end(), central.begin(), central.end());
-  push32(z, 0x06054b50u);
-  push16(z, 0);
-  push16(z, 0);
-  push16(z, static_cast<uint16_t>(members.size()));
-  push16(z, static_cast<uint16_t>(members.size()));
-  push32(z, static_cast<uint32_t>(central.size()));
-  push32(z, central_off);
-  push16(z, 0);
-  return z;
+  return rgpot::testio::zip_archive(members);
 }
 
 const char *kMetadata =
@@ -250,17 +194,6 @@ bool same_path(const fs::path &a, const fs::path &b) {
     return text;
   };
   return key(a) == key(b);
-}
-
-// Wine's ntdll exports wine_get_version. A native ntdll does not.
-// WINEPREFIX and WINELOADERNOEXEC are not evidence of Wine.
-bool running_under_wine() {
-#ifndef _WIN32
-  return false;
-#else
-  const HMODULE ntdll = GetModuleHandleA("ntdll.dll");
-  return ntdll && GetProcAddress(ntdll, "wine_get_version");
-#endif
 }
 
 // Setting a directory's modification time is denied under wine. Reading
@@ -643,7 +576,7 @@ TEST_CASE("stale build directories older than an hour are swept",
   // case keeps running. A young directory always stays.
   const bool aged = age_directory(old_tmp);
   if (!aged) {
-    if (running_under_wine())
+    if (rgpot::test::running_under_wine())
       WARN("wine refused to age a directory; "
            "stale-directory deletion checks skipped");
     else
@@ -660,7 +593,7 @@ TEST_CASE("stale build directories older than an hour are swept",
   fs::create_directories(old_tmp / "pkg");
   const bool aged_again = age_directory(old_tmp);
   if (!aged_again) {
-    if (running_under_wine())
+    if (rgpot::test::running_under_wine())
       WARN("wine refused to age a directory; "
            "stale-directory deletion checks skipped");
     else

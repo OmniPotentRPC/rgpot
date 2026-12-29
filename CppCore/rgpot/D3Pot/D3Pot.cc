@@ -2,6 +2,8 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/D3Pot/D3Pot.hpp"
+#include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -21,6 +23,15 @@ D3Pot::D3Pot() : D3Pot(D3Config{}) {}
 D3Pot::D3Pot(const D3Config &config)
     : Potential(PotType::D3), m_config(config) {
   initHandles();
+}
+
+uint64_t D3Pot::paramsKey() const noexcept {
+  Fnv1a fp;
+  fp.str("rgpot::D3Pot");
+  fp.i64(static_cast<int64_t>(m_config.damping));
+  fp.str(m_config.functional);
+  fp.b8(m_config.atm);
+  return fp.h;
 }
 
 void D3Pot::throwIfError(const char *what) const {
@@ -78,6 +89,8 @@ void D3Pot::forceImpl(const ForceInput &in, ForceOut *out) const {
   int intN = static_cast<int>(in.nAtoms);
   const size_t n3 = 3 * in.nAtoms;
   const bool periodicity[3] = {false, false, false};
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "D3Pot: the force is undefined for coincident atoms");
 
   m_pos_bohr.resize(n3);
   for (size_t i = 0; i < n3; ++i) {
@@ -92,6 +105,9 @@ void D3Pot::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (!m_initialized || m_natoms != intN ||
       !std::equal(in.atmnrs, in.atmnrs + in.nAtoms, m_numbers.begin(),
                   m_numbers.end())) {
+    // Stays false when the library refuses the structure, so the next call
+    // builds one even for the atoms of the last good call.
+    m_initialized = false;
     if (m_model)
       dftd3_delete_model(&m_model);
     if (m_mol)

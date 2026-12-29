@@ -52,6 +52,7 @@
 #include "rgpot/FusedSettings.hpp"
 #include "rgpot/HessianVector.hpp"
 #include "rgpot/PotHelpers.hpp"
+#include "rgpot/pot_types.hpp"
 #include "types.hpp"
 
 namespace rgpot {
@@ -148,6 +149,13 @@ public:
       void *, const rgpot_force_input_t *, rgpot_force_out_t *,
       rgpot_stress_out_t *)) const {
     detail::check_status(rgpot_potential_set_stress_callback(handle_, callback));
+  }
+
+  /// Declare that the potential has no charge or spin setting, so the RPC
+  /// server of this handle answers a request for charge 0 or multiplicity 1.
+  /// @c from_impl declares it for the types of @c hasNoChargeSetting.
+  void set_neutral(bool neutral) const {
+    detail::check_status(rgpot_potential_set_neutral(handle_, neutral ? 1 : 0));
   }
 
   /**
@@ -328,9 +336,11 @@ public:
     auto *handle = rgpot_potential_new_eindir(
         &trampoline_callback<Impl>, static_cast<void *>(&impl), nullptr, 0,
         nullptr, nullptr, nullptr, nullptr);
-    return with_stress<Impl>(
-        with_derivatives<Impl>(
-            with_fused_settings<Impl>(PotentialHandle(handle), impl), impl),
+    return with_charge_state<Impl>(
+        with_stress<Impl>(
+            with_derivatives<Impl>(
+                with_fused_settings<Impl>(PotentialHandle(handle), impl), impl),
+            impl),
         impl);
   }
 
@@ -350,9 +360,11 @@ public:
     auto *handle = rgpot_potential_new_eindir(
         &trampoline_callback<Impl>, static_cast<void *>(&impl), nullptr,
         n_atoms, atomic_numbers, box_matrix, bounds_low, bounds_high);
-    return with_stress<Impl>(
-        with_derivatives<Impl>(
-            with_fused_settings<Impl>(PotentialHandle(handle), impl), impl),
+    return with_charge_state<Impl>(
+        with_stress<Impl>(
+            with_derivatives<Impl>(
+                with_fused_settings<Impl>(PotentialHandle(handle), impl), impl),
+            impl),
         impl);
   }
 
@@ -629,6 +641,19 @@ private:
     if constexpr (requires { impl.caps().stress; }) {
       if (handle.raw() != nullptr && impl.caps().stress) {
         handle.set_stress_callback(&stress_trampoline<Impl>);
+      }
+    }
+    return handle;
+  }
+
+  /// Declare a potential neutral when its type has no charge setting.
+  template <typename Impl>
+  static PotentialHandle with_charge_state(PotentialHandle handle,
+                                           const Impl &impl) {
+    if constexpr (requires { ::rgpot::hasNoChargeSetting(impl.getType()); }) {
+      if (handle.raw() != nullptr &&
+          ::rgpot::hasNoChargeSetting(impl.getType())) {
+        handle.set_neutral(true);
       }
     }
     return handle;

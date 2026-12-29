@@ -351,7 +351,10 @@ def read_pin(root: Path) -> Pin:
     return Pin(section["url"], section["revision"], section["schema"], section["common"])
 
 
-def _git(*args: str, cwd: Path | None = None) -> str:
+FETCH_TIMEOUT = 20
+
+
+def _git(*args: str, cwd: Path | None = None, timeout: float | None = None) -> str:
     # The schema is UTF-8; the locale's code page (cp1252 on Windows) would
     # turn its non-ASCII comments into different text.
     return subprocess.run(
@@ -361,6 +364,7 @@ def _git(*args: str, cwd: Path | None = None) -> str:
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         encoding="utf-8",
+        timeout=timeout,
     ).stdout
 
 
@@ -368,7 +372,9 @@ def fetch_pinned(pin: Pin) -> tuple[str, str]:
     """The pinned potential.capnp and common.capnp, fetched from the pin url."""
     with tempfile.TemporaryDirectory() as tmp:
         _git("init", "-q", cwd=Path(tmp))
-        _git("fetch", "-q", "--depth", "1", pin.url, pin.revision, cwd=Path(tmp))
+        _git(
+            "fetch", "-q", "--depth", "1", pin.url, pin.revision, cwd=Path(tmp), timeout=FETCH_TIMEOUT
+        )
         head = _git("rev-parse", "FETCH_HEAD", cwd=Path(tmp)).strip()
         if head != pin.revision:
             raise LedgerError(f"fetched {head}, {PIN} pins {pin.revision}")
@@ -585,7 +591,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return {"check": run_check, "append": run_append}[args.command](args)
-    except (LedgerError, OSError, subprocess.CalledProcessError, KeyError) as exc:
+    except (
+        LedgerError,
+        OSError,
+        subprocess.CalledProcessError,
+        subprocess.TimeoutExpired,
+        KeyError,
+    ) as exc:
         detail = getattr(exc, "stderr", None)
         print(f"error: {exc}{': ' + detail.strip() if detail else ''}", file=sys.stderr)
         return 1

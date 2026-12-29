@@ -5,6 +5,7 @@
 
 #include "pot_spec.hpp"
 
+#include "finite_result.hpp"
 #include "lammps/centroid_flag.hpp"
 #include "rgpot/StillingerWeber/SWPot.hpp"
 
@@ -12,6 +13,8 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <limits>
+#include <stdexcept>
 #include <string>
 
 namespace {
@@ -109,6 +112,34 @@ int main() {
   }
   if (!built.perAtom) {
     return fail("per-atom evaluation is missing");
+  }
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double numbers[3] = {1.0, nan, 1.0};
+  if (rgpot::spec::notFinite(1.0, numbers, 0) != nullptr ||
+      rgpot::spec::notFinite(1.0, numbers, 1) == nullptr ||
+      rgpot::spec::notFinite(nan, numbers, 0) == nullptr) {
+    return fail("a number that is not finite was not found");
+  }
+  // The pair term overflows. This kernel does not check its result.
+  const rgpot::spec::Built lj = rgpot::spec::build("LJ", {}, 0.0);
+  const double close_pos[6] = {0.0, 0.0, 0.0, 1e-80, 0.0, 0.0};
+  const rgpot::ForceInput close_in{2, close_pos, z, box, false};
+  for (const bool per_atom : {false, true}) {
+    double f[6] = {};
+    double e[2] = {};
+    rgpot::ForceOut out{f, 0.0, 0.0, {}, 0};
+    try {
+      if (per_atom) {
+        lj.perAtom(close_in, &out, rgpot::PerAtomOut{e, nullptr});
+      } else {
+        lj.eval(close_in, &out);
+      }
+      return fail("a host got an energy that is not finite");
+    } catch (const std::runtime_error &error) {
+      if (std::string(error.what()) != "the energy is not finite") {
+        return fail(error.what());
+      }
+    }
   }
 
   const rgpot::spec::Built missing =

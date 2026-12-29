@@ -3,16 +3,27 @@
 
 // The generic MD session ABI around the OpenMM engine: the periodic box in
 // Angstrom, the constraint force of run_langevin in eV/Angstrom, optional
-// callbacks of a short vtable, and the errors of invalid requests.
+// callbacks of a short vtable, the errors of invalid requests, a state that is
+// not finite, the forces and the slanted cells that a session refuses, and
+// potentials and sessions made on several threads.
 
 #include "rgpot/ExternalPot/external_potentials.h"
 #include "rgpot/ExternalPot/md_units.hpp"
 
+#include <openmm/AndersenThermostat.h>
+#include <openmm/CMMotionRemover.h>
 #include <openmm/CustomExternalForce.h>
 #include <openmm/CustomNonbondedForce.h>
+#include <openmm/MonteCarloAnisotropicBarostat.h>
+#include <openmm/MonteCarloBarostat.h>
+#include <openmm/MonteCarloFlexibleBarostat.h>
+#include <openmm/MonteCarloMembraneBarostat.h>
+#include <openmm/NonbondedForce.h>
+#include <openmm/Platform.h>
 #include <openmm/System.h>
 #include <openmm/serialization/XmlSerializer.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -21,6 +32,8 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -283,6 +296,243 @@ void check_short_vtable() {
           "a vtable without destroy was accepted");
 }
 
+// OpenMM gives a NaN and no error for two atoms on one point. Every call that
+// meets it reports it, and a failed run leaves the state it started from.
+void check_not_finite(const char *library) {
+  OpenMM::System system;
+  system.addParticle(39.9);
+  system.addParticle(39.9);
+  auto *force = new OpenMM::NonbondedForce();
+  force->addParticle(0.0, 0.34, 0.99);
+  force->addParticle(0.0, 0.34, 0.99);
+  system.addForce(force);
+  const Owned owned = open(library, xml_of(system));
+  char error[512] = {};
+  const auto refused = [&](int status, const std::string &what) {
+    require(status != 0 && std::strstr(error, "not finite") != nullptr,
+            what + " accepted a state that is not finite: " + error);
+  };
+  const double start[6] = {1, 2, 3, 1, 2, 3};
+  const double speed[6] = {0.5, 0, 0, 0.5, 0, 0};
+  require(rgpot_md_session_set_positions(owned.session, start, 6, error,
+                                         sizeof(error)) == 0 &&
+              rgpot_md_session_set_velocities(owned.session, speed, 6, error,
+                                              sizeof(error)) == 0,
+          error);
+
+  double potential = 0.0;
+  double values[6] = {};
+  refused(rgpot_md_session_initialize(owned.session, error, sizeof(error)),
+          "initialize");
+  refused(rgpot_md_session_get_energy(owned.session, &potential, nullptr, error,
+                                      sizeof(error)),
+          "get_energy");
+  refused(rgpot_md_session_get_forces(owned.session, values, 6, nullptr, error,
+                                      sizeof(error)),
+          "get_forces");
+  refused(rgpot_md_session_step_nve(owned.session, 0.001, 5, error,
+                                    sizeof(error)),
+          "step_nve");
+  rgpot_md_langevin_request request{};
+  request.struct_size = sizeof(request);
+  request.kT = 0.02585;
+  request.friction = 1.0;
+  request.time_step = 0.001;
+  request.steps = 5;
+  request.n3 = 6;
+  rgpot_md_langevin_result result{};
+  result.struct_size = sizeof(result);
+  refused(rgpot_md_session_run_langevin(owned.session, &request, &result, error,
+                                        sizeof(error)),
+          "run_langevin");
+
+  double positions[6] = {};
+  require(rgpot_md_session_get_positions(owned.session, positions, 6, error,
+                                         sizeof(error)) == 0 &&
+              rgpot_md_session_get_velocities(owned.session, values, 6, error,
+                                              sizeof(error)) == 0,
+          error);
+  for (int i = 0; i < 6; ++i) {
+    require(near(positions[i], start[i], 1.0e-12) &&
+                near(values[i], speed[i], 1.0e-12),
+            "a failed run changed the state");
+  }
+}
+
+// A force that changes the box or the velocities would act in NVE steps and
+// not in Langevin steps, so no session opens with one.
+void check_refused_forces(const char *library) {
+  using Membrane = OpenMM::MonteCarloMembraneBarostat;
+  const std::vector<std::pair<std::string, OpenMM::Force *>> refused = {
+      {"MonteCarloBarostat", new OpenMM::MonteCarloBarostat(1.0, 300.0)},
+      {"MonteCarloAnisotropicBarostat",
+       new OpenMM::MonteCarloAnisotropicBarostat(OpenMM::Vec3(1, 1, 1), 300.0)},
+      {"MonteCarloMembraneBarostat",
+       new Membrane(1.0, 0.0, 300.0, Membrane::XYIsotropic, Membrane::ZFree)},
+      {"MonteCarloFlexibleBarostat",
+       new OpenMM::MonteCarloFlexibleBarostat(1.0, 300.0)},
+      {"AndersenThermostat", new OpenMM::AndersenThermostat(300.0, 1.0)},
+      {"CMMotionRemover", new OpenMM::CMMotionRemover()},
+  };
+  for (const auto &[name, force] : refused) {
+    OpenMM::System system;
+    system.addParticle(12.0);
+    auto *pair = new OpenMM::NonbondedForce();
+    pair->addParticle(0.0, 0.3, 0.5);
+    pair->setNonbondedMethod(OpenMM::NonbondedForce::CutoffPeriodic);
+    pair->setCutoffDistance(0.9);
+    system.addForce(pair);
+    (void)open(library, xml_of(system));
+    // A name of the user's own must not hide the kind of the force.
+    force->setName("mine");
+    system.addForce(force);
+    const std::string xml = xml_of(system);
+    char error[512] = {};
+    rgpot_md_session *session =
+        rgpot_md_session_create("openmm", library, xml.data(), xml.size(),
+                                "Reference", error, sizeof(error));
+    rgpot_md_session_destroy(session);
+    require(session == nullptr, "a System with a " + name + " was accepted");
+    require(std::strstr(error, ("the force " + name).c_str()) != nullptr &&
+                std::strstr(error, "remove it") != nullptr,
+            "the error does not name the " + name + ": " + error);
+  }
+}
+
+// OpenMM's Reference platform leaves out pairs in a slanted cell, so a session
+// refuses one there and keeps its state. CPU finds the pair of images.
+void check_slanted_cells(const char *library) {
+  OpenMM::System system;
+  system.addParticle(10.0);
+  system.addParticle(10.0);
+  system.setDefaultPeriodicBoxVectors(OpenMM::Vec3(2.0, 0, 0),
+                                      OpenMM::Vec3(0, 2.0, 0),
+                                      OpenMM::Vec3(0, 0, 2.0));
+  auto *pair = new OpenMM::CustomNonbondedForce("100*(1-r/rc)^2");
+  pair->addGlobalParameter("rc", 0.8);
+  pair->addParticle({});
+  pair->addParticle({});
+  pair->setNonbondedMethod(OpenMM::CustomNonbondedForce::CutoffPeriodic);
+  pair->setCutoffDistance(0.8);
+  system.addForce(pair);
+  const std::string upright = xml_of(system);
+  system.setDefaultPeriodicBoxVectors(OpenMM::Vec3(2.0, 0, 0),
+                                      OpenMM::Vec3(0.9, 2.0, 0),
+                                      OpenMM::Vec3(0.8, 0.5, 2.0));
+  const std::string slanted = xml_of(system);
+  const double cell[9] = {20.0, 0, 0, 9.0, 20.0, 0, 8.0, 5.0, 20.0};
+  const char *reason = "leaves out pairs in a slanted cell";
+
+  char error[512] = {};
+  rgpot_md_session *refused =
+      rgpot_md_session_create("openmm", library, slanted.data(), slanted.size(),
+                              "Reference", error, sizeof(error));
+  rgpot_md_session_destroy(refused);
+  require(refused == nullptr && std::strstr(error, reason) != nullptr,
+          std::string("Reference opened a slanted cell: ") + error);
+
+  Owned reference = open(library, upright);
+  for (const int k : {3, 6, 7}) {
+    double tilted[9] = {20.0, 0, 0, 0, 20.0, 0, 0, 0, 20.0};
+    tilted[k] = cell[k];
+    error[0] = '\0';
+    require(rgpot_md_session_set_periodic_box(reference.session, tilted, error,
+                                              sizeof(error)) != 0 &&
+                std::strstr(error, reason) != nullptr,
+            std::string("Reference took a slanted cell: ") + error);
+  }
+  double kept[9] = {};
+  require(rgpot_md_session_get_periodic_box(reference.session, kept, error,
+                                            sizeof(error)) == 0 &&
+              near(kept[0], 20.0, 1.0e-12) && kept[3] == 0.0 &&
+              kept[6] == 0.0 && kept[7] == 0.0,
+          "a refused cell changed the box");
+  const double rounded[9] = {20.0, 0, 0, 1.0e-14, 20.0, 0, 0, 1.0e-14, 20.0};
+  require(rgpot_md_session_set_periodic_box(reference.session, rounded, error,
+                                            sizeof(error)) == 0,
+          std::string("a tilt from rounding was refused: ") + error);
+
+  // The atoms are 2.0 Angstrom apart through the image along c.
+  const double positions[6] = {1.0, 1.0, 1.0, 9.0, 6.0, 19.0};
+  for (const std::string &xml : {upright, slanted}) {
+    Owned cpu = {rgpot_md_session_create("openmm", library, xml.data(),
+                                         xml.size(), "CPU", error,
+                                         sizeof(error))};
+    double potential = 0.0;
+    require(cpu.session != nullptr &&
+                rgpot_md_session_set_periodic_box(cpu.session, cell, error,
+                                                  sizeof(error)) == 0 &&
+                rgpot_md_session_set_positions(cpu.session, positions, 6, error,
+                                               sizeof(error)) == 0 &&
+                rgpot_md_session_get_energy(cpu.session, &potential, nullptr,
+                                            error, sizeof(error)) == 0,
+            std::string("CPU in a slanted cell: ") + error);
+    require(near(potential, 56.25 * rgpot::md::kEvPerKj, 1.0e-5),
+            "CPU lost the image pair of a slanted cell");
+  }
+}
+
+// Potentials and sessions made, used and freed on several threads at once.
+void check_threads(const char *library) {
+  char error[512] = {};
+  rgpot_external_potential *first =
+      rgpot_openmm_potential(library, 1.0, 8.0, 1.0, error, sizeof(error));
+  require(first != nullptr, std::string("openmm constructor: ") + error);
+  const int platforms = OpenMM::Platform::getNumPlatforms();
+
+  OpenMM::System system;
+  system.addParticle(12.0);
+  system.addParticle(12.0);
+  auto *charges = new OpenMM::NonbondedForce();
+  charges->addParticle(1.0, 0.2, 0.5);
+  charges->addParticle(-1.0, 0.2, 0.5);
+  system.addForce(charges);
+  const std::string xml = xml_of(system);
+
+  std::atomic<int> failures{0};
+  std::vector<std::thread> threads;
+  for (int t = 0; t < 8; ++t) {
+    threads.emplace_back([&, t] {
+      const double xyz[6] = {0, 0, 0, 1.5, 0, 0};
+      const int z[2] = {1, 1};
+      const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
+      for (int i = 0; i < 25; ++i) {
+        char why[512] = {};
+        if (t % 4 == 0) {
+          rgpot_md_session *session = rgpot_md_session_create(
+              "openmm", library, xml.data(), xml.size(), "CPU", why,
+              sizeof(why));
+          double potential = 0.0;
+          failures += session == nullptr ||
+                      rgpot_md_session_set_positions(session, xyz, 6, why,
+                                                     sizeof(why)) != 0 ||
+                      rgpot_md_session_get_energy(session, &potential, nullptr,
+                                                  why, sizeof(why)) != 0;
+          rgpot_md_session_destroy(session);
+          continue;
+        }
+        rgpot_external_potential *pot =
+            rgpot_openmm_potential(library, 1.0, 8.0, 1.0, why, sizeof(why));
+        double energy = 0.0;
+        double forces[6] = {};
+        failures += pot == nullptr ||
+                    rgpot_external_potential_energy_forces(
+                        pot, xyz, z, 2, box, forces, &energy, why,
+                        sizeof(why)) != 0 ||
+                    !near(energy, -0.3203213355, 1.0e-6);
+        rgpot_external_potential_free(pot);
+      }
+    });
+  }
+  for (std::thread &thread : threads) {
+    thread.join();
+  }
+  rgpot_external_potential_free(first);
+  require(failures == 0, "a potential or session failed beside other threads");
+  require(OpenMM::Platform::getNumPlatforms() == platforms,
+          "a new potential registered the OpenMM platforms again");
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -291,6 +541,10 @@ int main(int argc, char **argv) {
     check_box_in_angstrom(argv[1]);
     check_constraint_force(argv[1]);
     check_short_vtable();
+    check_not_finite(argv[1]);
+    check_refused_forces(argv[1]);
+    check_slanted_cells(argv[1]);
+    check_threads(argv[1]);
     std::cout << "OpenMM session ABI checks passed\n";
     return EXIT_SUCCESS;
   } catch (const std::exception &failure) {

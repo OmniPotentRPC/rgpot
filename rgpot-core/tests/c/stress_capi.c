@@ -7,6 +7,9 @@
  * The minor-6 structs are frozen below as that header spelled them. A call
  * through them must evaluate, must leave their canary words alone, and the
  * header of this build must still give them the same size and offsets.
+ * Layout revision 2 embeds the eindir-core 0.8.1 objective in
+ * rgpot_potential_t, so a minor-6 host compiled against layout 1 is refused
+ * and has to be rebuilt; the force structs it passes are unchanged.
  */
 /* rgpot.h names eindir_objective_t; the first header defines it for C hosts. */
 /* clang-format off */
@@ -124,15 +127,19 @@ static void check_minor_6_caller_is_accepted(void) {
   rgpot_abi_stamp_t stamp;
   stamp.abi_major = 1;
   stamp.abi_minor = 6;
-  stamp.layout_revision = 1;
+  stamp.layout_revision = RGPOT_ABI_LAYOUT_REVISION;
   CHECK(rgpot_abi_compatible(&stamp) != 0,
-        "a caller built against minor 6 layout 1 is refused");
+        "a caller built against minor 6 of this layout is refused");
   stamp.abi_minor = RGPOT_ABI_VERSION_MINOR;
   CHECK(rgpot_abi_compatible(&stamp) != 0, "the current stamp is refused");
   stamp.abi_minor = RGPOT_ABI_VERSION_MINOR + 1;
   CHECK(rgpot_abi_compatible(&stamp) == 0, "a newer minor is accepted");
-  CHECK(RGPOT_ABI_LAYOUT_REVISION == 1,
-        "the layout revision moved to %d, minor-6 callers would be refused",
+  stamp.abi_minor = 6;
+  stamp.layout_revision = 1;
+  CHECK(rgpot_abi_compatible(&stamp) == 0,
+        "a caller built against layout 1 is accepted");
+  CHECK(RGPOT_ABI_LAYOUT_REVISION == 2,
+        "the layout revision moved to %d, a new layout needs a new check",
         RGPOT_ABI_LAYOUT_REVISION);
 }
 

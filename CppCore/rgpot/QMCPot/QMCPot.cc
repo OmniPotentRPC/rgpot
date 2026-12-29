@@ -7,7 +7,9 @@
 #include "rgpot/abi/CapnpParamsHelper.hpp"
 #include "rgpot/abi/Compat.hpp"
 #include "rgpot/abi/ProfileLoader.hpp"
+#include "rgpot/detail/EngineNote.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 
 #include <capnp/message.h>
@@ -31,7 +33,6 @@ constexpr const char *kPrefix = "qmcpackc";
 abi::Expectation engineExpectation() {
   abi::Expectation want;
   want.protocol_minor_min = 5;
-  want.bridge_features = 0;
   want.required_operations = {::Capabilities::Operation::ENERGY};
   return want;
 }
@@ -201,6 +202,8 @@ void QMCPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (n == 0) {
     throw std::invalid_argument("QMCPot: nAtoms must be positive");
   }
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "QMCPot: the force is undefined for coincident atoms");
   const std::lock_guard<std::mutex> lock(m_impl->mutex);
   const abi::ProfileLoader &profile = m_impl->profile;
 
@@ -226,6 +229,7 @@ void QMCPot::forceImpl(const ForceInput &in, ForceOut *out) const {
                    (full != "no reason given" ? full
                                               : std::string(status.message)));
   }
+  detail::noteEngineMessage("qmcpackc", status.message);
   if (written == 0 || written > reply.size() * sizeof(::capnp::word) ||
       written % sizeof(::capnp::word) != 0) {
     throw QMCError("QMCPot: the engine returned an invalid PotentialResult");

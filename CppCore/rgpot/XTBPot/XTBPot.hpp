@@ -2,12 +2,14 @@
 // MIT License
 // Copyright 2023--present rgpot developers
 
+#include <cstdint>
 #include <limits>
 #include <string>
 #include <vector>
 
 #include <xtb.h>
 
+#include "rgpot/EvalFlags.hpp"
 #include "rgpot/FusedSettings.hpp"
 #include "rgpot/Potential.hpp"
 #include "rgpot/XTBPot/XTBConfig.hpp"
@@ -63,6 +65,17 @@ public:
   /// True when the last successful force reused the previous wavefunction.
   [[nodiscard]] bool reusedWavefunction() const noexcept;
 
+  /// Turn the smeared-occupation rescue of a nonconverged SCC on or off.
+  /// Applied by the next force.
+  void setSccRescue(bool enabled);
+
+  [[nodiscard]] bool sccRescue() const noexcept;
+
+  /// @c eval_flags bits of the last successful force. Zero before the
+  /// first one and after @c reset(). A call that an attached result cache
+  /// answers runs no force and leaves the bits alone.
+  [[nodiscard]] std::uint64_t lastEvalFlags() const noexcept;
+
   /// Replace the numerical accuracy level. Applied by the next force.
   void setAccuracy(double accuracy);
 
@@ -85,9 +98,17 @@ public:
    */
   [[nodiscard]] FusedSettingsSpec fusedSettings() const;
 
+  /// Every setting that changes the answer at a fixed geometry, the SCC
+  /// rescue switch included, read when asked, so a setter above moves the
+  /// result cache to another key.
+  [[nodiscard]] uint64_t paramsKey() const noexcept override;
+
   /**
    * @throws SccNotConverged when the SCC does not converge, the rescue
-   *         included.
+   *         included when it is enabled, or reaches only states with a charge of several
+   *         electrons on one atom that no second start confirms.
+   * @throws Gfn2AfterGfn0 when an xtb before 6.8.0 has loaded GFN0 in this
+   *         process and GFN2 is to be loaded.
    * @throws std::invalid_argument when @c in.compute_stress is set. The
    *         molecule is built non-periodic, so xtb returns a zero virial;
    *         the potential reports the missing capability instead of
@@ -112,6 +133,7 @@ private:
   mutable bool m_initialized = false;
   mutable bool m_has_wavefunction = false;
   mutable bool m_last_reused = false;
+  mutable std::uint64_t m_last_flags = 0;
   mutable double m_warm_move = 1.0;
   mutable double m_warm_min_gap = 1.0;
   //! HOMO-LUMO gap of the stored wavefunction, eV.
@@ -122,7 +144,8 @@ private:
   mutable std::vector<double> m_orbital_buffer;
 
   void initHandles() const;
-  void loadParametrisation() const;
+  //! Returns what xtb reports when the load fails, and nothing otherwise.
+  std::string loadParametrisation() const;
   void freshResults() const;
   void discardAfterFailure() const;
   /// HOMO-LUMO gap of the results object in eV. Infinite when the method
@@ -131,11 +154,21 @@ private:
   /// One xtb single point. On failure the environment log is read, which
   /// clears it, and the message is stored in ``error`` when given.
   bool singlepoint(std::string *error) const;
-  /// A failed SCC on a rearranged cluster is retried with smeared
-  /// occupation from xtb's own guess, then evaluated again at the
-  /// configured temperature. The hot single point is only a guess. False
-  /// leaves the caller to discard the handles.
-  bool rescueUnconvergedScc() const;
+  /// True when the results object holds a GFN1 or GFN2 state with an
+  /// impossible charge on one atom, or with next to no gap and a charge of
+  /// more than 1.5 e on one atom. ``charge`` gets that charge when given.
+  bool doubtfulState(double *charge) const;
+  /// True when ``charge`` means more than two extra electrons on one atom.
+  bool impossibleCharge(double charge) const;
+  /// An SCC that failed, or that ``converged`` to a doubtful state, is
+  /// retried with smeared occupation from xtb's own guess, then evaluated
+  /// again at the configured temperature. The hot single point is only a
+  /// guess. Against an impossible charge the wavefunction of the stretched
+  /// molecule is tried as the guess first. A doubtful state is kept only
+  /// when every start that converges reaches it and its charges are
+  /// possible. False leaves the caller to discard the handles, and ``error``
+  /// then says which state was refused.
+  bool rescueScc(bool converged, std::string *error) const;
 };
 
 } // namespace rgpot

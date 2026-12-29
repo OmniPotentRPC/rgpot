@@ -12,6 +12,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -33,15 +34,19 @@
 #include "rgpot/D2Pot/D2CpmdPot.hpp"
 #include "rgpot/D2Pot/D2Pot.hpp"
 #include "rgpot/EMT/EMTPot.hpp"
+#include "rgpot/EvalFlags.hpp"
 #include "rgpot/ExternalPot/ExternalPot.hpp"
+#include "rgpot/FusedSettings.hpp"
 #include "rgpot/LennardJones/LJClusterPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/MEAM/MEAMPot.hpp"
 #include "rgpot/Models/ModelPots.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
+#include "rgpot/QSC/QSCPot.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/SumPot/SumPot.hpp"
 #include "rgpot/Tersoff/TersoffSiC.hpp"
+#include "rgpot/XTBPot/XTBDlopen.hpp"
 #include "rgpot/XcKernel/XcKernel.hpp"
 #include "rgpot/elements.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
@@ -142,6 +147,8 @@ struct ChildSpec {
   double psi = 0.0;
   bool has_switch_width = false;
   double switch_width = 0.0;
+  bool has_tail_correction = false;
+  bool tail_correction = false;
   bool has_De = false;
   double De = 0.0;
   bool has_a = false;
@@ -188,73 +195,68 @@ ChildSpec child_spec_from(const std::string &name, nb::handle spec) {
   out.kind = child_kind(spec);
   if (nb::isinstance<nb::dict>(spec)) {
     auto d = nb::cast<nb::dict>(spec);
-    if (d.contains("functional")) {
-      out.has_functional = true;
-      out.functional = nb::cast<std::string>(d["functional"]);
-    }
-    if (d.contains("s6")) {
-      out.has_s6 = true;
-      out.s6 = nb::cast<double>(d["s6"]);
-    }
-    if (d.contains("d")) {
-      out.has_d = true;
-      out.d = nb::cast<double>(d["d"]);
-    }
-    if (d.contains("sr")) {
-      out.has_sr = true;
-      out.sr = nb::cast<double>(d["sr"]);
-    }
-    if (d.contains("alpha")) {
-      out.has_alpha = true;
-      out.alpha = nb::cast<double>(d["alpha"]);
-    }
-    if (d.contains("vdweps")) {
-      out.has_vdweps = true;
-      out.vdweps = nb::cast<double>(d["vdweps"]);
-    }
-    if (d.contains("symmetry")) {
-      out.has_symmetry = true;
-      out.symmetry = nb::cast<int>(d["symmetry"]);
-    }
-    if (d.contains("atm")) {
-      out.atm = nb::cast<bool>(d["atm"]);
-    }
-    if (d.contains("damping")) {
-      out.damping = nb::cast<std::string>(d["damping"]);
-    }
-    if (d.contains("charge")) {
-      out.charge = nb::cast<double>(d["charge"]);
-    }
-    if (d.contains("periodic")) {
-      out.periodic = nb::cast<bool>(d["periodic"]);
-    }
-    if (d.contains("u0")) {
-      out.has_u0 = true;
-      out.u0 = nb::cast<double>(d["u0"]);
-    }
-    if (d.contains("cutoff")) {
-      out.has_cutoff = true;
-      out.cutoff = nb::cast<double>(d["cutoff"]);
-    }
-    if (d.contains("psi")) {
-      out.has_psi = true;
-      out.psi = nb::cast<double>(d["psi"]);
-    }
-    if (d.contains("switch_width")) {
-      out.has_switch_width = true;
-      out.switch_width = nb::cast<double>(d["switch_width"]);
-    }
-    if (d.contains("De")) {
-      out.has_De = true;
-      out.De = nb::cast<double>(d["De"]);
-    }
-    if (d.contains("a")) {
-      out.has_a = true;
-      out.a = nb::cast<double>(d["a"]);
-    }
-    if (d.contains("re")) {
-      out.has_re = true;
-      out.re = nb::cast<double>(d["re"]);
+    for (auto item : d) {
+      const std::string key = nb::cast<std::string>(item.first);
+      if (key == "kind" || key == "type" || key == "name" || key == "weight" ||
+          key == "enabled") {
+        continue;
+      } else if (key == "functional") {
+        out.has_functional = true;
+        out.functional = nb::cast<std::string>(item.second);
+      } else if (key == "s6") {
+        out.has_s6 = true;
+        out.s6 = nb::cast<double>(item.second);
+      } else if (key == "d") {
+        out.has_d = true;
+        out.d = nb::cast<double>(item.second);
+      } else if (key == "sr") {
+        out.has_sr = true;
+        out.sr = nb::cast<double>(item.second);
+      } else if (key == "alpha") {
+        out.has_alpha = true;
+        out.alpha = nb::cast<double>(item.second);
+      } else if (key == "vdweps") {
+        out.has_vdweps = true;
+        out.vdweps = nb::cast<double>(item.second);
+      } else if (key == "symmetry") {
+        out.has_symmetry = true;
+        out.symmetry = nb::cast<int>(item.second);
+      } else if (key == "atm") {
+        out.atm = nb::cast<bool>(item.second);
+      } else if (key == "damping") {
+        out.damping = nb::cast<std::string>(item.second);
+      } else if (key == "charge") {
+        out.charge = nb::cast<double>(item.second);
+      } else if (key == "periodic") {
+        out.periodic = nb::cast<bool>(item.second);
+      } else if (key == "u0") {
+        out.has_u0 = true;
+        out.u0 = nb::cast<double>(item.second);
+      } else if (key == "cutoff") {
+        out.has_cutoff = true;
+        out.cutoff = nb::cast<double>(item.second);
+      } else if (key == "psi") {
+        out.has_psi = true;
+        out.psi = nb::cast<double>(item.second);
+      } else if (key == "switch_width") {
+        out.has_switch_width = true;
+        out.switch_width = nb::cast<double>(item.second);
+      } else if (key == "tail_correction") {
+        out.has_tail_correction = true;
+        out.tail_correction = nb::cast<bool>(item.second);
+      } else if (key == "De") {
+        out.has_De = true;
+        out.De = nb::cast<double>(item.second);
+      } else if (key == "a") {
+        out.has_a = true;
+        out.a = nb::cast<double>(item.second);
+      } else if (key == "re") {
+        out.has_re = true;
+        out.re = nb::cast<double>(item.second);
+      } else {
+        throw std::invalid_argument("ExprPot: unknown child parameter '" + key +
+                                    "' for kind '" + out.kind + "'");
+      }
     }
   }
   return out;
@@ -273,6 +275,9 @@ rgpot::LJConfig lj_config_from(const ChildSpec &spec) {
   }
   if (spec.has_switch_width) {
     cfg.switch_width = spec.switch_width;
+  }
+  if (spec.has_tail_correction) {
+    cfg.tail_correction = spec.tail_correction;
   }
   return cfg;
 }
@@ -344,7 +349,18 @@ double child_cutoff(const ChildSpec &spec) {
   throw std::invalid_argument("unknown child kind: " + spec.kind);
 }
 
+/// Distance, in Angstrom, at which the child still counts a periodic image.
+/// It is child_cutoff but for d2, which sums its images out to its own cutoff
+/// in any cell.
+double child_image_cutoff(const ChildSpec &spec) {
+  return spec.kind == "d2" ? d2_config_from(spec).cutoff : child_cutoff(spec);
+}
+
 std::unique_ptr<rgpot::PotentialBase> child_from_spec(const ChildSpec &spec) {
+  if (spec.kind != "lj" && spec.has_tail_correction) {
+    throw std::invalid_argument("ExprPot: child kind '" + spec.kind +
+                                "' does not support 'tail_correction'");
+  }
   if (spec.kind == "lj") {
     return std::make_unique<rgpot::LJPot>(lj_config_from(spec));
   }
@@ -355,8 +371,9 @@ std::unique_ptr<rgpot::PotentialBase> child_from_spec(const ChildSpec &spec) {
     return std::make_unique<rgpot::D2Pot>(d2_config_from(spec));
   }
   if (spec.kind == "d2cpmd") {
-    rgpot::D2CpmdConfig cfg = spec.has_functional ? rgpot::d2_cpmd_config_for(spec.functional)
-                                                  : rgpot::D2CpmdConfig{};
+    rgpot::D2CpmdConfig cfg = spec.has_functional
+                                  ? rgpot::d2_cpmd_config_for(spec.functional)
+                                  : rgpot::D2CpmdConfig{};
     if (spec.has_s6) {
       cfg.s6 = spec.s6;
     }
@@ -425,7 +442,8 @@ std::vector<SumSpec> sum_specs_from(const nb::list &terms) {
   return out;
 }
 
-std::unique_ptr<rgpot::SumPot> sum_from_specs(const std::vector<SumSpec> &specs) {
+std::unique_ptr<rgpot::SumPot>
+sum_from_specs(const std::vector<SumSpec> &specs) {
   auto sum = std::make_unique<rgpot::SumPot>();
   for (const SumSpec &spec : specs) {
     sum->add(spec.term,
@@ -434,14 +452,49 @@ std::unique_ptr<rgpot::SumPot> sum_from_specs(const std::vector<SumSpec> &specs)
   return sum;
 }
 
-double sum_cutoff(const std::vector<SumSpec> &specs) {
+double sum_cutoff(const std::vector<SumSpec> &specs,
+                  double (*of_child)(const ChildSpec &)) {
   double cutoff = 0.0;
   for (const SumSpec &spec : specs) {
     if (spec.term.enabled) {
-      cutoff = std::max(cutoff, child_cutoff(spec.child));
+      cutoff = std::max(cutoff, of_child(spec.child));
     }
   }
   return cutoff;
+}
+
+nb::dict tail_correction_config(const rgpot::PotentialBase &pot) {
+  nb::dict out;
+  if (const auto *lj = dynamic_cast<const rgpot::LJPot *>(&pot)) {
+    out["tail_correction"] = lj->config().tail_correction;
+    return out;
+  }
+#ifdef RGPOT_HAS_EXPR
+  if (const auto *expr = dynamic_cast<const rgpot::ExprPot *>(&pot)) {
+    nb::list children;
+    for (std::size_t i = 0; i < expr->size(); ++i) {
+      const rgpot::PotentialBase *child = expr->child(i);
+      if (child != nullptr) {
+        children.append(tail_correction_config(*child));
+      }
+    }
+    out["children"] = children;
+    return out;
+  }
+#endif
+  const auto *sum = dynamic_cast<const rgpot::SumPot *>(&pot);
+  if (sum == nullptr) {
+    return out;
+  }
+  nb::list children;
+  for (std::size_t i = 0; i < sum->size(); ++i) {
+    const rgpot::PotentialBase *child = sum->child(i);
+    if (sum->term(i).enabled && child != nullptr) {
+      children.append(tail_correction_config(*child));
+    }
+  }
+  out["children"] = children;
+  return out;
 }
 
 nb::list sum_components(const rgpot::SumPot &pot) {
@@ -454,7 +507,8 @@ nb::list sum_components(const rgpot::SumPot &pot) {
     d["evaluated"] = c.evaluated;
     d["energy"] = c.energy;
     d["variance"] = c.variance;
-    d["forces"] = rgpot::pybind::vector_to_numpy(c.forces, {c.forces.size() / 3, 3});
+    d["forces"] =
+        rgpot::pybind::vector_to_numpy(c.forces, {c.forces.size() / 3, 3});
     if (c.has_stress) {
       d["stress"] = rgpot::pybind::stress_to_numpy(c.stress.data());
     } else {
@@ -656,7 +710,7 @@ auto bind_lj_like(nb::module_ &m, const char *name, const char *init_doc) {
 template <typename Pot>
 void bind_force_surface(nb::class_<Pot> &cls) {
   cls.def("caps", [](const Pot &self) {
-    return rgpot::pybind::caps_dict(self.caps());
+    return rgpot::pybind::caps_dict(self.caps(), rgpot::kernelCellOptional<Pot>());
   });
   cls.def(
       "evaluate",
@@ -701,6 +755,34 @@ void bind_md_native_pot(nb::module_ &m, const char *name,
               .c_str());
   bind_force_surface(cls);
 }
+
+rgpot::GFNMethod gfn_method(const std::string &name) {
+  if (name == "GFN2-xTB" || name == "gfn2") {
+    return rgpot::GFNMethod::GFN2xTB;
+  }
+  if (name == "GFN1-xTB" || name == "gfn1") {
+    return rgpot::GFNMethod::GFN1xTB;
+  }
+  if (name == "GFN0-xTB" || name == "gfn0") {
+    return rgpot::GFNMethod::GFN0xTB;
+  }
+  if (name == "GFN-FF" || name == "gfnff") {
+    return rgpot::GFNMethod::GFNFF;
+  }
+  throw std::invalid_argument(
+      "method must be GFN2-xTB, GFN1-xTB, GFN0-xTB or GFN-FF, got '" + name +
+      "'");
+}
+
+// One engine handle; the lock keeps an evaluation and the flags it leaves
+// together when threads share the object.
+struct XtbHandle {
+  /// Taken only with the GIL released; holding it while the GIL is
+  /// acquired deadlocks against a thread that holds the GIL and waits here.
+  std::mutex mutex;
+  std::unique_ptr<rgpot::XTBDlopen> pot;
+  std::uint64_t flags = 0;
+};
 
 } // namespace
 
@@ -771,7 +853,9 @@ NB_MODULE(_core, m) {
       nb::arg("symbol"), "Atomic number of an element symbol.");
   m.def("unit_conversion_factor", &rgpot::units::unit_conversion_factor,
         nb::arg("from_unit"), nb::arg("to_unit"),
-        "Multiplicative conversion factor between compatible unit expressions.");
+        "Multiplicative conversion factor between compatible unit expressions. "
+        "The letter case of a symbol counts: meV is 1e-3 eV, MeV is 1e6 eV. An "
+        "unknown spelling raises ValueError.");
 
   // F6 round trip. -0.0, NaN, and subnormals are copied unchanged.
   m.def(
@@ -820,9 +904,7 @@ NB_MODULE(_core, m) {
           front.forceImpl(in, &out);
           return 0;
         });
-        if (!std::isfinite(out.energy)) {
-          throw rgbind::NumericalError("energy is not finite");
-        }
+        rgpot::pybind::require_finite(out.energy, forces);
         return nb::make_tuple(
             out.energy, rgpot::pybind::matrix_to_numpy(forces), out.variance);
       },
@@ -835,6 +917,114 @@ NB_MODULE(_core, m) {
       "the directories in EON_POTENTIALS_PATH and RGPOT_ENGINE_PATH. "
       "rgpot.evaluate_metatomic also tries the engines bundled with the "
       "package. Each call builds its own frontend.");
+
+  m.attr("EVAL_SCC_RESCUED") = rgpot::eval_flags::SccRescued;
+  m.attr("EVAL_SCC_RETRIED") = rgpot::eval_flags::SccRetried;
+  m.attr("EVAL_CACHED") = rgpot::eval_flags::Cached;
+  nb::exception<rgpot::SccNotConverged>(m, "SccNotConverged",
+                                        PyExc_RuntimeError);
+
+  nb::class_<XtbHandle>(m, "XTBDlopen")
+      .def(
+          "__init__",
+          [](XtbHandle *self, const std::string &engine_path,
+             const std::string &method, double accuracy,
+             double electronic_temperature, int max_iterations, double charge,
+             int uhf, bool scc_rescue) {
+            rgpot::XTBDlopenConfig cfg;
+            cfg.engine_path = engine_path;
+            cfg.xtb.method = gfn_method(method);
+            cfg.xtb.accuracy = accuracy;
+            cfg.xtb.electronic_temperature = electronic_temperature;
+            cfg.xtb.max_iterations = max_iterations;
+            cfg.xtb.charge = charge;
+            cfg.xtb.uhf = uhf;
+            cfg.xtb.scc_rescue = scc_rescue;
+            auto *handle = new (self) XtbHandle();
+            handle->pot = std::make_unique<rgpot::XTBDlopen>(cfg);
+          },
+          nb::arg("engine_path") = "", nb::arg("method") = "GFN2-xTB",
+          nb::arg("accuracy") = 1.0, nb::arg("electronic_temperature") = 300.0,
+          nb::arg("max_iterations") = 250, nb::arg("charge") = 0.0,
+          nb::arg("uhf") = 0, nb::arg("scc_rescue") = true,
+          "GFN-xTB through libxtb_engine opened with dlopen. With an empty "
+          "engine_path the search is RGPOT_XTB_ENGINE, XTB_ENGINE, the bare "
+          "soname, then EON_POTENTIALS_PATH and RGPOT_ENGINE_PATH. "
+          "scc_rescue=False makes an SCC that does not converge raise "
+          "SccNotConverged instead of retrying with a smeared occupation; an "
+          "engine too old to switch it off refuses construction.")
+      .def(
+          "__call__",
+          [](XtbHandle &self, const F64 &positions, nb::handle atom_types,
+             const F64 &box) {
+            auto geom = rgpot::pybind::read_geom(positions, atom_types, box);
+            auto [energy, forces, variance] = rgpot::pybind::run_detached([&] {
+              std::lock_guard<std::mutex> lock(self.mutex);
+              self.flags = 0;
+              auto result = (*self.pot)(geom.pos, geom.types, geom.box);
+              self.flags = self.pot->lastEvalFlags();
+              return result;
+            });
+            if (!std::isfinite(energy)) {
+              throw rgbind::NumericalError("energy is not finite");
+            }
+            return nb::make_tuple(
+                energy, rgpot::pybind::matrix_to_numpy(forces), variance);
+          },
+          nb::arg("positions").noconvert(), nb::arg("atom_types"),
+          nb::arg("box").noconvert(),
+          "Energy (eV), forces (eV/Angstrom) and variance. Raises "
+          "SccNotConverged when the SCC fails and the rescue is off.")
+      .def("caps",
+           [](const XtbHandle &) {
+             // XTBDlopen has no caps() of its own. The engine evaluates the
+             // XTBPot that it wraps, which gives xtb an open molecule.
+             return rgpot::pybind::caps_dict(
+                 {.reentrancy = rgpot::Reentrancy::PerInstance,
+                  .periodic = false});
+           })
+      .def_prop_ro(
+          "last_eval_flags",
+          [](XtbHandle &self) {
+            nb::gil_scoped_release release;
+            std::lock_guard<std::mutex> lock(self.mutex);
+            return self.flags;
+          },
+          "EVAL_* bits of the last successful call, zero after a failed one. "
+          "EVAL_SCC_RESCUED marks an energy from the smeared-occupation "
+          "rescue.")
+      .def_prop_ro(
+          "last_scc_rescued",
+          [](XtbHandle &self) {
+            nb::gil_scoped_release release;
+            std::lock_guard<std::mutex> lock(self.mutex);
+            return (self.flags & rgpot::eval_flags::SccRescued) != 0;
+          },
+          "True when the last successful call needed the SCC rescue.")
+      .def_prop_rw(
+          "scc_rescue",
+          [](XtbHandle &self) {
+            nb::gil_scoped_release release;
+            std::lock_guard<std::mutex> lock(self.mutex);
+            return self.pot->sccRescue();
+          },
+          [](XtbHandle &self, bool enabled) {
+            nb::gil_scoped_release release;
+            std::lock_guard<std::mutex> lock(self.mutex);
+            self.pot->setSccRescue(enabled);
+          },
+          "Whether the engine retries a nonconverged SCC with a smeared "
+          "occupation.")
+      .def_prop_ro(
+          "reports_eval_flags",
+          [](XtbHandle &self) { return self.pot->reportsEvalFlags(); },
+          "False for an engine that predates evaluation flags; "
+          "last_eval_flags is then always zero.")
+      .def_prop_ro(
+          "engine_revision",
+          [](XtbHandle &self) { return self.pot->engineRevision(); },
+          "Source revision the engine was built from, empty when it does "
+          "not say.");
 
 #ifdef RGPOT_HAS_CACHE
   nb::class_<rgpot::cache::PotentialCache>(m, "PotentialCache")
@@ -873,12 +1063,39 @@ NB_MODULE(_core, m) {
       .def("reset_counts", &rgpot::cache::PotentialCache::reset_counts);
 #endif
 
-  auto lj = bind_lj_like<rgpot::LJPot, rgpot::LJConfig>(
-      m, "LJPot",
+  auto lj = nb::class_<PotHolder<rgpot::LJPot>>(m, "LJPot");
+  lj.def(
+      "__init__",
+      [](PotHolder<rgpot::LJPot> *self, double u0, double cutoff, double psi,
+         double switch_width, bool tail_correction) {
+        new (self) PotHolder<rgpot::LJPot>([=] {
+          rgpot::LJConfig cfg;
+          cfg.u0 = u0;
+          cfg.cutoff = cutoff;
+          cfg.psi = psi;
+          cfg.switch_width = switch_width;
+          cfg.tail_correction = tail_correction;
+          return std::make_unique<rgpot::LJPot>(cfg);
+        });
+      },
+      nb::arg("u0") = 1.0, nb::arg("cutoff") = 15.0, nb::arg("psi") = 1.0,
+      nb::arg("switch_width") = 0.0, nb::arg("tail_correction") = false,
       "Shifted 12-6 Lennard-Jones. u0 is the well depth (eV), cutoff "
       "and psi are Angstrom. A positive switch_width (Angstrom) "
       "replaces the shift with the C^2 quintic switch over "
-      "[cutoff - switch_width, cutoff]; it must not exceed cutoff.");
+      "[cutoff - switch_width, cutoff]; it must not exceed cutoff. "
+      "tail_correction adds the continuum long-range correction on a "
+      "periodic cell and leaves the pair term unshifted.");
+  lj.def("config", [](const PotHolder<rgpot::LJPot> &self) {
+    const rgpot::LJConfig &cfg = self.primary().config();
+    nb::dict out;
+    out["u0"] = cfg.u0;
+    out["cutoff"] = cfg.cutoff;
+    out["psi"] = cfg.psi;
+    out["switch_width"] = cfg.switch_width;
+    out["tail_correction"] = cfg.tail_correction;
+    return out;
+  });
 #ifdef RGPOT_HAS_CACHE
   lj.def(
       "set_cache",
@@ -937,8 +1154,8 @@ NB_MODULE(_core, m) {
   auto d2_cls = nb::class_<PotHolder<rgpot::D2Pot>>(m, "D2Pot");
   d2_cls.def(
       "__init__",
-      [](PotHolder<rgpot::D2Pot> *self, double s6, double d, double sr, double cutoff,
-         std::optional<std::string> functional) {
+      [](PotHolder<rgpot::D2Pot> *self, double s6, double d, double sr,
+         double cutoff, std::optional<std::string> functional) {
         rgpot::D2Config cfg =
             functional ? rgpot::d2_config_for(*functional) : rgpot::D2Config{};
         if (!functional) {
@@ -951,7 +1168,8 @@ NB_MODULE(_core, m) {
             [cfg] { return std::make_unique<rgpot::D2Pot>(cfg); });
       },
       nb::arg("s6") = 1.2, nb::arg("d") = 20.0, nb::arg("sr") = 1.1,
-      nb::arg("cutoff") = rgpot::D2Config{}.cutoff, nb::arg("functional") = nb::none(),
+      nb::arg("cutoff") = rgpot::D2Config{}.cutoff,
+      nb::arg("functional") = nb::none(),
       "Grimme's DFT-D2 (J. Comput. Chem. 27, 1787 (2006)) as a lattice sum "
       "over every periodic image within cutoff (Angstrom), in eV. The "
       "defaults are BLYP. A functional takes s6 and d from dftd3's D2 table "
@@ -970,10 +1188,11 @@ NB_MODULE(_core, m) {
   auto d2cpmd_cls = nb::class_<PotHolder<rgpot::D2CpmdPot>>(m, "D2CpmdPot");
   d2cpmd_cls.def(
       "__init__",
-      [](PotHolder<rgpot::D2CpmdPot> *self, double s6, double alpha, double vdweps,
-         std::optional<std::string> functional, int symmetry) {
-        rgpot::D2CpmdConfig cfg =
-            functional ? rgpot::d2_cpmd_config_for(*functional) : rgpot::D2CpmdConfig{};
+      [](PotHolder<rgpot::D2CpmdPot> *self, double s6, double alpha,
+         double vdweps, std::optional<std::string> functional, int symmetry) {
+        rgpot::D2CpmdConfig cfg = functional
+                                      ? rgpot::d2_cpmd_config_for(*functional)
+                                      : rgpot::D2CpmdConfig{};
         if (!functional) {
           cfg.s6 = s6;
         }
@@ -983,8 +1202,10 @@ NB_MODULE(_core, m) {
         new (self) PotHolder<rgpot::D2CpmdPot>(
             [cfg] { return std::make_unique<rgpot::D2CpmdPot>(cfg); });
       },
-      nb::arg("s6") = rgpot::D2CpmdConfig{}.s6, nb::arg("alpha") = rgpot::D2CpmdConfig{}.alpha,
-      nb::arg("vdweps") = rgpot::D2CpmdConfig{}.vdweps, nb::arg("functional") = nb::none(),
+      nb::arg("s6") = rgpot::D2CpmdConfig{}.s6,
+      nb::arg("alpha") = rgpot::D2CpmdConfig{}.alpha,
+      nb::arg("vdweps") = rgpot::D2CpmdConfig{}.vdweps,
+      nb::arg("functional") = nb::none(),
       nb::arg("symmetry") = rgpot::D2CpmdConfig{}.symmetry,
       "OpenCPMD's built-in empirical D2 (EMPIRICAL CORRECTION, ALL DFT-D2) "
       "with its tables, damping, truncation and minimum image, in eV, to "
@@ -1004,8 +1225,7 @@ NB_MODULE(_core, m) {
   rgpot::pybind::bind_calls(d2cpmd_cls);
 
 #ifdef RGPOT_HAS_EAM_TABLE
-  auto eam_table =
-      nb::class_<PotHolder<rgpot::EAMTablePot>>(m, "EAMTablePot");
+  auto eam_table = nb::class_<PotHolder<rgpot::EAMTablePot>>(m, "EAMTablePot");
   eam_table.def(
       "__init__",
       [](PotHolder<rgpot::EAMTablePot> *self, const std::string &file,
@@ -1146,6 +1366,50 @@ NB_MODULE(_core, m) {
       "Energy, forces, variance, and the Cauchy stress when this potential "
       "was built with stress true, or when compute_stress is true. The "
       "kernel runs with the interpreter released.");
+
+  auto qsc_cls = nb::class_<PotHolder<rgpot::QSCPot>>(m, "QSCPot");
+  qsc_cls.def(
+      "__init__",
+      [](PotHolder<rgpot::QSCPot> *self, double cutoff, double verlet_skin,
+         bool periodic, bool stress) {
+        rgpot::QSCConfig cfg;
+        cfg.cutoff = cutoff;
+        cfg.verlet_skin = verlet_skin;
+        cfg.periodic = periodic;
+        cfg.stress = stress;
+        rgpot::QSCPot seed(cfg);
+        new (self) PotHolder<rgpot::QSCPot>([seed]() mutable {
+          return std::unique_ptr<rgpot::QSCPot>(
+              new rgpot::QSCPot(seed.sharedReplica()));
+        });
+      },
+      nb::arg("cutoff") = rgpot::QSCConfig{}.cutoff,
+      nb::arg("verlet_skin") = rgpot::QSCConfig{}.verlet_skin,
+      nb::arg("periodic") = true, nb::arg("stress") = false,
+      "Quantum Sutton-Chen multi-element alloy potential (Qi, Cagin, Kimura "
+      "and Goddard, Phys. Rev. B 59, 3527, 1999; Rafii-Tabar and Sutton, "
+      "Philos. Mag. Lett. 63, 217, 1991). Default table covers Ni (28), "
+      "Cu (29), Rh (45), Pd (46), Ag (47), Ir (77), Pt (78) and Au (79).");
+  qsc_cls.def("config", [](const PotHolder<rgpot::QSCPot> &self) {
+    const rgpot::QSCConfig &cfg = self.primary().config();
+    nb::dict out;
+    out["cutoff"] = cfg.cutoff;
+    out["verlet_skin"] = cfg.verlet_skin;
+    out["periodic"] = cfg.periodic;
+    out["stress"] = cfg.stress;
+    return out;
+  });
+  qsc_cls.def(
+      "set_element_parameter",
+      [](PotHolder<rgpot::QSCPot> &self, int z, double n, double m,
+         double epsilon, double c, double a) {
+        self.primary().setElementParameter(z, n, m, epsilon, c, a);
+        self.hvp().invalidate();
+      },
+      nb::arg("z"), nb::arg("n"), nb::arg("m"), nb::arg("epsilon"),
+      nb::arg("c"), nb::arg("a"),
+      "Add or replace the Quantum Sutton-Chen parameters of atomic number z.");
+  rgpot::pybind::bind_calls(qsc_cls);
 
 #ifdef RGPOT_HAS_FORTRAN_POTS
   bind_default_pot<rgpot::fortranpots::SWPot>(m, "SWPot");
@@ -1307,9 +1571,11 @@ NB_MODULE(_core, m) {
       "__init__",
       [](PotHolder<rgpot::SumPot> *self, const nb::list &terms) {
         const std::vector<SumSpec> specs = sum_specs_from(terms);
-        const double cutoff = sum_cutoff(specs);
+        const double cutoff = sum_cutoff(specs, child_cutoff);
+        const double image_cutoff = sum_cutoff(specs, child_image_cutoff);
         new (self) PotHolder<rgpot::SumPot>([=] { return sum_from_specs(specs); });
         self->set_cutoff(cutoff);
+        self->set_image_cutoff(image_cutoff);
       },
       nb::arg("terms"),
       "Weighted sum of child potentials. terms is a list of kind strings or "
@@ -1322,12 +1588,23 @@ NB_MODULE(_core, m) {
       "Largest minimum-image cutoff of the enabled terms, in Angstrom: the "
       "periodic cell width the sum needs to exceed twice. A term with no such "
       "radius (d2, d2cpmd, d3, d4) counts 0, and a sum of only those is 0.");
+  sum.def_prop_ro(
+      "image_cutoff",
+      [](const PotHolder<rgpot::SumPot> &self) { return self.image_cutoff(); },
+      "Largest distance, in Angstrom, at which an enabled term counts a "
+      "periodic image. It is cutoff, or the cutoff of a d2 term when that is "
+      "larger.");
   sum.def(
       "components",
-      [](PotHolder<rgpot::SumPot> &self) { return sum_components(self.slot()); },
+      [](PotHolder<rgpot::SumPot> &self) {
+        return sum_components(self.slot());
+      },
       "Per-term record of this thread's last call: name, weight, enabled, "
       "evaluated, energy (eV, before the weight), forces (N, 3), variance and "
       "stress (3, 3, or None).");
+  sum.def("config", [](const PotHolder<rgpot::SumPot> &self) {
+    return tail_correction_config(self.primary());
+  });
   rgpot::pybind::bind_calls(sum);
 
 #ifdef RGPOT_HAS_EXPR
@@ -1339,22 +1616,29 @@ NB_MODULE(_core, m) {
         std::vector<ChildSpec> specs;
         specs.reserve(terms.size());
         double cutoff = 0.0;
+        double image_cutoff = 0.0;
         for (auto item : terms) {
           auto name = nb::cast<std::string>(item.first);
           specs.push_back(child_spec_from(name, item.second));
           cutoff = std::max(cutoff, child_cutoff(specs.back()));
+          image_cutoff =
+              std::max(image_cutoff, child_image_cutoff(specs.back()));
         }
         new (self) PotHolder<rgpot::ExprPot>(
             [=] { return expr_from_specs(expression, specs); });
         self->set_cutoff(cutoff);
+        self->set_image_cutoff(image_cutoff);
       },
       nb::arg("expression"), nb::arg("terms"),
       "expression is a Lepton string; terms maps names to 'lj'/'morse'/"
       "'d3'/'d4' or a dict with kind plus that kind's fields: u0, "
-      "cutoff, psi, switch_width (lj); De, a, re, cutoff, switch_width "
-      "(morse); the D3/D4 fields.");
+      "cutoff, psi, switch_width, tail_correction (lj); De, a, re, "
+      "cutoff, switch_width (morse); the D3/D4 fields.");
   expr.def_prop_ro("expression", [](const PotHolder<rgpot::ExprPot> &self) {
     return self.primary().expression();
+  });
+  expr.def("config", [](const PotHolder<rgpot::ExprPot> &self) {
+    return tail_correction_config(self.primary());
   });
   expr.def_prop_ro(
       "cutoff",
@@ -1363,6 +1647,11 @@ NB_MODULE(_core, m) {
       "cell width the expression needs to exceed twice. A term with no such "
       "radius (d2, d2cpmd, d3, d4) counts 0, and an expression of only those "
       "is 0.");
+  expr.def_prop_ro(
+      "image_cutoff",
+      [](const PotHolder<rgpot::ExprPot> &self) { return self.image_cutoff(); },
+      "Largest distance, in Angstrom, at which a term counts a periodic "
+      "image. It is cutoff, or the cutoff of a d2 term when that is larger.");
   expr.def(
       "d_energy_d_term",
       [](PotHolder<rgpot::ExprPot> &self, const std::string &name) {
@@ -1662,8 +1951,8 @@ NB_MODULE(_core, m) {
                    make_cfg(u0, cutoff, psi, engine_path))
             .release();
       },
-      nb::rv_policy::take_ownership,
-      nb::arg("u0") = 1.0, nb::arg("cutoff") = 8.0, nb::arg("psi") = 1.0,
+      nb::rv_policy::take_ownership, nb::arg("u0") = 1.0,
+      nb::arg("cutoff") = 8.0, nb::arg("psi") = 1.0,
       nb::arg("engine_path") = "",
       "Shifted 12-6 Lennard-Jones. The constructor dlopens an engine "
       "plugin, which stays the backend. engine_path empty searches "
@@ -1692,8 +1981,8 @@ NB_MODULE(_core, m) {
                    make_cfg(u0, cutoff, psi, engine_path))
             .release();
       },
-      nb::rv_policy::take_ownership,
-      nb::arg("u0") = 1.0, nb::arg("cutoff") = 8.0, nb::arg("psi") = 1.0,
+      nb::rv_policy::take_ownership, nb::arg("u0") = 1.0,
+      nb::arg("cutoff") = 8.0, nb::arg("psi") = 1.0,
       nb::arg("engine_path") = "",
       "Shifted 12-6 Lennard-Jones. Nanometres and kJ/mol are stored once. "
       "An empty engine_path evaluates in process. A path is a library "
@@ -1706,8 +1995,8 @@ NB_MODULE(_core, m) {
                    make_cfg(u0, cutoff, psi, engine_path))
             .release();
       },
-      nb::rv_policy::take_ownership,
-      nb::arg("u0") = 1.0, nb::arg("cutoff") = 8.0, nb::arg("psi") = 1.0,
+      nb::rv_policy::take_ownership, nb::arg("u0") = 1.0,
+      nb::arg("cutoff") = 8.0, nb::arg("psi") = 1.0,
       nb::arg("engine_path") = "",
       "Shifted 12-6 Lennard-Jones. Nanometres and kJ/mol are stored once. "
       "An empty engine_path evaluates in process. A path is a library "

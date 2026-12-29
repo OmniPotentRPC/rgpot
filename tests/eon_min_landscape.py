@@ -16,7 +16,7 @@ to different (s, d) endpoints at different energies.
 The energy colormap is capped with ``--energy-cap-window`` so a repulsive start
 frame does not flatten the color scale over the bound well.
 
-Run in the dedicated env (eon + the dev chemparseplot/rgpycrumbs):
+Run in the dedicated env (eOn and the plotting packages):
 
     pixi run -e eonviz eon-min-landscape
 """

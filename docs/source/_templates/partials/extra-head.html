@@ -1,3 +1,24 @@
+{% if pagename in ("search", "genindex", "py-modindex", "rust-items") %}
+  {% include "components/meta-opengraph.html" %}
+{% endif %}
+<meta name="twitter:image" content="{{ (meta.cover or meta.image)|e }}">
+{% if pagename == "index" %}
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="rgpot documentation">
+<meta name="twitter:image:alt" content="rgpot documentation">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "rgpot",
+  "description": "Compute energies and forces through a common interface to molecular potentials. Call an in-process calculator or connect to a remote one.",
+  "url": "https://rgpot.rgoswami.me/",
+  "image": "https://rgpot.rgoswami.me/_static/preview.png",
+  "codeRepository": "https://github.com/OmniPotentRPC/rgpot"
+}
+</script>
+{% endif %}
 <!-- Sized PNG icons, apple touch icon, and manifest. html_favicon is favicon.svg. -->
 <link rel="icon" type="image/png" sizes="16x16" href="{{ pathto('_static/favicons/favicon-16x16.png', 1) }}">
 <link rel="icon" type="image/png" sizes="32x32" href="{{ pathto('_static/favicons/favicon-32x32.png', 1) }}">
@@ -5,6 +26,3 @@
 <link rel="icon" type="image/png" sizes="512x512" href="{{ pathto('_static/favicons/android-chrome-512x512.png', 1) }}">
 <link rel="apple-touch-icon" sizes="180x180" href="{{ pathto('_static/favicons/apple-touch-icon.png', 1) }}">
 <link rel="manifest" href="{{ pathto('_static/favicons/site.webmanifest', 1) }}">
-<!-- Antics analytics -->
-<script defer src="https://antics-api.turtletech.us/antics.js"></script>
-<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href})});</script>

@@ -25,14 +25,17 @@ differentiates the scalar function numerically at raised precision, and E,
 g . v and v . H v by mpmath.diff on the 18 coordinates; c_0, c_1 and 2 c_2
 must agree with those before anything is written.
 
-libcbe's gradient and product convert with the truncated factor 0.0201723
-where its energy uses 0.03812 * 0.52918 = 0.0201723416. Regenerate this file
-from the fixed library when the potlibc wrapper fix lands.
+libcbe's gradient and product convert to Hartree/Bohr with 0.0201723416, which
+is 0.03812 * 0.52918, the units of its energy. i-PI's source has the rounded
+0.0201723, which makes both too small by 2.06e-6. spectral-instanton's copy of
+the source has the exact unit since lode-org/spectral-instanton#191.
 
 Usage:
 
-    python3 generate.py --libcbe build/libcbe.so \
-        --source $IPI/drivers/f90/pes/ch52008.f --output reference.txt
+    cbe=$SPECTRAL_INSTANTON/crates/spectral-instanton/cbe-surface
+    python3 $cbe/complex_step.py $cbe/pot build build/libcbe.so
+    python3 generate.py --libcbe build/libcbe.so --source $cbe/pot/ch52008.f \
+        --output reference.txt
 
 libcbe is the batch library spectral-instanton builds from that source
 (cbe_eval: energy and the NDER=1 gradient; cbe_hvp: the forward-mode dual of

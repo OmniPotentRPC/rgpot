@@ -65,6 +65,10 @@ def liblammps_env() -> dict:
                 p for p in (str(libdir), env.get("LD_LIBRARY_PATH", "")) if p
             )
             break
+    # The ranks share one machine. Without this Open MPI looks for network
+    # hardware at each start, which takes longer than most cases.
+    env.setdefault("OMPI_MCA_pml", "ob1")
+    env.setdefault("OMPI_MCA_btl", "self,sm")
     return env
 
 
@@ -78,28 +82,40 @@ def mpirun_prefix(nprocs: int) -> list[str]:
     return prefix
 
 
-def run_case(tmp_path: Path, commands: list[str], strains=(), nprocs: int = 1,
-             peratom: dict | None = None) -> dict:
-    tag = f"case{len(list(tmp_path.glob('case*.json')))}"
-    case = tmp_path / f"{tag}.json"
-    out = tmp_path / f"{tag}.out.json"
-    case.write_text(json.dumps(
-        {"commands": commands, "strains": list(strains), "peratom": peratom or {}}
-    ))
-    cmd = [sys.executable, str(CASE), str(case), str(out)]
+def run_cases(tmp_path: Path, cases: list[list[str]], strains=(), nprocs: int = 1,
+              peratom: dict | None = None) -> list[dict]:
+    """Run each list of commands in a LAMMPS instance of its own, all in one
+    process per rank, because starting MPI takes longer than most cases."""
+    first = len(list(tmp_path.glob("case*.out.json")))
+    outs = [tmp_path / f"case{first + k}.out.json" for k in range(len(cases))]
+    cmd = [sys.executable, str(CASE)]
+    for commands, out in zip(cases, outs, strict=True):
+        case = out.with_name(out.name.replace(".out.json", ".json"))
+        case.write_text(json.dumps(
+            {"commands": commands, "strains": list(strains), "peratom": peratom or {}}
+        ))
+        cmd += [str(case), str(out)]
     if nprocs > 1:
         cmd = mpirun_prefix(nprocs) + cmd
     proc = subprocess.run(
         cmd, env=liblammps_env(), cwd=tmp_path, capture_output=True, text=True,
         timeout=600, check=False,
     )
-    if not out.exists():
-        raise AssertionError(f"no result from {cmd}\n{proc.stdout}\n{proc.stderr}")
-    result = json.loads(out.read_text())
-    counts = [tmp_path / f"{out.name}.nlocal{r}" for r in range(nprocs)]
-    if all(c.exists() for c in counts):
-        result["nlocal"] = [int(c.read_text()) for c in counts]
-    return result
+    results = []
+    for out in outs:
+        if not out.exists():
+            raise AssertionError(f"no {out.name} from {cmd}\n{proc.stdout}\n{proc.stderr}")
+        result = json.loads(out.read_text())
+        counts = [tmp_path / f"{out.name}.nlocal{r}" for r in range(nprocs)]
+        if all(c.exists() for c in counts):
+            result["nlocal"] = [int(c.read_text()) for c in counts]
+        results.append(result)
+    return results
+
+
+def run_case(tmp_path: Path, commands: list[str], strains=(), nprocs: int = 1,
+             peratom: dict | None = None) -> dict:
+    return run_cases(tmp_path, [commands], strains, nprocs, peratom)[0]
 
 
 def ok(result: dict) -> dict:
@@ -552,6 +568,23 @@ def test_refuses_other_units(tmp_path):
     assert "needs units metal" in error_of(tmp_path, commands)
 
 
+@pytest.mark.parametrize("newton", ["on", "off"])
+@pytest.mark.parametrize("mode, pair, gap, why", [
+    # A finite energy of 5e194 eV with infinite forces.
+    ("gather", "EDIP Si", 1e-160, "the forces are not finite"),
+    ("domain", "LJ u0 0.0104 psi 3.4 cutoff 6.0 Si", 1e-80, "the energy is not finite"),
+])
+def test_refuses_a_result_that_is_not_finite(tmp_path, newton, mode, pair, gap, why):
+    commands = [
+        "units metal", "atom_style atomic", "atom_modify map array", f"newton {newton}",
+        "boundary p p p", "region box block 0 20 0 20 0 20", "create_box 1 box",
+        "create_atoms 1 single 0 0 0 units box", f"create_atoms 1 single {gap} 0 0 units box",
+        "mass * 28.085", f"plugin load {PLUGIN}", f"pair_style rgpot 6.0 mode {mode}",
+        f"pair_coeff * * {pair}", "run 0",
+    ]
+    assert f"pair_style rgpot: {why}" in error_of(tmp_path, commands)
+
+
 def test_stillinger_weber_angle_refuses_centroid(tmp_path):
     """The angle term leaves the centroid stress unavailable. With
     threebody 0 the centroid stress equals the per-atom virial."""
@@ -809,12 +842,18 @@ def test_domain_matches_gather_and_native(tmp_path, system, triclinic, fill, new
     head = read_data_start(tmp_path, start, "start.data", newton)
     tail = PER_ATOM + THERMO + ["run 0"]
 
-    def case(lines, n):
-        return ok(run_case(tmp_path, head + lines + tail, nprocs=n,
-                           peratom=PER_ATOM_COLUMNS))
+    lines = {"gather": with_mode(pair, "gather"), "domain": with_mode(pair, "domain")}
+    if native:
+        lines["native"] = native
+
+    def cases(n):
+        results = run_cases(tmp_path, [head + pair_lines + tail for pair_lines in
+                                       lines.values()], nprocs=n, peratom=PER_ATOM_COLUMNS)
+        return dict(zip(lines, map(ok, results), strict=True))
 
     ref_name = "native" if native else "gather"
-    ref = case(native or with_mode(pair, "gather"), 1)
+    by_ranks = {n: cases(n) for n in ranks}
+    ref = by_ranks[1][ref_name]
     natoms = len(ref["forces"]) // 3
     if fill == "part":
         assert 0 < natoms < 128
@@ -822,11 +861,7 @@ def test_domain_matches_gather_and_native(tmp_path, system, triclinic, fill, new
     # same terms in another order.
     tol = {"e": 1e-12, "f": 1e-11, "p": 1e-10, "ea": 1e-12, "va": 1e-10}
     label = f"{system} {fill} triclinic={triclinic} newton {newton}"
-    for n in ranks:
-        runs = {"gather": case(with_mode(pair, "gather"), n),
-                "domain": case(with_mode(pair, "domain"), n)}
-        if native:
-            runs["native"] = case(native, n)
+    for n, runs in by_ranks.items():
         for name, got in runs.items():
             assert got["nprocs"] == n
             assert sum(got["nlocal"]) == natoms
@@ -961,6 +996,18 @@ def test_mode_on_one_rank(tmp_path):
     refused = mode_log(tmp_path, fcc(3.61, False) + with_mode(emt_pair, "domain") + ["run 0"])
     assert ("pair_style rgpot mode domain: the rgpot potential EMT declares no finite range"
             in refused)
+    lj_tail_pair = [
+        f"plugin load {PLUGIN}",
+        f"pair_style rgpot {CUT}",
+        f"pair_coeff * * LJ u0 {U0} psi {PSI} cutoff {CUT} tail_correction true Ar Ar",
+    ]
+    refused_tail = mode_log(
+        tmp_path, fcc(A_LJ, False) + with_mode(lj_tail_pair, "domain") + ["run 0"]
+    )
+    assert (
+        "pair_style rgpot mode domain: the rgpot potential LJ declares no finite range"
+        in refused_tail
+    )
 
 
 @pytest.mark.skipif(not LJ_ENGINE, reason="needs RGPOT_LJ_ENGINE")
@@ -975,3 +1022,325 @@ def test_refuses_unknown_style_keywords(tmp_path):
     assert "mode is auto, gather or domain" in error_of(
         tmp_path, base + [f"pair_style rgpot {CUT} mode fast"])
     assert "has no keyword" in error_of(tmp_path, base + [f"pair_style rgpot {CUT} speed 2"])
+
+
+def flat_hex() -> list[str]:
+    return [
+        "units metal", "dimension 2", "atom_style atomic", "atom_modify map array",
+        "boundary p p p", "lattice hex 3.9", "region box block 0 8 0 6 -0.25 0.25",
+        "create_box 2 box", "create_atoms 1 box", "mass * 39.948",
+        "variable jx atom 0.08*sin(1.37*id)", "variable jy atom 0.08*sin(2.11*id+0.5)",
+        "displace_atoms all move v_jx v_jy 0 units box",
+    ]
+
+
+def bonded_fcc() -> list[str]:
+    """Jiggled argon with a chain of bonds from atom 1 to atom 4 and a bond
+    between two type 2 atoms. The default special_bonds takes the pairs up to
+    three bonds apart off the neighbour list."""
+    lines = fcc(A_LJ, False, ["set atom 9*10 type 2"])
+    lines[lines.index("atom_style atomic")] = "atom_style bond"
+    box = lines.index("create_box 2 box")
+    lines[box] += " bond/types 1 extra/bond/per/atom 6 extra/special/per/atom 60"
+    # create_bonds needs a pair style for its communication cutoff.
+    return lines + [
+        f"pair_style zero {CUT}", "pair_coeff * *", "bond_style zero", "bond_coeff * 3.7",
+        "create_bonds single/bond 1 1 2 special no",
+        "create_bonds single/bond 1 2 3 special no",
+        "create_bonds single/bond 1 3 4 special no",
+        "create_bonds single/bond 1 9 10 special yes",
+    ]
+
+
+def exclusion(rule: str) -> list[str]:
+    return ["group g id 1:60", "group h id 61:120", f"neigh_modify exclude {rule}"]
+
+
+# Start of the deck and the commands after the pair style.
+LIST_SETTINGS = {
+    "dimension-2": (flat_hex, []),
+    "special-bonds": (bonded_fcc, []),
+    "exclude-group": (lambda: fcc(A_LJ, True), exclusion("group g h")),
+    "exclude-type": (lambda: fcc(A_LJ, True, ["set group all type/fraction 2 0.3 77"]),
+                     exclusion("type 1 2")),
+    "exclude-intra": (lambda: bonded_fcc() + ["set atom 1*60 mol 7"],
+                      exclusion("molecule/intra g")),
+    "exclude-inter": (lambda: bonded_fcc() + ["set atom 1*30 mol 7"],
+                      exclusion("molecule/inter g")),
+}
+
+
+@pytest.mark.parametrize("nprocs", [1, 2], ids=["np1", "np2"])
+@pytest.mark.parametrize("name", LIST_SETTINGS)
+def test_settings_of_the_neighbour_list(tmp_path, name, nprocs):
+    """The whole box does not show what LAMMPS keeps off the neighbour list, so
+    auto takes the domain path on one rank too."""
+    if nprocs > 1 and not MPIRUN:
+        pytest.skip("needs RGPOT_MPIRUN")
+    start, after = LIST_SETTINGS[name]
+    end = after + THERMO + ["run 0"]
+    results = run_cases(tmp_path, [
+        start() + LJ_CUT + end,
+        start() + lj_rgpot("named") + end,
+        start() + LJ_CUT + ["special_bonds lj/coul 1 1 1"] + THERMO + ["run 0"],
+    ], nprocs=nprocs)
+    if "atom style" in results[0].get("error", "").lower():
+        pytest.skip("needs a LAMMPS with the MOLECULE package")
+    ref, got, plain = (ok(result) for result in results)
+    if name != "dimension-2":
+        assert abs(plain["pe"] - ref["pe"]) > 1e-3, "the setting leaves out no pair"
+    de = abs(got["pe"] - ref["pe"])
+    df = max_abs_diff(got["forces"], ref["forces"])
+    dp = max_abs_diff(got["press"], ref["press"])
+    print(f"{name} np {nprocs}: |dE| {de:.3e} eV, max|dF| {df:.3e} eV/A, max|dP| {dp:.3e} bar")
+    assert de < 1e-9
+    assert df < 1e-9
+    assert dp < 1e-6 * max(1.0, max(abs(p) for p in ref["press"]))
+
+
+@pytest.mark.parametrize("name,why", [
+    ("dimension-2", "the run is two dimensional"),
+    ("exclude-group", "neigh_modify exclude leaves out pairs of its atoms"),
+    ("exclude-type", "neigh_modify exclude leaves out pairs of its atoms"),
+])
+def test_gather_refuses_settings_of_the_neighbour_list(tmp_path, name, why):
+    start, after = LIST_SETTINGS[name]
+    text = mode_log(tmp_path, start() + with_mode(lj_rgpot("named"), "gather") + after
+                    + ["run 0"])
+    assert (f"pair_style rgpot cannot evaluate the whole box, because {why}; use mode auto or "
+            "domain") in text
+    fd = mode_log(tmp_path, start() + lj_rgpot("named-fd") + after + ["run 0"])
+    assert f"because {why}; virial fd differentiates the whole box" in fd
+
+
+@pytest.mark.parametrize("rule", ["type 2 2", "type 1 2", "group two two", "group two all"])
+def test_gather_keeps_exclusions_of_other_atoms(tmp_path, rule):
+    """Under a hybrid style an exclusion of atoms rgpot does not see, such as
+    those of a rigid molecule beside a metal, does not concern it."""
+    start = fcc(A_LJ, True, ["set type 1 type/fraction 2 0.3 77", "group two type 2"])
+    end = [f"neigh_modify exclude {rule}"] + THERMO + ["run 0"]
+    hybrid = [
+        f"plugin load {PLUGIN}",
+        f"pair_style hybrid/overlay rgpot {CUT} mode gather lj/cut {CUT}",
+        "pair_modify shift yes",
+        f"pair_coeff * * rgpot LJ u0 {U0} psi {PSI} cutoff {CUT} Ar NULL",
+        f"pair_coeff 1 2 lj/cut {U0} {PSI}",
+        f"pair_coeff 2 2 lj/cut {U0} {PSI}",
+    ]
+    got = ok(run_case(tmp_path, start + hybrid + end))
+    ref = ok(run_case(tmp_path, start + LJ_CUT + end))
+    assert abs(got["pe"] - ref["pe"]) < 1e-9
+    assert max_abs_diff(got["forces"], ref["forces"]) < 1e-9
+
+
+@pytest.mark.parametrize("element,refused", [("Ar", True), ("NULL", False)])
+def test_gather_and_bonds_of_other_atoms(tmp_path, element, refused):
+    """Only a bond between two atoms rgpot sees stops the gather path."""
+    start = [c for c in bonded_fcc() if not c.startswith("create_bonds single/bond 1 1 ")
+             and not c.startswith("create_bonds single/bond 1 2 ")
+             and not c.startswith("create_bonds single/bond 1 3 ")]
+    pair = [f"plugin load {PLUGIN}", f"pair_style hybrid/overlay rgpot {CUT} mode gather zero {CUT}",
+            f"pair_coeff * * rgpot LJ u0 {U0} psi {PSI} Ar {element}", "pair_coeff * * zero"]
+    result = run_case(tmp_path, start + pair + ["run 0"])
+    if "atom style" in result.get("error", "").lower():
+        pytest.skip("needs a LAMMPS with the MOLECULE package")
+    if refused:
+        assert "special_bonds leaves out bonded pairs of its atoms" in result["error"]
+    else:
+        ok(result)
+
+
+def two_types() -> list[str]:
+    return fcc(A_LJ, True, ["set group all type/fraction 2 0.4 77"])
+
+
+def hybrid_lj(style: str, mode: str, *after: str) -> list[str]:
+    """rgpot for two types beside lj/cut, then the pair_coeff lines of after."""
+    return [
+        f"plugin load {PLUGIN}",
+        f"pair_style {style} rgpot {CUT} mode {mode} lj/cut {CUT}",
+        "pair_modify shift yes",
+        f"pair_coeff * * rgpot LJ u0 {U0} psi {PSI} cutoff {CUT} Ar Ar",
+        *after,
+    ]
+
+
+@pytest.mark.parametrize("nprocs", [1, 2], ids=["np1", "np2"])
+@pytest.mark.parametrize("types", ["1 2", "2 2"])
+def test_pairs_a_hybrid_gives_to_another_style(tmp_path, types, nprocs):
+    if nprocs > 1 and not MPIRUN:
+        pytest.skip("needs RGPOT_MPIRUN")
+    end = THERMO + ["run 0"]
+    ref, got = (ok(result) for result in run_cases(tmp_path, [
+        two_types() + LJ_CUT + [f"pair_coeff {types} 0.003 3.0"] + end,
+        two_types() + hybrid_lj("hybrid", "auto", f"pair_coeff {types} lj/cut 0.003 3.0") + end,
+    ], nprocs=nprocs))
+    assert abs(got["pe"] - ref["pe"]) < 1e-9
+    assert max_abs_diff(got["forces"], ref["forces"]) < 1e-9
+    assert max_abs_diff(got["press"], ref["press"]) < 1e-6 * max(1.0, *map(abs, ref["press"]))
+
+
+def test_hybrid_maps_that_the_whole_box_does_not_show(tmp_path):
+    away = "pair_coeff 1 2 lj/cut 0.003 3.0"
+    text = mode_log(tmp_path, two_types() + hybrid_lj("hybrid", "gather", away) + ["run 0"])
+    assert ("cannot evaluate the whole box, because pair_style hybrid gives pairs of its atoms to "
+            "another style; use mode auto or domain") in text
+    for mode in ("auto", "domain"):
+        start = hybrid_lj("hybrid", mode, "pair_coeff 1 2 none", "run 0")
+        start[1] = f"pair_style hybrid rgpot {CUT} mode {mode}"
+        text = mode_log(tmp_path, two_types() + start)
+        assert "cannot leave out the pairs of types 1 and 2, which pair_coeff sets to none" in text
+
+
+def test_hybrid_overlay_keeps_every_pair(tmp_path):
+    """An overlay adds a style to a pair and takes none away."""
+    end = THERMO + ["run 0"]
+    pair = hybrid_lj("hybrid/overlay", "gather", f"pair_coeff 1 2 lj/cut {U0} {PSI}")
+    got, one, ref = (ok(result) for result in run_cases(tmp_path, [
+        two_types() + pair + end,
+        two_types() + LJ_CUT + [f"pair_coeff 1 2 {2 * U0} {PSI}"] + end,
+        two_types() + LJ_CUT + end,
+    ]))
+    assert abs(got["pe"] - one["pe"]) < 1e-9
+    assert abs(got["pe"] - ref["pe"]) > 1.0
+
+
+def test_two_rgpot_styles_under_a_hybrid(tmp_path):
+    """The map of the hybrid tells two sub-styles of one name apart."""
+    end = THERMO + ["run 0"]
+    pair = [
+        f"plugin load {PLUGIN}",
+        f"pair_style hybrid rgpot {CUT} rgpot {CUT} lj/cut {CUT}",
+        "pair_modify shift yes",
+        f"pair_coeff * * rgpot 1 LJ u0 {U0} psi {PSI} cutoff {CUT} Ar Ar",
+        f"pair_coeff * * rgpot 2 LJ u0 0.003 psi 3.0 cutoff {CUT} NULL Ar",
+        "pair_coeff 1 2 lj/cut 0.005 3.2",
+    ]
+    got, ref = (ok(result) for result in run_cases(tmp_path, [
+        two_types() + pair + end,
+        two_types() + LJ_CUT + ["pair_coeff 2 2 0.003 3.0", "pair_coeff 1 2 0.005 3.2"] + end,
+    ]))
+    assert abs(got["pe"] - ref["pe"]) < 1e-9
+    assert max_abs_diff(got["forces"], ref["forces"]) < 1e-9
+
+
+@pytest.mark.parametrize("mode", ["gather", "domain"])
+@pytest.mark.parametrize("nprocs", [1, 2], ids=["np1", "np2"])
+def test_a_box_without_atoms_at_the_start(tmp_path, mode, nprocs):
+    """A deposition starts from a box in which the style has no atom."""
+    if nprocs > 1 and not MPIRUN:
+        pytest.skip("needs RGPOT_MPIRUN")
+    box = [
+        "units metal", "atom_style atomic", "atom_modify map array", "boundary p p p",
+        "region box block 0 21 0 21 0 21", "create_box 1 box", "mass * 39.948",
+    ]
+    fill = THERMO + [
+        "fix fill all deposit 12 1 2 991 region box near 3.0 attempt 500",
+        "fix move all nve", "timestep 0.001", "run 40",
+    ]
+    rgpot = [
+        f"plugin load {PLUGIN}",
+        f"pair_style rgpot {CUT} mode {mode}",
+        f"pair_coeff * * LJ u0 {U0} psi {PSI} cutoff {CUT} Ar",
+    ]
+    got, ref = (ok(result) for result in run_cases(
+        tmp_path, [box + rgpot + fill, box + LJ_CUT + fill], nprocs=nprocs))
+    assert len(got["forces"]) == 36
+    assert max(map(abs, ref["forces"])) > 1e-4
+    assert abs(got["pe"] - ref["pe"]) < 1e-9
+    assert max_abs_diff(got["forces"], ref["forces"]) < 1e-9
+
+
+EMPTY_BOX = [
+    "units metal", "atom_modify map array", "boundary p p p",
+    "region box block 0 21 0 21 0 21",
+]
+
+
+def lj_mode(mode: str) -> list[str]:
+    return [
+        f"plugin load {PLUGIN}",
+        f"pair_style rgpot {CUT} mode {mode}",
+        f"pair_coeff * * LJ u0 {U0} psi {PSI} cutoff {CUT} Ar",
+    ]
+
+
+@pytest.mark.parametrize("nprocs", [1, 2], ids=["np1", "np2"])
+def test_atoms_that_fix_gcmc_takes_out(tmp_path, nprocs):
+    """For the energy without an atom the fix excludes it from all others, in
+    a group that it makes after the pair style starts."""
+    if nprocs > 1 and not MPIRUN:
+        pytest.skip("needs RGPOT_MPIRUN")
+    box = ["atom_style atomic"] + EMPTY_BOX + ["create_box 1 box", "mass * 39.948"]
+    end = THERMO + [
+        "fix gas all gcmc 5 40 40 1 5521 90 -0.05 0.5 full_energy",
+        "fix move all nve", "timestep 0.001", "neigh_modify delay 0 every 1 check yes",
+        "run 40", "reset_atoms id sort yes", "run 0",
+    ]
+    results = run_cases(tmp_path, [box + LJ_CUT + end] + [
+        box + lj_mode(mode) + end for mode in ("auto", "gather", "domain")], nprocs=nprocs)
+    if "MC package" in results[0].get("error", ""):
+        pytest.skip("needs a LAMMPS with the MC package")
+    ref, *others = (ok(result) for result in results)
+    assert len(ref["forces"]) > 60
+    for got in others:
+        assert len(got["forces"]) == len(ref["forces"])
+        assert abs(got["pe"] - ref["pe"]) < 1e-9
+        assert max_abs_diff(got["forces"], ref["forces"]) < 1e-9
+
+
+@pytest.mark.parametrize("rule", ["special_bonds", "exclude"])
+def test_molecules_that_a_fix_adds(tmp_path, rule):
+    """The box has no bond and no molecule yet when the pair style starts."""
+    (tmp_path / "pair.mol").write_text("""a bonded pair
+
+2 atoms
+1 bonds
+
+Coords
+
+1 0.0 0.0 0.0
+2 1.1 0.0 0.0
+
+Types
+
+1 1
+2 1
+
+Bonds
+
+1 1 1 2
+
+Special Bond Counts
+
+1 1 0 0
+2 1 0 0
+
+Special Bonds
+
+1 2
+2 1
+""")
+    box = ["atom_style molecular"] + EMPTY_BOX + [
+        "create_box 1 box bond/types 1 extra/bond/per/atom 2 extra/special/per/atom 4",
+        "mass * 39.948", f"molecule pair {tmp_path / 'pair.mol'}",
+        "bond_style harmonic", "bond_coeff 1 10.0 1.1",
+    ]
+    if rule == "exclude":
+        box += ["special_bonds lj/coul 1 1 1", "neigh_modify exclude molecule/intra all"]
+        why = "neigh_modify exclude leaves out pairs of its atoms"
+    else:
+        why = "special_bonds leaves out bonded pairs of its atoms"
+    end = THERMO + [
+        "fix fill all deposit 6 0 2 991 mol pair region box near 4.0 attempt 500",
+        "fix move all nve", "timestep 0.001", "run 20",
+    ]
+    ref, got, gather = run_cases(
+        tmp_path, [box + pair + end for pair in (LJ_CUT, lj_mode("auto"), lj_mode("gather"))])
+    if "atom style" in ref.get("error", "").lower():
+        pytest.skip("needs a LAMMPS with the MOLECULE package")
+    assert len(ok(ref)["forces"]) == 36
+    assert abs(ok(got)["pe"] - ref["pe"]) < 1e-9
+    assert max_abs_diff(got["forces"], ref["forces"]) < 1e-9
+    assert (f"pair_style rgpot cannot evaluate the whole box, because {why}; use mode auto or "
+            "domain") in gather["error"]

@@ -105,7 +105,7 @@ ensure_torch_prefix() {
 set_engine_rpath() {
   local so="$1" maj="$2"
   local peer='$ORIGIN/../../../'
-  local rpath="\$ORIGIN:${peer}torch/lib:${peer}metatensor/lib:${peer}vesin/lib"
+  local rpath="\$ORIGIN:${peer}torch/lib:${peer}metatensor/lib"
   rpath+=":${peer}metatensor_torch/torch-${maj}/lib"
   rpath+=":${peer}metatomic/torch/torch-${maj}/lib"
   rpath+=":${peer}metatensor/torch/torch-${maj}/lib"

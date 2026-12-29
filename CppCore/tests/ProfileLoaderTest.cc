@@ -10,10 +10,14 @@
 #include <kj/array.h>
 
 #include <cctype>
+#include <chrono>
 #include <cstdlib>
+#include <filesystem>
 #include <string>
+#include <system_error>
 #include <vector>
 
+#include "released_peers.hpp"
 #include "rgpot/abi/Compat.hpp"
 #include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
@@ -101,6 +105,40 @@ private:
                                             "RGPOT_CPMDC_ENGINE"};
   bool had_[2] = {false, false};
   std::string old_[2];
+};
+
+// Two copies of one engine, reached through a symlink that the test
+// retargets while the first ProfileLoader is still alive.
+struct EngineLink {
+  std::filesystem::path path;
+
+  EngineLink() {
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch();
+    path = std::filesystem::temp_directory_path() /
+           ("rgpot_profile_link_" + std::to_string(stamp.count()));
+    std::filesystem::create_directories(path);
+  }
+  ~EngineLink() {
+    std::error_code ignored;
+    std::filesystem::remove_all(path, ignored);
+  }
+  EngineLink(const EngineLink &) = delete;
+  EngineLink &operator=(const EngineLink &) = delete;
+
+  std::string copy_as(const std::string &name,
+                      const std::string &source) const {
+    const auto at = path / name;
+    std::filesystem::copy_file(source, at);
+    return at.string();
+  }
+
+  std::string link(const std::string &name, const std::string &target) const {
+    const auto at = path / name;
+    std::error_code ignored;
+    std::filesystem::remove(at, ignored);
+    std::filesystem::create_symlink(target, at);
+    return at.string();
+  }
 };
 
 } // namespace
@@ -239,6 +277,32 @@ TEST_CASE("ProfileLoader rejects a library missing the profile symbols",
                     std::runtime_error);
 }
 
+TEST_CASE("ProfileLoader open_candidates follows a retargeted link",
+          "[abi][profile]") {
+  // NWChem and CPMD open through ProfileLoader::open_candidates. held stays
+  // alive across the retarget, so the first mapping is still resident.
+  EngineLink dir;
+  const std::string first = dir.copy_as("first.so", fake_engine_path());
+  const std::string second = dir.copy_as("second.so", fake_engine_path());
+  const std::string moving = dir.link("moving.so", first);
+
+  rgpot::abi::ProfileLoader held;
+  std::string err;
+  REQUIRE(held.open_candidates("cpmdc", {moving}, &err));
+  REQUIRE(held.version != nullptr);
+  const void *const held_handle = held.lib().native_handle();
+  REQUIRE(held_handle != nullptr);
+
+  dir.link("moving.so", second);
+  rgpot::abi::ProfileLoader moved;
+  REQUIRE(moved.open_candidates("cpmdc", {moving}, &err));
+  REQUIRE(moved.lib().native_handle() != held_handle);
+  REQUIRE(moved.loaded_path() ==
+          std::filesystem::canonical(second).string());
+  REQUIRE(held.lib().native_handle() == held_handle);
+  REQUIRE(std::string(held.version()) == std::string(moved.version()));
+}
+
 namespace {
 
 // Capabilities builder with the host's own compatibility fields plus the
@@ -286,16 +350,12 @@ TEST_CASE("Capabilities handshake rejection matrix",
       {"major", verdict([](B c) { c.setProtocolMajor(2); }), "protocol major"},
       {"schema", verdict([](B c) { c.setSchemaId("0xdeadbeef"); }),
        "schema id"},
-      {"bridge major", verdict([](B c) { c.setBridgeAbiMajor(2); }),
-       "bridge ABI major"},
-      {"bridge minor", verdict([](B c) { c.setBridgeAbiMinor(9); }),
-       "bridge ABI minor"},
-      {"layout", verdict([](B c) { c.setBridgeLayout(7); }), "objective layout"},
-      {"features", verdict([](B c) { c.setBridgeFeatures(1ULL << 40); }),
-       "bridge features"},
       {"dlpack major", verdict([](B c) { c.setDlpackMajor(2); }),
        "DLPack major"},
-      {"dlpack minor", verdict([](B c) { c.setDlpackMinor(9); }),
+      {"dlpack minor", verdict([](B c) {
+         c.setDlpackMajor(1);
+         c.setDlpackMinor(9);
+       }),
        "DLPack minor"},
       {"operation", verdict([](B c) { c.initOperations(1).set(0, ::Capabilities::Operation::ENERGY); }),
        "operation"},
@@ -315,6 +375,27 @@ TEST_CASE("Capabilities handshake rejection matrix",
   REQUIRE(rgpot::abi::force_input_expectation(false).protocol_minor_min == 0);
   REQUIRE(rgpot::abi::force_input_expectation(true).protocol_minor_min ==
           rgpot::abi::kOrbitalKeyIntroducedMinor);
+}
+
+TEST_CASE("Capabilities handshake does not compare the eindir bridge",
+          "[abi][profile][compat]") {
+  using B = ::Capabilities::Builder;
+  REQUIRE(verdict([](B c) { rgpot::tests::stateReleasedBridge(c); }).empty());
+  REQUIRE(verdict([](B c) {
+            c.setBridgeAbiMajor(2);
+            c.setBridgeAbiMinor(9);
+            c.setBridgeLayout(7);
+            c.setBridgeFeatures(1ULL << 40);
+          }).empty());
+}
+
+TEST_CASE("This build states no eindir or DLPack revision",
+          "[abi][profile][compat]") {
+  ::capnp::MallocMessageBuilder msg;
+  auto caps = msg.initRoot<::Capabilities>();
+  rgpot::abi::fill_compatibility(caps);
+  REQUIRE(rgpot::tests::statedRevisions(caps.asReader()) ==
+          std::vector<std::uint64_t>(6));
 }
 
 TEST_CASE("Protocol minor 2 adds the stress request and minor 1 peers still load",
@@ -435,6 +516,22 @@ private:
   bool other_family_;
 };
 
+// Answers what a server of rgpot 4.0.0 answered.
+class ReleasedServer final : public Potential::Server {
+public:
+  kj::Promise<void> getCapabilities(GetCapabilitiesContext context) override {
+    const auto words = rgpot::tests::server400Message();
+    ::capnp::FlatArrayMessageReader message(
+        kj::arrayPtr(words.data(), words.size()));
+    const auto caps = message.getRoot<::Capabilities>();
+    REQUIRE(std::string(caps.getBackendVersion().cStr()) == "4.0.0");
+    REQUIRE(rgpot::tests::statedRevisions(caps) ==
+            std::vector<std::uint64_t>{1, 0, 1, 3, 1, 0});
+    context.getResults().setCapabilities(caps);
+    return kj::READY_NOW;
+  }
+};
+
 template <typename Server> std::string server_verdict(Server server) {
   capnp::EzRpcServer rpc_server(kj::heap<Server>(std::move(server)),
                                 "127.0.0.1", 0);
@@ -450,6 +547,11 @@ template <typename Server> std::string server_verdict(Server server) {
 TEST_CASE("check_server accepts a server that reports compatible capabilities",
           "[abi][compat][rpc]") {
   REQUIRE(server_verdict(CapabilitiesServer()).empty());
+}
+
+TEST_CASE("check_server accepts a server of rgpot 4.0.0",
+          "[abi][compat][rpc]") {
+  REQUIRE(server_verdict(ReleasedServer()).empty());
 }
 
 TEST_CASE("check_server refuses a server without getCapabilities and names it",

@@ -8,7 +8,7 @@ A refused input exits the process, so those cases run in a subprocess.
 
 Environment: RGPOT_GROMACS_DROPIN (the library), RGPOT_EVAL (rgpot-eval),
 and optionally RGPOT_CLASSICAL_ENGINE with RGPOT_CAPNP_SCHEMA for the
-engine route.
+engine route. RGPOT_CC is the C compiler Meson used.
 """
 
 from __future__ import annotations
@@ -31,6 +31,23 @@ EVAL = os.environ.get("RGPOT_EVAL", "")
 ENGINE = os.environ.get("RGPOT_CLASSICAL_ENGINE", "")
 SCHEMA = os.environ.get("RGPOT_CAPNP_SCHEMA", "")
 STUB_ENGINE = os.environ.get("RGPOT_ENGINE_STUB", "")
+
+
+def _c_compiler() -> str | None:
+    """The C compiler Meson used, then the usual names."""
+    for name in (
+        os.environ.get("RGPOT_CC", ""),
+        os.environ.get("CC", ""),
+        "cc",
+        "gcc",
+        "x86_64-conda-linux-gnu-cc",
+    ):
+        if not name:
+            continue
+        found = shutil.which(name.split()[0])
+        if found:
+            return found
+    return None
 
 pytestmark = pytest.mark.skipif(not (LIB and EVAL),
                                 reason="needs RGPOT_GROMACS_DROPIN and RGPOT_EVAL")
@@ -207,6 +224,88 @@ def test_cell_none_makes_a_split_cluster_whole(tmp_path):
         assert_close(e, f, e_ref, f_ref, rel=1e-11)
 
 
+def test_cell_none_takes_the_nearest_image_in_a_slanted_box(tmp_path):
+    # Fractions (0.47, 0.43, 0.43) round to zero, so rounding alone keeps the
+    # atoms 1.09 nm apart. One image is 0.65 nm away.
+    box = np.array([[1.0, 0.0, 0.0], [0.5, 0.87, 0.0], [0.5, 0.29, 0.82]])
+    far = np.array([0.90, 0.50, 0.35])
+    grid = np.array([[i, j, k] for i in range(-3, 4) for j in range(-3, 4) for k in range(-3, 4)])
+    x = np.array([[0.1, 0.1, 0.1], [0.1, 0.1, 0.1] + far])
+    images = x[1] + grid @ box
+    whole = np.array([x[0], images[np.argmin(np.linalg.norm(images - x[0], axis=1))]])
+    assert np.linalg.norm(whole[1] - whole[0]) < 0.66 < 1.08 < np.linalg.norm(far)
+    shim = Shim(write_input(tmp_path, "    POTENTIAL LJ\n    OPTIONS u0 0.0104 psi 3.4 cutoff 8.0\n"
+                            "    CELL NONE", ["Ar"] * 2, x), tmp_path / "out.log")
+    e, f = shim.step(x, box)
+    shim.close()
+    assert_close(e, f, *reference(LJ, ["Ar"] * 2, whole + 5.0, np.eye(3) * 10.0), rel=1e-11)
+
+
+@pytest.mark.parametrize("order", ["along", "shuffled"])
+def test_cell_none_keeps_a_chain_longer_than_half_the_box_whole(tmp_path, order):
+    """4.1 nm of atoms 0.37 nm apart in GROMACS' rhombic dodecahedron of 5 nm."""
+    a = 5.0
+    box = np.array([[a, 0.0, 0.0], [0.0, a, 0.0], [a / 2, a / 2, a / np.sqrt(2)]])
+    chain = np.array([[0.37 * i, 0.02 * (i % 2), 0.01 * (i % 3)] for i in range(12)])
+    if order == "shuffled":
+        chain = chain[np.random.default_rng(5).permutation(len(chain))]
+    symbols = ["Ar"] * len(chain)
+    shim = Shim(write_input(tmp_path, "    POTENTIAL LJ\n    OPTIONS u0 0.0104 psi 3.4 cutoff 8.0\n"
+                            "    CELL NONE", symbols, chain), tmp_path / "out.log")
+    steps = [(xs, *shim.step(dc.wrap(xs, box), box)) for xs in (chain, chain + 0.01)]
+    shim.close()
+    for xs, e, f in steps:
+        e_ref, f_ref = reference(LJ, symbols, xs + 5.0, np.eye(3) * 15.0)
+        assert_close(e, f, e_ref, f_ref, rel=1e-11)
+
+
+def _separate_frames(count: int, side: float):
+    """Clusters of 13 atoms with nothing in common, each somewhere in a box."""
+    rng = np.random.default_rng(2)
+    for _ in range(count):
+        cluster = [np.zeros(3)]
+        while len(cluster) < 13:
+            trial = rng.uniform(-0.5, 0.5, 3)
+            if min(np.linalg.norm(trial - c) for c in cluster) > 0.36:
+                cluster.append(trial)
+        yield np.array(cluster) + rng.uniform(0.0, side, 3)
+
+
+def test_cell_none_makes_frames_far_apart_whole(tmp_path):
+    """The frames of mdrun -rerun need not follow from one another."""
+    box = np.array([[3.0, 0.0, 0.0], [0.5, 3.0, 0.0], [-0.7, 0.9, 2.8]])
+    frames = list(_separate_frames(12, 3.0))
+    symbols = ["Ar"] * 13
+    shim = Shim(write_input(tmp_path, "    POTENTIAL LJ\n    OPTIONS u0 0.0104 psi 3.4 cutoff 8.0\n"
+                            "    CELL NONE", symbols, frames[0]), tmp_path / "out.log")
+    results = [shim.step(dc.wrap(x, box), box) for x in frames]
+    shim.close()
+    for x, (e, f) in zip(frames, results):
+        e_ref, f_ref = reference(LJ, symbols, x - x[0] + 5.0, np.eye(3) * 15.0)
+        assert_close(e, f, e_ref, f_ref, rel=1e-11)
+
+
+@pytest.mark.parametrize("layout", ["2025", "2026"])
+def test_cell_xy_is_open_along_z(tmp_path, layout):
+    """A slab that fills a box whose images along z would otherwise touch."""
+    x, box = dc.fcc(0.53, 3, jiggle=0.01, tilt=(0.3, 0.0, 0.0))
+    symbols = ["Ar"] * len(x)
+    tall = box.copy()
+    tall[2, 2] = 12.0
+    energies = {}
+    for cell in ("XY", "PERIODIC"):
+        shim = Shim(write_input(tmp_path / cell, "    POTENTIAL LJ\n    OPTIONS u0 0.0104 psi 3.4 "
+                                f"cutoff 8.0\n    CELL {cell}", symbols, x),
+                    tmp_path / f"{cell}.log")
+        # Atoms can come in any image along x and y.
+        energies[cell] = shim.step(x + box[0] - 2 * box[1], box, layout)
+        shim.close()
+    # The slab leaves the wrap of the reference alone.
+    e_ref, f_ref = reference(LJ, symbols, x + [0.0, 0.0, 4.0], tall)
+    assert_close(*energies["XY"], e_ref, f_ref, rel=1e-11)
+    assert energies["PERIODIC"][0] < e_ref - 10.0, "the images along z do not touch"
+
+
 def test_conversion_factors_match_gromacs():
     # GROMACS turns the Hartree back into kJ/mol with c_hartree2Kj * c_avogadro;
     # the library must hand back exactly the eV times rgpot's kJ/mol per eV.
@@ -235,9 +334,12 @@ def test_engine_route_matches_the_engine(tmp_path):
     assert_close(e, f, e_ref * dc.KJ_PER_EV, f_ref * dc.KJ_PER_EV * 10)
 
 
-def _bare_engine(path: Path, *, refuses_charge_spin: bool = False) -> Path:
-    """An engine library with no setter, or one that rejects charge/spin."""
-    cc = shutil.which("cc") or shutil.which("gcc")
+def _bare_engine(path: Path, *, refuses_charge_spin: bool = False, answer: str = "") -> Path:
+    """An engine library with no setter, or one that rejects charge/spin.
+
+    ``answer`` is C code that runs in rgpot_engine_force.
+    """
+    cc = _c_compiler()
     if cc is None:
         pytest.skip("needs a C compiler")
     src = path.parent / "bare_engine.c"
@@ -271,6 +373,7 @@ def _bare_engine(path: Path, *, refuses_charge_spin: bool = False) -> Path:
         "                       void *transform_user) {\n"
         "  (void)pot; (void)n_atoms; (void)positions; (void)atomic_nrs; (void)forces;\n"
         "  (void)energy; (void)variance; (void)box; (void)transform; (void)transform_user;\n"
+        f"  {answer}\n"
         "  return 0;\n"
         "}\n"
         + refusal
@@ -287,6 +390,15 @@ def test_engine_without_charge_spin_refuses_a_nondefault_charge(tmp_path):
     why = refused(tmp_path, f"    ENGINE {so}", charge=-1)
     assert "CHARGE 0 and MULTIPLICITY 1" in why
     assert "takes no charge or spin" in why
+
+
+@pytest.mark.parametrize("answer, why", [
+    ("*energy = 0.0 / 0.0;", "the energy is not finite"),
+    ("*energy = -1.0; forces[3 * n_atoms - 1] = 0.0 / 0.0;", "the forces are not finite"),
+])
+def test_an_engine_that_succeeds_without_finite_numbers_stops_the_run(tmp_path, answer, why):
+    so = _bare_engine(tmp_path / "libnan_engine.so", answer=answer)
+    assert f"({so}): {why}" in refused(tmp_path, f"    ENGINE {so}")
 
 
 def test_engine_spin_validation_failure_reports_the_backend_reason(tmp_path):
@@ -346,7 +458,7 @@ def _named_engine(path: Path) -> Path:
 
     Like the real engines, it refuses a spin below 1 unless it is named uma.
     """
-    cc = shutil.which("cc") or shutil.which("gcc")
+    cc = _c_compiler()
     if cc is None:
         pytest.skip("needs a C compiler")
     src = path.parent / "named_engine.c"
@@ -558,7 +670,7 @@ def refused(tmp_path: Path, rgpot: str | None, *, charges=None, charge=0, multip
     ("    OPTIONS u0 1", "exactly one of POTENTIAL and ENGINE"),
     ("    POTENTIAL LJ\n    CONFIG params.bin", "CONFIG belongs to ENGINE"),
     ("    ENGINE libnope_engine.so", "cannot open ENGINE libnope_engine.so"),
-    ("    POTENTIAL LJ\n    CELL SOMETIMES", "CELL is PERIODIC or NONE"),
+    ("    POTENTIAL LJ\n    CELL SOMETIMES", "CELL is PERIODIC, XY or NONE"),
     ("    POTENTIAL LJ\n    EMBEDDING ELECTROSTATIC", "EMBEDDING ELECTROSTATIC is not implemented"),
     ("    POTENTIAL LJ\n    POTENTIAL Morse", "POTENTIAL is given twice"),
     ("    POTENTIAL LJ\n    SPEED fast", "unknown &RGPOT keyword SPEED"),

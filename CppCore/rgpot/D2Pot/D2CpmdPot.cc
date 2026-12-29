@@ -5,6 +5,8 @@
 
 #include "rgpot/D2Pot/D2Cell.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/ClosedInput.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -417,7 +419,11 @@ D2CpmdPot::D2CpmdPot(D2CpmdConfig cfg) : Potential(PotType::D2Cpmd), cfg_(cfg) {
   }
 }
 
-void D2CpmdPot::forceImpl(const ForceInput &in, ForceOut *out) const {
+void D2CpmdPot::forceImpl(const ForceInput &given, ForceOut *out) const {
+  // Only the nearest image counts, and across a closed row that is the atom
+  // itself at any range.
+  const nlist::ClosedInput closed(given, 0.0);
+  const ForceInput &in = closed.get();
   using units::HARTREE_TO_EV;
   StressAccumulator stress(in, out);
   const double force_scale = HARTREE_TO_EV / kCpmdBohr;
@@ -431,12 +437,15 @@ void D2CpmdPot::forceImpl(const ForceInput &in, ForceOut *out) const {
                                   std::to_string(in.atmnrs[i]));
     }
   }
+  requireFinitePositions(in, "CPMD's D2");
   std::vector<double> x(3 * n);
   for (std::size_t k = 0; k < 3 * n; ++k) {
     x[k] = in.pos[k] * kCpmdFbohr;
   }
   const d2::detail::Cell cell = d2::detail::Cell::from_box(in.box, kCpmdBohr);
   const Fold fold = select_fold(cell, cfg_.symmetry);
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, cell.periodic ? in.box : nullptr,
+                              "CPMD's D2: the force is undefined for coincident atoms");
   const double rpow_max = 1.0 / cfg_.vdweps;
 
   std::vector<double> f(3 * n, 0.0);

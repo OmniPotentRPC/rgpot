@@ -41,11 +41,17 @@ D2Pot = _core.D2Pot
 D2CpmdPot = _core.D2CpmdPot
 SumPot = _core.SumPot
 MullerBrownPot = _core.MullerBrownPot
+QSCPot = _core.QSCPot
 NumericalError = _core.NumericalError
 atomic_number = _core.atomic_number
 unit_conversion_factor = _core.unit_conversion_factor
 evaluate_lj = _core.evaluate_lj
 neighbor_list = _core.neighbor_list
+XTBDlopen = _core.XTBDlopen
+SccNotConverged = _core.SccNotConverged
+EVAL_SCC_RESCUED = _core.EVAL_SCC_RESCUED
+EVAL_SCC_RETRIED = _core.EVAL_SCC_RETRIED
+EVAL_CACHED = _core.EVAL_CACHED
 has_cache = _core.has_cache
 has_dftd3 = _core.has_dftd3
 has_dftd4 = _core.has_dftd4
@@ -220,6 +226,7 @@ __all__ = [
     "D2CpmdPot",
     "SumPot",
     "MullerBrownPot",
+    "QSCPot",
     "LammpsPot",
     "GromacsPot",
     "OpenMMPot",
@@ -248,6 +255,11 @@ __all__ = [
     "WaterHPot",
     "evaluate_lj",
     "neighbor_list",
+    "XTBDlopen",
+    "SccNotConverged",
+    "EVAL_SCC_RESCUED",
+    "EVAL_SCC_RETRIED",
+    "EVAL_CACHED",
     "evaluate_metatomic",
     "evaluate_metatomic_dlopen",
     "default_metatomic_engine_path",

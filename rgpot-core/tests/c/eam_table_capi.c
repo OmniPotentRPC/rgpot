@@ -2,8 +2,8 @@
  * Copyright 2023--present rgpot developers
  *
  * The C ABI of rgpot_potential_new_eam_table, called as a host calls it: a
- * copper vacancy cell evaluated against LAMMPS, and every refusal of the
- * constructor.
+ * copper vacancy cell evaluated against LAMMPS, a cell shorter than twice
+ * the cutoff, and every refusal of the constructor.
  *
  * argv[1] is CppCore/tests/data/eam_table. cu_u3_vacancy.ref holds the
  * LAMMPS 22 Jul 2025 run (pair_style eam on Cu_u3.eam) of 107 copper atoms
@@ -136,24 +136,33 @@ static void check_vacancy(const char *table, int format, Reference *ref) {
   rgpot_potential_free(pot);
 }
 
-static void check_small_cell_is_refused(const char *table, Reference *ref) {
+static void check_small_cell_sums_images(const char *table, Reference *ref) {
   struct rgpot_potential_t *pot =
       rgpot_potential_new_eam_table(table, RGPOT_EAM_TABLE_FUNCFL, true);
   double cell[9] = {8.0, 0.0, 0.0, 0.0, 8.0, 0.0, 0.0, 0.0, 8.0};
   struct rgpot_force_input_t input;
   struct rgpot_force_out_t output = rgpot_force_out_create();
   enum rgpot_status_t status;
+  const double *forces;
+  size_t k;
   CHECK(pot != NULL, "constructor failed: %s", rgpot_last_error());
   if (pot == NULL) {
     return;
   }
   input = rgpot_force_input_create(ref->n, ref->positions, ref->numbers, cell);
   status = rgpot_potential_calculate(pot, &input, &output);
-  CHECK(status == RGPOT_INVALID_PARAMETER, "a small cell returned %d",
-        (int)status);
-  CHECK(output.forces == NULL, "a refused calculation left forces behind");
-  CHECK(strstr(rgpot_last_error(), "half a face spacing") != NULL,
-        "message was: %s", rgpot_last_error());
+  CHECK(status == RGPOT_SUCCESS, "a small cell returned %d: %s", (int)status,
+        rgpot_last_error());
+  CHECK(output.forces != NULL, "a small cell left no forces");
+  if (status == RGPOT_SUCCESS && output.forces != NULL) {
+    forces = (const double *)rgpot_tensor_data(output.forces);
+    CHECK(isfinite(output.energy), "energy %g", output.energy);
+    CHECK(output.energy != ref->energy, "the short cell repeated the vacancy energy");
+    for (k = 0; k < 3 * ref->n; ++k) {
+      CHECK(isfinite(forces[k]), "force %zu is %g", k, forces[k]);
+    }
+    rgpot_tensor_free(output.forces);
+  }
   rgpot_force_input_free(&input);
   rgpot_potential_free(pot);
 }
@@ -202,7 +211,7 @@ int main(int argc, char **argv) {
 
   check_vacancy(table, RGPOT_EAM_TABLE_FUNCFL, &ref);
   check_vacancy(table, RGPOT_EAM_TABLE_AUTO, &ref);
-  check_small_cell_is_refused(table, &ref);
+  check_small_cell_sums_images(table, &ref);
 
   check_refused("null path", NULL, RGPOT_EAM_TABLE_FUNCFL, "path is NULL");
   check_refused("empty path", "", RGPOT_EAM_TABLE_FUNCFL, "path is empty");

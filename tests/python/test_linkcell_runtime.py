@@ -140,6 +140,7 @@ _SOURCES = (
     "setLinkcellLibrary",
     "RGPOT_LINKCELL_LIBRARY",
     "beside librgpot",
+    "installed with rgpot",
 )
 
 

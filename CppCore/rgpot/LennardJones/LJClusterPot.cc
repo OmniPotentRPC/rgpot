@@ -21,12 +21,16 @@
 #include "rgpot/LennardJones/LJClusterKernel.hpp"
 #include "rgpot/LennardJones/LJPair.hpp"
 #include "rgpot/PairEval.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/nlist/PairSum.hpp"
 #include "rgpot/stress.hpp"
 
 namespace rgpot {
 namespace {
+
+constexpr const char *kCoincident =
+    "LJClusterPot force is undefined for coincident atoms";
 
 /// Cartesian pair virial of the direct all-pairs kernel. The cutoff test
 /// and the unswitched force scale match lj_cluster_direct. The shift is a
@@ -107,6 +111,7 @@ void LJClusterPot::forcePerAtom(const ForceInput &in, ForceOut *out,
 
 void LJClusterPot::compute(const ForceInput &in, ForceOut *out,
                            const PerAtomOut *atoms) const {
+  requireFinitePositions(in, "LJClusterPot");
   const auto N = static_cast<long>(in.nAtoms);
   const double *R = in.pos;
   double *F = out->F;
@@ -154,11 +159,16 @@ void LJClusterPot::compute(const ForceInput &in, ForceOut *out,
   // The direct walk is the shifted pair term, so a quintic switch stays
   // on the cell walk. A stream never takes the direct walk: that walk
   // is an all-pairs kernel, and a stream has to stay on the shared cells.
+  // It reads no list, and at every size of pair_loop_bench it is faster
+  // than the held list, which has the same pairs.
   if (!switched && mode_ != nlist::Mode::Stream && atoms == nullptr &&
       ((ex * ex + ey * ey) + ez * ez <= cutoff * cutoff)) {
     double energyAcc = 0.0;
     lj_cluster_direct(R, static_cast<std::size_t>(N), cutoff, u0, psi, cuttOffU,
                       F, &energyAcc);
+    if (!std::isfinite(energyAcc)) {
+      nlist::requireSeparateAtoms(R, static_cast<std::size_t>(N), nullptr, kCoincident);
+    }
     *U = energyAcc;
     retained_ = 0;
     if (stress.enabled()) {
@@ -185,7 +195,7 @@ void LJClusterPot::compute(const ForceInput &in, ForceOut *out,
   };
   nlist::sumPairs(neighbours_, static_cast<std::size_t>(N),
                   teamThreshold(kTeamMinAtoms), kTeamFrom, cutoff2,
-                  nlist::Overlap::Skip, term, F, *U, nullptr, atoms);
+                  kCoincident, term, F, *U, nullptr, atoms);
   if (stress.enabled()) {
     accumulateCellVirial(stress, neighbours_, N, cutoff2, params);
     stress.publish(in.box);

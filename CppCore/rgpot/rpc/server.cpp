@@ -5,17 +5,25 @@
  * @brief Implementation of the standalone Cap'n Proto potential server.
  *
  * This file implements a basic RPC server which exposes toy potentials over a
- * network interface. It utilizes the @c EzRpcServer for handling requests.
+ * network interface. A potential that may have several instances in one
+ * process computes several calls at once (CallsAtOnce.hpp). Every other one is
+ * served on the thread of @c main, one call at a time.
  */
 
 #include <algorithm>
+#include <charconv>
+#include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <functional>
 #include <optional>
 #include <sstream>
+#include <thread>
 #include <vector>
 
-#include <capnp/ez-rpc.h>
 #include <capnp/message.h>
+#include <capnp/rpc-twoparty.h>
+#include <kj/async-io.h>
 #include <kj/debug.h>
 
 #ifdef RGPOT_POTSERV_MPI
@@ -62,10 +70,11 @@ class MpiPefSession;
 #include "rgpot/CP2KPot/CP2KPot.hpp"
 #endif
 #include "rgpot/CPMDPot/CPMDPot.hpp"
+#include "rgpot/GPRPot/GPRPot.hpp"
 #include "rgpot/LennardJones/LJClusterPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
-#include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/Models/ModelPots.hpp"
+#include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/NWChemPot/NWChemPot.hpp"
 #include "rgpot/Potential.hpp"
 #ifdef RGPOT_HAS_QMC
@@ -73,35 +82,49 @@ class MpiPefSession;
 #include "rgpot/rpc/QmcpackConfigure.hpp"
 #endif
 #include "rgpot/Buckingham/BuckinghamPot.hpp"
+#include "rgpot/QSC/QSCPot.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/ZBL/ZBLPot.hpp"
 #ifdef RGPOT_HAS_CBE
 #include "rgpot/CBEPot/CBEPot.hpp"
 #endif
 #include "rgpot/abi/Handshake.hpp"
+#include "rgpot/detail/EngineNote.hpp"
 #ifdef RGPOT_HAS_IPI
 #include "rgpot/IPIPot/IPIPot.hpp"
 #endif
+#include "rgpot/rpc/CallsAtOnce.hpp"
 #include "rgpot/rpc/CompositeConfigure.hpp"
+#include "rgpot/rpc/GprConfigure.hpp"
+#include "rgpot/rpc/LJConfigure.hpp"
 #include "rgpot/rpc/MorseConfigure.hpp"
 #include "rgpot/rpc/MullerBrownConfigure.hpp"
+#include "rgpot/rpc/OpenAxisPolicy.hpp"
 #include "rgpot/rpc/PotentialConfigArm.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 #include "rgpot/types/adapters/capnp/capnp_adapter.hpp"
 #include "rgpot/units.hpp"
 
+#ifdef RGPOT_HAS_CP2K
+#define RGPOT_OWN_ARM_CP2K "CP2K, "
+#else
+#define RGPOT_OWN_ARM_CP2K ""
+#endif
+#ifdef RGPOT_HAS_QMC
+#define RGPOT_OWN_ARM_QMC "QMCPACK, "
+#else
+#define RGPOT_OWN_ARM_QMC ""
+#endif
 #ifdef RGPOT_HAS_DFTD4
 #define RGPOT_OWN_ARM_TAIL "D2, D2Cpmd and D4"
 #else
 #define RGPOT_OWN_ARM_TAIL "D2 and D2Cpmd"
 #endif
-#ifdef RGPOT_HAS_CP2K
 constexpr const char *kOwnArmBackends =
-    "NWChem, CPMD, CP2K, Morse, Composite, MullerBrown, " RGPOT_OWN_ARM_TAIL;
-#else
-constexpr const char *kOwnArmBackends =
-    "NWChem, CPMD, Morse, Composite, MullerBrown, " RGPOT_OWN_ARM_TAIL;
-#endif
+    "NWChem, CPMD, " RGPOT_OWN_ARM_CP2K "LJ, LJCluster, Morse, Composite, "
+    "MullerBrown, " RGPOT_OWN_ARM_QMC "GPR, " RGPOT_OWN_ARM_TAIL;
+#undef RGPOT_OWN_ARM_CP2K
+#undef RGPOT_OWN_ARM_QMC
 #undef RGPOT_OWN_ARM_TAIL
 #ifdef RGPOT_POTSERV_MPI
 #ifdef RGPOT_HAS_CP2K
@@ -126,6 +149,11 @@ private:
   rgpot::NWChemPot *m_nwchem = nullptr;
   /// Optional typed handle when backend is CPMD (for configure()).
   rgpot::CPMDPot *m_cpmd = nullptr;
+  /// Set when the backend is LJPot; configure() replaces the pot it names.
+  rgpot::LJPot *m_lj = nullptr;
+  /// Set when the backend is LJClusterPot; configure() replaces the pot it
+  /// names.
+  rgpot::LJClusterPot *m_ljcluster = nullptr;
   /// Set when the backend is Morse; configure() replaces the pot it names.
   rgpot::MorsePot *m_morse = nullptr;
   /// Set when the backend is Composite; configure() replaces the sum.
@@ -136,6 +164,9 @@ private:
   rgpot::D2CpmdPot *m_d2cpmd = nullptr;
   /// Set when the backend is Muller-Brown; configure() replaces the surface.
   rgpot::MullerBrownPot *m_muller_brown = nullptr;
+  /// Set when the backend is GPR; configure() replaces the model, and
+  /// calculate reports the standard deviation of the energy.
+  rgpot::GPRPot *m_gpr = nullptr;
 #ifdef RGPOT_HAS_DFTD4
   /// Set when the backend is D4; configure() replaces the pot.
   rgpot::D4Pot *m_d4 = nullptr;
@@ -163,11 +194,15 @@ public:
    */
   GenericPotImpl(std::unique_ptr<rgpot::PotentialBase> pot)
       : m_potential(std::move(pot)),
+        m_lj(dynamic_cast<rgpot::LJPot *>(m_potential.get())),
+        m_ljcluster(dynamic_cast<rgpot::LJClusterPot *>(m_potential.get())),
         m_morse(dynamic_cast<rgpot::MorsePot *>(m_potential.get())),
         m_sum(dynamic_cast<rgpot::SumPot *>(m_potential.get())),
         m_d2(dynamic_cast<rgpot::D2Pot *>(m_potential.get())),
         m_d2cpmd(dynamic_cast<rgpot::D2CpmdPot *>(m_potential.get())),
-        m_muller_brown(dynamic_cast<rgpot::MullerBrownPot *>(m_potential.get()))
+        m_muller_brown(
+            dynamic_cast<rgpot::MullerBrownPot *>(m_potential.get())),
+        m_gpr(dynamic_cast<rgpot::GPRPot *>(m_potential.get()))
 #ifdef RGPOT_HAS_DFTD4
         ,
         m_d4(dynamic_cast<rgpot::D4Pot *>(m_potential.get()))
@@ -217,6 +252,41 @@ private:
     return m_potential->caps().stress;
   }
 
+  /// The arm of a PotentialConfig that configure() applies to this backend.
+  std::optional<::PotentialConfig::Which> ownArm() const {
+    if (m_nwchem)
+      return ::PotentialConfig::NWCHEM;
+    if (m_cpmd)
+      return ::PotentialConfig::CPMD;
+#ifdef RGPOT_HAS_CP2K
+    if (m_cp2k)
+      return ::PotentialConfig::CP2K;
+#endif
+    if (m_lj || m_ljcluster)
+      return ::PotentialConfig::LJ;
+    if (m_morse)
+      return ::PotentialConfig::MORSE;
+    if (m_sum)
+      return ::PotentialConfig::COMPOSITE;
+    if (m_d2)
+      return ::PotentialConfig::D2;
+    if (m_d2cpmd)
+      return ::PotentialConfig::D2CPMD;
+#ifdef RGPOT_HAS_DFTD4
+    if (m_d4)
+      return ::PotentialConfig::D4;
+#endif
+    if (m_muller_brown)
+      return ::PotentialConfig::MULLER_BROWN;
+    if (m_gpr)
+      return ::PotentialConfig::GPR;
+#ifdef RGPOT_HAS_QMC
+    if (m_qmc)
+      return ::PotentialConfig::QMCPACK;
+#endif
+    return std::nullopt;
+  }
+
   /// A stochastic backend returns an energy with a standard error and no
   /// forces.
   bool energyOnly() const {
@@ -227,6 +297,44 @@ private:
 #endif
   }
 
+  /// The lists of a request, each fetched once.
+  ///
+  /// Every call of a list getter counts the whole list against the traversal
+  /// limit of the message, which is also the largest message this server
+  /// accepts. Reading each list from one getter call keeps the count at the
+  /// size of the message, so a request that gets in can be read to the end.
+  struct SentSystem {
+    std::size_t atoms;
+    capnp::List<double>::Reader positions;
+    capnp::List<int32_t>::Reader numbers;
+    capnp::List<double>::Reader box;
+  };
+
+  /// The lists of a request, which have the lengths that it needs. The Rust
+  /// server refuses the others in the same words.
+  static SentSystem checkedSystem(const ::ForceInput::Reader &fip) {
+    const auto positions = fip.getPos();
+    const auto numbers = fip.getAtmnrs();
+    const auto box = fip.getBox();
+    const std::size_t atoms = numbers.size();
+    KJ_REQUIRE(positions.size() == 3 * atoms,
+               kj::str("positions: expected ", 3 * atoms, " values for ", atoms,
+                       " atoms, got ", positions.size()));
+    KJ_REQUIRE(box.size() == 9,
+               kj::str("box: expected 9 values, got ", box.size()));
+    return {atoms, positions, numbers, box};
+  }
+
+  /// Tells the client what the engines said. The standard error of this
+  /// process shows each message once, and a client on another host never sees
+  /// it.
+  static void writeMessages(const rgpot::detail::EngineMessages &said,
+                            ::PotentialResult::Builder &result) {
+    if (!said.lines().empty()) {
+      result.setEngineMessage(said.lines().c_str());
+    }
+  }
+
   /// `requireStress` is set by calculateStress. A plain calculate call asks
   /// for stress through ForceInput.wantStress instead. Either way the
   /// stress is computed only on request and a request that cannot be served
@@ -234,13 +342,13 @@ private:
   template <typename Context>
   kj::Promise<void> calculateImpl(Context context, bool requireStress) {
     auto fip = context.getParams().getFip();
+    refuseUnreadFields(fip);
     const bool wantStress = requireStress || fip.getWantStress();
     KJ_REQUIRE(!wantStress || servesStress(),
                "the selected potential does not provide stress");
 
-    const size_t numAtoms = fip.getPos().size() / 3;
-
-    KJ_REQUIRE(fip.getAtmnrs().size() == numAtoms, "AtomNumbers size mismatch");
+    const SentSystem sent = checkedSystem(fip);
+    const size_t numAtoms = sent.atoms;
 
     // Unit conversion factors (caller units -> internal angstrom/eV)
     std::string lengthUnit = fip.getLengthUnit();
@@ -255,7 +363,7 @@ private:
     double force_to_caller = ev_to_caller * len_to_angstrom;
 
     rgpot::types::AtomMatrix nativePositions =
-        rgpot::types::adapt::capnp::convertPositionsFromCapnp(fip.getPos(),
+        rgpot::types::adapt::capnp::convertPositionsFromCapnp(sent.positions,
                                                               numAtoms);
     if (len_to_angstrom != 1.0) {
       for (size_t i = 0; i < numAtoms * 3; ++i) {
@@ -264,15 +372,19 @@ private:
     }
 
     std::vector<int> nativeAtomTypes =
-        rgpot::types::adapt::capnp::convertAtomNumbersFromCapnp(
-            fip.getAtmnrs());
+        rgpot::types::adapt::capnp::convertAtomNumbersFromCapnp(sent.numbers);
     std::array<std::array<double, 3>, 3> nativeBoxMatrix =
-        rgpot::types::adapt::capnp::convertBoxMatrixFromCapnp(fip.getBox());
+        rgpot::types::adapt::capnp::convertBoxMatrixFromCapnp(sent.box);
     if (len_to_angstrom != 1.0) {
       for (auto &row : nativeBoxMatrix)
         for (auto &val : row)
           val *= len_to_angstrom;
     }
+    const bool openedCell = rgpot::rpc::applyPeriodicFlags(
+        fip, *m_potential, numAtoms, nativePositions.data(),
+        nativeBoxMatrix[0].data());
+    KJ_REQUIRE(!wantStress || !openedCell,
+               "stress needs a system that repeats along all three box rows");
 
     const std::optional<std::int64_t> orbitalKey =
         fip.getHasOrbitalKey()
@@ -328,10 +440,12 @@ private:
           rgpot::ForceBatch{.nSystems = 1, .in = &in_native, .out = &out_native});
       return out_native;
     };
+    const rgpot::detail::EngineMessages said;
     out_native = evaluate();
 
     auto pres = context.getResults().initResult();
     pres.setEnergy(out_native.energy * ev_to_caller);
+    writeMessages(said, pres);
 
     if (energyOnly()) {
 #ifdef RGPOT_HAS_QMC
@@ -349,6 +463,12 @@ private:
       }
       for (size_t i = 0; i < numAtoms * 3; ++i) {
         forcesList.set(i, nativeForces[i]);
+      }
+      if (m_gpr) {
+        // Not for every backend: a Metatomic model may leave the scatter of
+        // its forces in the same field.
+        pres.setEnergyUncertainty(std::sqrt(out_native.variance) *
+                                  ev_to_caller);
       }
     }
 
@@ -378,6 +498,20 @@ private:
     return kj::READY_NOW;
   }
 
+  /// No backend reads the charge or the multiplicity of a single request, so
+  /// an answer would be that of the configured one. A potential without a
+  /// charge setting is neutral, so it does answer charge 0 and multiplicity 1.
+  void refuseUnreadFields(const ::ForceInput::Reader &fip) const {
+    const bool neutral = rgpot::hasNoChargeSetting(m_potential->getType());
+    KJ_REQUIRE(!fip.getHasCharge() || (neutral && fip.getCharge() == 0),
+               "a charge per request is not supported: set the charge in the "
+               "configuration");
+    KJ_REQUIRE(!fip.getHasMultiplicity() ||
+                   (neutral && fip.getMultiplicity() == 1),
+               "a multiplicity per request is not supported: set the "
+               "multiplicity in the configuration");
+  }
+
 public:
   /**
    * @brief Reports what this server speaks, so a client can refuse an
@@ -389,14 +523,19 @@ public:
     caps.setBackendVersion(RGPOT_BUILD_VERSION);
     caps.setAvailable(true);
     const bool hasHvp = m_potential->caps().analyticHvp;
+    const bool hasHessian = servesHessian();
     const bool hasStress = servesStress();
     const bool hasForces = !energyOnly();
     auto ops = caps.initOperations(1 + (hasForces ? 1u : 0u) +
+                                   (hasHessian ? 1u : 0u) +
                                    (hasHvp ? 1u : 0u) + (hasStress ? 1u : 0u));
     unsigned int opIdx = 0;
     ops.set(opIdx++, ::Capabilities::Operation::ENERGY);
     if (hasForces) {
       ops.set(opIdx++, ::Capabilities::Operation::FORCES);
+    }
+    if (hasHessian) {
+      ops.set(opIdx++, ::Capabilities::Operation::HESSIAN);
     }
     if (hasHvp) {
       ops.set(opIdx++, ::Capabilities::Operation::HESSIAN_VECTOR);
@@ -404,12 +543,16 @@ public:
     if (hasStress) {
       ops.set(opIdx++, ::Capabilities::Operation::STRESS);
     }
+    if (const auto arm = ownArm()) {
+      caps.initConfigKinds(1).set(0, rgpot::rpc::potentialConfigArm(*arm));
+    }
     caps.setEnergyStochastic(energyOnly());
     // The schema default is unknown, which is what an older server leaves
     // unset. This server classifies the potential it is serving.
     caps.setPeriodic(m_potential->caps().periodic
                          ? ::Capabilities::PeriodicSupport::SUPPORTED
                          : ::Capabilities::PeriodicSupport::UNSUPPORTED);
+    caps.setOpenAxes(rgpot::rpc::openAxisPolicy(*m_potential).support());
     rgpot::abi::fill_compatibility(caps);
     return kj::READY_NOW;
   }
@@ -435,41 +578,137 @@ public:
     return calculateImpl(kj::mv(context), true);
   }
 
+  /// A geometry of a second-derivative request in Angstrom, with the factor
+  /// that takes an energy in eV to the caller's unit.
+  struct NativeGeometry {
+    std::vector<double> positions;
+    std::vector<int> numbers;
+    std::array<double, 9> box{};
+    double lengthToAngstrom = 1.0;
+    double evToCaller = 1.0;
+
+    explicit NativeGeometry(::ForceInput::Reader fip) {
+      const SentSystem sent = checkedSystem(fip);
+      const std::size_t n = sent.atoms;
+      lengthToAngstrom = rgpot::units::unit_conversion_factor(
+          std::string(fip.getLengthUnit()), "angstrom");
+      evToCaller = rgpot::units::unit_conversion_factor(
+          "eV", std::string(fip.getEnergyUnit()));
+      positions.reserve(3 * n);
+      for (const double value : sent.positions)
+        positions.push_back(value * lengthToAngstrom);
+      numbers.reserve(n);
+      for (const int number : sent.numbers)
+        numbers.push_back(number);
+      for (std::size_t i = 0; i < box.size(); ++i)
+        box[i] = sent.box[i] * lengthToAngstrom;
+    }
+
+    [[nodiscard]] rgpot::ForceInput input() const {
+      return {numbers.size(), positions.data(), numbers.data(), box.data()};
+    }
+  };
+
+  /// The dense Hessian in eV/Angstrom^2, from the potential's own dense hook
+  /// or, without one, from one analytic product for each column.
+  std::vector<double> denseHessian(const NativeGeometry &geometry) {
+    const std::size_t dim = geometry.positions.size();
+    std::vector<double> matrix(dim * dim);
+#ifdef RGPOT_POTSERV_MPI
+    if (m_pef) {
+      try {
+        m_pef->hessian(geometry.positions, geometry.numbers, geometry.box,
+                       matrix);
+      } catch (const std::exception &error) {
+        throw KJ_EXCEPTION(FAILED, error.what());
+      }
+      return matrix;
+    }
+#endif
+    const rgpot::ForceInput input = geometry.input();
+    if (m_potential->caps().analyticHessian) {
+      m_potential->hessianImpl(input, matrix.data());
+      return matrix;
+    }
+    std::vector<double> direction(dim, 0.0), column(dim);
+    for (std::size_t col = 0; col < dim; ++col) {
+      direction[col] = 1.0;
+      m_potential->hessianVectorImpl(input, direction.data(), column.data());
+      direction[col] = 0.0;
+      for (std::size_t row = 0; row < dim; ++row)
+        matrix[row * dim + col] = column[row];
+    }
+    return matrix;
+  }
+
   kj::Promise<void> calculateHvp(CalculateHvpContext context) override {
     auto params = context.getParams();
-    auto fip = params.getFip();
     auto direction = params.getDirection();
-    const std::size_t n = fip.getPos().size() / 3;
-    KJ_REQUIRE(fip.getPos().size() == 3 * n, "position size mismatch");
-    KJ_REQUIRE(fip.getAtmnrs().size() == n, "atomic number size mismatch");
-    KJ_REQUIRE(fip.getBox().size() == 9, "box size mismatch");
-    KJ_REQUIRE(direction.size() == 3 * n, "direction size mismatch");
+    auto fip = params.getFip();
+    refuseUnreadFields(fip);
+    KJ_REQUIRE(!fip.getHasOrbitalKey(),
+               "orbitalKey is not supported for a Hessian-vector product");
+    NativeGeometry geometry(fip);
+    rgpot::rpc::applyPeriodicFlags(fip, *m_potential, geometry.numbers.size(),
+                                   geometry.positions.data(), geometry.box.data());
+    const std::size_t dim = geometry.positions.size();
+    KJ_REQUIRE(direction.size() == dim, "direction size mismatch");
     KJ_REQUIRE(m_potential->caps().analyticHvp,
                "potential has no analytic Hessian-vector product");
-    const double lengthToAngstrom = rgpot::units::unit_conversion_factor(
-        std::string(fip.getLengthUnit()), "angstrom");
-    const double evToCaller = rgpot::units::unit_conversion_factor(
-        "eV", std::string(fip.getEnergyUnit()));
-    std::vector<double> positions(3 * n), vector(3 * n), product(3 * n);
-    for (std::size_t i = 0; i < 3 * n; ++i) {
-      positions[i] = fip.getPos()[i] * lengthToAngstrom;
-      vector[i] = direction[i] * lengthToAngstrom;
+    std::vector<double> vector(dim), product(dim);
+    for (std::size_t i = 0; i < dim; ++i)
+      vector[i] = direction[i] * geometry.lengthToAngstrom;
+#ifdef RGPOT_POTSERV_MPI
+    if (m_pef) {
+      // Every rank must enter the engine, and the session carries only whole
+      // Hessians. The engine keeps the last one, so this costs one
+      // calculation for each geometry.
+      const std::vector<double> matrix = denseHessian(geometry);
+      for (std::size_t row = 0; row < dim; ++row)
+        for (std::size_t col = 0; col < dim; ++col)
+          product[row] += matrix[row * dim + col] * vector[col];
+    } else
+#endif
+    {
+      m_potential->hessianVectorImpl(geometry.input(), vector.data(),
+                                     product.data());
     }
-    std::vector<int> numbers(n);
-    for (std::size_t i = 0; i < n; ++i)
-      numbers[i] = fip.getAtmnrs()[i];
-    std::array<double, 9> box{};
-    for (std::size_t i = 0; i < 9; ++i)
-      box[i] = fip.getBox()[i] * lengthToAngstrom;
-    rgpot::ForceInput input{n, positions.data(), numbers.data(), box.data()};
-    m_potential->hessianVectorImpl(input, vector.data(), product.data());
-    auto output = context.getResults().initProduct(3 * n);
+    auto output = context.getResults().initProduct(dim);
     // HVP follows the same chain rule as force once direction has been
     // converted: (H v)_caller = evToCaller * lengthToAngstrom * (H v)_A.
-    const double productToCaller = evToCaller * lengthToAngstrom;
-    for (std::size_t i = 0; i < 3 * n; ++i)
+    const double productToCaller =
+        geometry.evToCaller * geometry.lengthToAngstrom;
+    for (std::size_t i = 0; i < dim; ++i)
       output.set(i, product[i] * productToCaller);
     return kj::READY_NOW;
+  }
+
+  kj::Promise<void>
+  calculateHessian(CalculateHessianContext context) override {
+    auto fip = context.getParams().getFip();
+    refuseUnreadFields(fip);
+    KJ_REQUIRE(!fip.getHasOrbitalKey(),
+               "orbitalKey is not supported for a Hessian");
+    NativeGeometry geometry(fip);
+    rgpot::rpc::applyPeriodicFlags(fip, *m_potential, geometry.numbers.size(),
+                                   geometry.positions.data(), geometry.box.data());
+    KJ_REQUIRE(servesHessian(), "potential has no analytic Hessian");
+    const rgpot::detail::EngineMessages said;
+    const std::vector<double> matrix = denseHessian(geometry);
+    auto result = context.getResults().initResult();
+    writeMessages(said, result);
+    auto output = result.initHessian(matrix.size());
+    const double toCaller = geometry.evToCaller * geometry.lengthToAngstrom *
+                            geometry.lengthToAngstrom;
+    for (std::size_t i = 0; i < matrix.size(); ++i)
+      output.set(i, matrix[i] * toCaller);
+    return kj::READY_NOW;
+  }
+
+  /// calculateHessian answers from the dense hook or from the products.
+  [[nodiscard]] bool servesHessian() const {
+    const auto caps = m_potential->caps();
+    return caps.analyticHessian || caps.analyticHvp;
   }
 
   /// NWChem, CPMD and CP2K take every arm through setPotentialConfig.
@@ -490,95 +729,71 @@ public:
                     : m_cpmd->setPotentialConfig(cfg, msg);
   }
 
+  /// Reports what a configure helper made of an arm, and serves the
+  /// potential it built, if any, in place of @p served.
+  template <class Applied, class Pot>
+  void adopt(Applied applied, Pot *&served,
+             ConfigureResults::Builder results) {
+    if (applied.replacement) {
+      served = applied.replacement.get();
+      m_potential = std::move(applied.replacement);
+    }
+    results.setOk(applied.ok);
+    results.setMessage(applied.message);
+  }
+
   kj::Promise<void> configure(ConfigureContext context) override {
-    auto cfg = context.getParams().getConfig();
-    auto results = context.getResults();
-    if (m_morse) {
-      auto applied = rgpot::rpc::configureMorse(cfg, *m_morse);
-      if (applied.replacement) {
-        m_morse = applied.replacement.get();
-        m_potential = std::move(applied.replacement);
-      }
-      results.setOk(applied.ok);
-      results.setMessage(applied.message);
-      return kj::READY_NOW;
-    }
-    if (m_d2) {
-      auto applied = rgpot::rpc::configureD2(cfg);
-      if (applied.replacement) {
-        m_d2 = applied.replacement.get();
-        m_potential = std::move(applied.replacement);
-      }
-      results.setOk(applied.ok);
-      results.setMessage(applied.message);
-      return kj::READY_NOW;
-    }
-    if (m_d2cpmd) {
-      auto applied = rgpot::rpc::configureD2Cpmd(cfg);
-      if (applied.replacement) {
-        m_d2cpmd = applied.replacement.get();
-        m_potential = std::move(applied.replacement);
-      }
-      results.setOk(applied.ok);
-      results.setMessage(applied.message);
-      return kj::READY_NOW;
-    }
+    applyConfig(context.getParams().getConfig(), context.getResults());
+    return kj::READY_NOW;
+  }
+
+  /// Whether this process may compute only one call of the potential at a
+  /// time, whichever instance serves it. A composite is once a term is.
+  [[nodiscard]] bool processSerial() const {
+    return m_potential->caps().reentrancy == rgpot::Reentrancy::ProcessSerial;
+  }
+
+  /// The configure() of the interface, for a message of any origin.
+  void applyConfig(::PotentialConfig::Reader cfg,
+                   ConfigureResults::Builder results) {
+    if (m_lj)
+      return adopt(rgpot::rpc::configureLJ(cfg, *m_lj), m_lj, results);
+    if (m_ljcluster)
+      return adopt(rgpot::rpc::configureLJCluster(cfg, *m_ljcluster),
+                   m_ljcluster, results);
+    if (m_morse)
+      return adopt(rgpot::rpc::configureMorse(cfg, *m_morse), m_morse, results);
+    if (m_d2)
+      return adopt(rgpot::rpc::configureD2(cfg), m_d2, results);
+    if (m_d2cpmd)
+      return adopt(rgpot::rpc::configureD2Cpmd(cfg), m_d2cpmd, results);
 #ifdef RGPOT_HAS_DFTD4
-    if (m_d4) {
-      auto applied = rgpot::rpc::configureD4(cfg);
-      if (applied.replacement) {
-        m_d4 = applied.replacement.get();
-        m_potential = std::move(applied.replacement);
-      }
-      results.setOk(applied.ok);
-      results.setMessage(applied.message);
-      return kj::READY_NOW;
-    }
+    if (m_d4)
+      return adopt(rgpot::rpc::configureD4(cfg), m_d4, results);
 #endif
-    if (m_sum) {
-      auto applied = rgpot::rpc::configureComposite(cfg);
-      if (applied.replacement) {
-        m_sum = applied.replacement.get();
-        m_potential = std::move(applied.replacement);
-      }
-      results.setOk(applied.ok);
-      results.setMessage(applied.message);
-      return kj::READY_NOW;
-    }
-    if (m_muller_brown) {
-      auto applied = rgpot::rpc::configureMullerBrown(cfg);
-      if (applied.replacement) {
-        m_muller_brown = applied.replacement.get();
-        m_potential = std::move(applied.replacement);
-      }
-      results.setOk(applied.ok);
-      results.setMessage(applied.message);
-      return kj::READY_NOW;
-    }
+    if (m_sum)
+      return adopt(rgpot::rpc::configureComposite(cfg), m_sum, results);
+    if (m_muller_brown)
+      return adopt(rgpot::rpc::configureMullerBrown(cfg), m_muller_brown,
+                   results);
+    if (m_gpr)
+      return adopt(rgpot::rpc::configureGpr(cfg), m_gpr, results);
 #ifdef RGPOT_HAS_QMC
-    if (m_qmc) {
-      auto applied = rgpot::rpc::configureQmcpack(cfg);
-      if (applied.replacement) {
-        m_qmc = applied.replacement.get();
-        m_potential = std::move(applied.replacement);
-      }
-      results.setOk(applied.ok);
-      results.setMessage(applied.message);
-      return kj::READY_NOW;
-    }
+    if (m_qmc)
+      return adopt(rgpot::rpc::configureQmcpack(cfg), m_qmc, results);
 #endif
     if (!appliesOwnArm()) {
       if (cfg.which() == ::PotentialConfig::NONE) {
         results.setOk(true);
         results.setMessage("no-op (rgpot params: none)");
-        return kj::READY_NOW;
+        return;
       }
       results.setOk(false);
       results.setMessage("configure() with the " +
                          rgpot::rpc::potentialConfigArm(cfg) +
                          " arm is not supported by this backend; only " +
                          kOwnArmBackends + " apply their own arm");
-      return kj::READY_NOW;
+      return;
     }
     std::string msg;
     bool ok = false;
@@ -597,9 +812,133 @@ public:
     }
     results.setOk(ok);
     results.setMessage(msg);
-    return kj::READY_NOW;
+  }
+
+  /// Writes the switch that the served pot now has into @p stored, so a
+  /// later instance that replays it keeps a switch the wire left at 0.
+  void replayConfig(::PotentialConfig::Builder stored) const {
+    if (m_lj && stored.which() == ::PotentialConfig::LJ)
+      stored.getLj().setSwitchWidth(m_lj->config().switch_width);
+    if (m_ljcluster && stored.which() == ::PotentialConfig::LJ)
+      stored.getLj().setSwitchWidth(m_ljcluster->config().switch_width);
+    if (m_morse && stored.which() == ::PotentialConfig::MORSE)
+      stored.getMorse().setSwitchWidth(m_morse->config().switch_width);
   }
 };
+
+/// Builds a potential, as often as calls that run together need one.
+using MakePotential = std::function<std::unique_ptr<rgpot::PotentialBase>()>;
+
+void reportListening(unsigned port, const std::string &type) {
+  std::cout << "Server running on port " << port << " with " << type
+            << " potential." << std::endl;
+}
+
+#ifndef _WIN32
+/// One client's view of the instances that serve the calls of every client.
+class PooledPotImpl final : public Potential::Server {
+public:
+  using Pool = rgpot::rpc::InstancePool<GenericPotImpl>;
+
+  explicit PooledPotImpl(Pool &pool) : m_pool(pool) {}
+  ~PooledPotImpl() noexcept(false) { m_pool.forget(this); }
+
+  kj::Promise<void> calculate(CalculateContext context) override {
+    return lent([&](GenericPotImpl &pot) { return pot.calculate(context); });
+  }
+  kj::Promise<void> calculateStress(CalculateStressContext context) override {
+    return lent(
+        [&](GenericPotImpl &pot) { return pot.calculateStress(context); });
+  }
+  kj::Promise<void> calculateHvp(CalculateHvpContext context) override {
+    return lent([&](GenericPotImpl &pot) { return pot.calculateHvp(context); });
+  }
+  kj::Promise<void>
+  calculateHessian(CalculateHessianContext context) override {
+    return lent(
+        [&](GenericPotImpl &pot) { return pot.calculateHessian(context); });
+  }
+  kj::Promise<void> getCapabilities(GetCapabilitiesContext context) override {
+    return lent(
+        [&](GenericPotImpl &pot) { return pot.getCapabilities(context); });
+  }
+  kj::Promise<void> configure(ConfigureContext context) override {
+    m_pool.configure(context.getParams().getConfig(), context.getResults());
+    return kj::READY_NOW;
+  }
+
+private:
+  template <class Call> kj::Promise<void> lent(Call call) {
+    kj::Promise<void> done = kj::READY_NOW;
+    m_pool.run(this, [&](GenericPotImpl &pot) { done = call(pot); });
+    return done;
+  }
+
+  Pool &m_pool;
+};
+
+/// Serves @p first and further instances of @p make, at most @p atOnce calls
+/// at a time. Returns only by an exception, when the port cannot be bound.
+[[noreturn]] void serveAtOnce(std::unique_ptr<rgpot::PotentialBase> first,
+                              MakePotential make, std::size_t atOnce, int port,
+                              const std::string &pot_type) {
+  rgpot::rpc::HomeThread home;
+  PooledPotImpl::Pool pool(
+      std::make_unique<GenericPotImpl>(std::move(first)),
+      [make = std::move(make)] {
+        return std::make_unique<GenericPotImpl>(make());
+      },
+      atOnce, home);
+  rgpot::rpc::ConnectionThreads threads(
+      [&pool]() -> capnp::Capability::Client {
+        return kj::heap<PooledPotImpl>(pool);
+      });
+  std::thread acceptor([&] {
+    KJ_IF_MAYBE(error, kj::runCatchingExceptions([&] {
+      rgpot::rpc::acceptFor(
+          threads, "localhost", static_cast<unsigned>(port), [&](unsigned bound) {
+            std::cout << "Computing at most " << atOnce << " calls at once.\n";
+            reportListening(bound, pot_type);
+          });
+    })) {
+      home.fail(kj::mv(*error));
+    }
+  });
+  try {
+    home.serve();
+  } catch (...) {
+    acceptor.join();
+    throw;
+  }
+}
+#endif // !_WIN32
+
+/// Serves @p pot on this thread, one call at a time. Returns only by an
+/// exception, when the port cannot be bound. An @c EzRpcServer binds inside
+/// its event loop, where that failure ends the process.
+[[noreturn]] void serveInTurn(Potential::Client pot, int port,
+                              const std::string &pot_type) {
+  auto io = kj::setupAsyncIo();
+  capnp::TwoPartyServer server(kj::mv(pot));
+  auto listener = io.provider->getNetwork()
+                      .parseAddress("localhost", static_cast<unsigned>(port))
+                      .wait(io.waitScope)
+                      ->listen();
+  reportListening(listener->getPort(), pot_type);
+  server.listen(*listener).wait(io.waitScope);
+  KJ_UNREACHABLE;
+}
+
+[[nodiscard]] int hardwareThreads() {
+  return std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+}
+
+/// The threads of one call in a library that follows OpenMP, which takes every
+/// hardware thread where OMP_NUM_THREADS is not set.
+[[nodiscard]] int openMpThreads() {
+  return std::getenv("OMP_NUM_THREADS") ? rgpot::threadsRequested()
+                                        : hardwareThreads();
+}
 
 /**
  * @details
@@ -609,14 +948,18 @@ public:
  *
  * # Usage
  * @code
- * ./potserv <port> <PotentialType>
+ * ./potserv <port> <PotentialType> [--jobs <N>]
  * @endcode
  *
- * PotentialType is one of LJ, LJCluster, Morse, ZBL, Buckingham,
+ * With --jobs 1 the server computes one call at a time. Without the option it
+ * computes as many as the hardware threads allow, when the potential may have
+ * several instances in one process.
+ *
+ * PotentialType is one of LJ, LJCluster, Morse, ZBL, QSC, Buckingham,
  * Eckart, MullerBrown, ModifiedMullerBrown, LEPS-HH2, LEPS-HCl2,
- * LEPS-FH2, DoubleWell, CoupledProtonWell, Composite, D2 and D2Cpmd,
- * plus the backends this build compiled in. The printed usage line is
- * the same list.
+ * LEPS-FH2, DoubleWell, CoupledProtonWell, Composite, D2, D2Cpmd, NWChem,
+ * CPMD and GPR, plus the backends this build compiled in. The printed usage
+ * line is the same list.
  *
  * @param argc Argument count.
  * @param argv Argument vector.
@@ -628,10 +971,11 @@ int runServer(int argc, char *argv[]
 #endif
 ) {
   if (argc < 3) {
-    std::cerr << "Usage: " << argv[0] << " <port> <PotentialType>" << std::endl;
+    std::cerr << "Usage: " << argv[0]
+              << " <port> <PotentialType> [--jobs <N>]" << std::endl;
     std::cerr
         << "  Available PotentialTypes: LJ, LJCluster, Morse, "
-           "SWSi, ZBL, Buckingham, Eckart, MullerBrown, "
+           "SWSi, ZBL, QSC, Buckingham, Eckart, MullerBrown, "
            "ModifiedMullerBrown, LEPS-HH2, LEPS-HCl2, "
            "LEPS-FH2, Composite, D2, D2Cpmd"
 #ifdef RGPOT_HAS_FORTRAN_POTS
@@ -663,14 +1007,14 @@ int runServer(int argc, char *argv[]
 #endif
               << ", NWChem[:basis[:theory[:xc]]]"
               << ", CPMD"
+              << ", GPR[:<model_path>]"
 #ifdef RGPOT_HAS_QMC
               << ", QMCPACK"
 #endif
 #ifdef RGPOT_HAS_CP2K
               << ", CP2K"
 #endif
-              << ", DoubleWell, CoupledProtonWell"
-              << std::endl;
+              << ", DoubleWell, CoupledProtonWell" << std::endl;
     return 1;
   }
 
@@ -683,6 +1027,19 @@ int runServer(int argc, char *argv[]
   }
 
   std::string pot_type = argv[2];
+  std::optional<std::size_t> jobs;
+  if (argc > 3) {
+    const std::string value = argc == 5 ? argv[4] : "";
+    const auto [end, error] = std::from_chars(
+        value.data(), value.data() + value.size(), jobs.emplace());
+    if (std::string(argv[3]) != "--jobs" || error != std::errc{} ||
+        end != value.data() + value.size() || *jobs == 0) {
+      std::cerr << "Error: after the potential type comes nothing or --jobs "
+                   "and a positive number"
+                << std::endl;
+      return 1;
+    }
+  }
 #ifdef RGPOT_POTSERV_MPI
   host.collective([&] {
     bool collective_backend = pot_type == "NWChem" ||
@@ -696,70 +1053,105 @@ int runServer(int argc, char *argv[]
   });
 #endif
   std::unique_ptr<rgpot::PotentialBase> potential_to_use;
+  // A backend that goes through perCall() may have several instances in this
+  // process, and an instance answers a geometry the same way whatever it was
+  // asked before. Any other backend sets potential_to_use alone and is served
+  // one call at a time: an engine with state of the whole process (NWChem,
+  // CPMD, CP2K, Skala), an SCF that starts from the last one (XTB, TBLite), a
+  // model that a second instance would fit or load again (GPR, Metatomic,
+  // Uma), a run with files or a socket of its own (QMCPACK, IPI).
+  [[maybe_unused]] MakePotential make_another;
+  // Calls at once share the hardware threads, so --jobs is by default what is
+  // left of them for a call that takes this many.
+  [[maybe_unused]] int threads_per_call = rgpot::threadsRequested();
+  const auto perCall = [&](MakePotential make) {
+    potential_to_use = make();
+    make_another = std::move(make);
+  };
 
 #ifdef RGPOT_HAS_FORTRAN_POTS
   if (pot_type == "CuH2") {
     std::cout << "Loading CuH2 potential..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::fortranpots::CuH2Pot>();
+    perCall([] { return std::make_unique<rgpot::fortranpots::CuH2Pot>(); });
   } else if (pot_type == "EAMAl") {
     std::cout << "Loading EAMAl potential..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::fortranpots::EAMAlPot>();
+    perCall([] { return std::make_unique<rgpot::fortranpots::EAMAlPot>(); });
   } else
 #endif // RGPOT_HAS_FORTRAN_POTS
       if (pot_type == "LJ") {
     std::cout << "Loading LJ potential..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::LJPot>();
+    perCall([] { return std::make_unique<rgpot::LJPot>(); });
   } else if (pot_type == "LJCluster") {
     std::cout << "Loading LJ cluster potential (free boundaries)..."
               << std::endl;
-    potential_to_use = std::make_unique<rgpot::LJClusterPot>();
+    perCall([] { return std::make_unique<rgpot::LJClusterPot>(); });
   } else if (pot_type == "Morse") {
     std::cout << "Loading Morse potential (Pt parameters)..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::MorsePot>();
+    perCall([] { return std::make_unique<rgpot::MorsePot>(); });
   } else if (pot_type == "SWSi") {
     std::cout << "Loading Stillinger-Weber silicon potential..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::StillingerWeberSi>();
+    perCall([] { return std::make_unique<rgpot::StillingerWeberSi>(); });
   } else if (pot_type == "ZBL") {
     std::cout << "Loading ZBL potential..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::ZBLPot>();
+    perCall([] { return std::make_unique<rgpot::ZBLPot>(); });
+  } else if (pot_type == "QSC") {
+    std::cout << "Loading QSC potential..." << std::endl;
+    perCall([] { return std::make_unique<rgpot::QSCPot>(); });
   } else if (pot_type == "Buckingham") {
     std::cout << "Loading Buckingham potential..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::BuckinghamPot>();
+    perCall([] { return std::make_unique<rgpot::BuckinghamPot>(); });
   } else if (pot_type == "Eckart") {
-    potential_to_use = std::make_unique<rgpot::EckartPot>();
+    perCall([] { return std::make_unique<rgpot::EckartPot>(); });
   } else if (pot_type == "MullerBrown") {
-    potential_to_use = std::make_unique<rgpot::MullerBrownPot>();
+    perCall([] { return std::make_unique<rgpot::MullerBrownPot>(); });
   } else if (pot_type == "ModifiedMullerBrown") {
-    potential_to_use = std::make_unique<rgpot::ModifiedMullerBrownPot>();
+    perCall([] { return std::make_unique<rgpot::ModifiedMullerBrownPot>(); });
   } else if (pot_type == "LEPS-HH2") {
-    potential_to_use =
-        std::make_unique<rgpot::LepsPot>(rgpot::LepsSystem::HH2);
+    perCall([] {
+      return std::make_unique<rgpot::LepsPot>(rgpot::LepsSystem::HH2);
+    });
   } else if (pot_type == "LEPS-HCl2") {
-    potential_to_use =
-        std::make_unique<rgpot::LepsPot>(rgpot::LepsSystem::HCl2);
+    perCall([] {
+      return std::make_unique<rgpot::LepsPot>(rgpot::LepsSystem::HCl2);
+    });
   } else if (pot_type == "LEPS-FH2") {
-    potential_to_use =
-        std::make_unique<rgpot::LepsPot>(rgpot::LepsSystem::FH2);
+    perCall([] {
+      return std::make_unique<rgpot::LepsPot>(rgpot::LepsSystem::FH2);
+    });
   } else if (pot_type == "DoubleWell") {
-    potential_to_use =
-        std::make_unique<rgpot::DoubleWellPot>(2, 1.0, 2.0, 1.0, 0.25);
+    perCall([] {
+      return std::make_unique<rgpot::DoubleWellPot>(2, 1.0, 2.0, 1.0, 0.25);
+    });
   } else if (pot_type == "CoupledProtonWell") {
-    potential_to_use =
-        std::make_unique<rgpot::CoupledProtonWellPot>(1.0, 5.0, 8.0 / 25.0);
+    perCall([] {
+      return std::make_unique<rgpot::CoupledProtonWellPot>(1.0, 5.0,
+                                                           8.0 / 25.0);
+    });
 #ifdef RGPOT_HAS_CBE
   } else if (pot_type == "CBE") {
-    potential_to_use = std::make_unique<rgpot::CBEPot>();
+    perCall([] { return std::make_unique<rgpot::CBEPot>(); });
 #endif
   } else if (pot_type == "Composite") {
     std::cout << "Loading an empty composite (configure() with the composite arm sets its terms)..."
               << std::endl;
-    potential_to_use = std::make_unique<rgpot::SumPot>();
+    perCall([] { return std::make_unique<rgpot::SumPot>(); });
   } else if (pot_type == "D2") {
     std::cout << "Loading DFT-D2 (BLYP parameters)..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::D2Pot>();
+    perCall([] { return std::make_unique<rgpot::D2Pot>(); });
   } else if (pot_type == "D2Cpmd") {
     std::cout << "Loading CPMD's empirical D2 (BLYP s6)..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::D2CpmdPot>();
+    perCall([] { return std::make_unique<rgpot::D2CpmdPot>(); });
+  } else if (pot_type == "GPR") {
+    std::cout << "Loading GPR potential (configure the gpr arm before "
+                 "calculate)..."
+              << std::endl;
+    potential_to_use = std::make_unique<rgpot::GPRPot>();
+  } else if (pot_type.rfind("GPR:", 0) == 0) {
+    rgpot::GPRConfig cfg;
+    cfg.model_path = pot_type.substr(4);
+    std::cout << "Loading GPR potential from '" << cfg.model_path << "'..."
+              << std::endl;
+    potential_to_use = std::make_unique<rgpot::GPRPot>(cfg);
 #ifdef RGPOT_HAS_QMC
   } else if (pot_type == "QMCPACK") {
     std::cout << "Loading QMCPACK potential (configure the qmcpack arm "
@@ -819,14 +1211,16 @@ int runServer(int argc, char *argv[]
 #ifdef RGPOT_HAS_DFTD3
   } else if (pot_type == "D3") {
     std::cout << "Loading D3 potential (BJ PBE ATM)..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::D3Pot>();
+    perCall([] { return std::make_unique<rgpot::D3Pot>(); });
+    threads_per_call = openMpThreads();
 #endif // RGPOT_HAS_DFTD3
 #ifdef RGPOT_HAS_DFTD4
   } else if (pot_type == "D4") {
     std::cout << "Loading D4 potential (PBE ATM charge 0, molecular; configure() takes "
                  "the d4 arm)..."
               << std::endl;
-    potential_to_use = std::make_unique<rgpot::D4Pot>();
+    perCall([] { return std::make_unique<rgpot::D4Pot>(); });
+    threads_per_call = openMpThreads();
 #endif // RGPOT_HAS_DFTD4
 #ifdef RGPOT_HAS_METATOMIC
   } else if (pot_type.rfind("Metatomic:", 0) == 0) {
@@ -945,13 +1339,8 @@ int runServer(int argc, char *argv[]
     }
     channel = &session;
 #endif
-    capnp::EzRpcServer server(kj::heap<GenericPotImpl>(std::move(nw), channel),
-                              "localhost", port);
-    auto &waitScope = server.getWaitScope();
-    std::cout << "Server running on port " << port << " with " << pot_type
-              << " potential." << std::endl;
-    kj::NEVER_DONE.wait(waitScope);
-    return 0;
+    serveInTurn(kj::heap<GenericPotImpl>(std::move(nw), channel), port,
+                pot_type);
   } else if (pot_type == "CP2K") {
 #ifdef RGPOT_HAS_CP2K
     std::cout << "Loading CP2K potential (dlopen libcp2kc_rgpot)..."
@@ -980,13 +1369,8 @@ int runServer(int argc, char *argv[]
     }
     channel = &session;
 #endif
-    capnp::EzRpcServer server(kj::heap<GenericPotImpl>(std::move(cp), channel),
-                              "localhost", port);
-    auto &waitScope = server.getWaitScope();
-    std::cout << "Server running on port " << port << " with " << pot_type
-              << " potential." << std::endl;
-    kj::NEVER_DONE.wait(waitScope);
-    return 0;
+    serveInTurn(kj::heap<GenericPotImpl>(std::move(cp), channel), port,
+                pot_type);
 #else
     std::cerr << "Error: this potserv was built without CP2K; rebuild with "
                  "-Dwith_cp2k=enabled (CMake: -DRGPOT_WITH_CP2K=ON) against "
@@ -1021,13 +1405,8 @@ int runServer(int argc, char *argv[]
     }
     channel = &session;
 #endif
-    capnp::EzRpcServer server(kj::heap<GenericPotImpl>(std::move(cp), channel),
-                              "localhost", port);
-    auto &waitScope = server.getWaitScope();
-    std::cout << "Server running on port " << port << " with " << pot_type
-              << " potential." << std::endl;
-    kj::NEVER_DONE.wait(waitScope);
-    return 0;
+    serveInTurn(kj::heap<GenericPotImpl>(std::move(cp), channel), port,
+                pot_type);
   } else {
     std::cerr << "Error: Unknown potential type '" << pot_type << "'"
               << std::endl;
@@ -1039,15 +1418,19 @@ int runServer(int argc, char *argv[]
     return 1;
   }
 
-  capnp::EzRpcServer server(
-      kj::heap<GenericPotImpl>(std::move(potential_to_use)), "localhost", port);
+#if !defined(_WIN32) && !defined(RGPOT_POTSERV_MPI)
+  const std::size_t at_once = jobs.value_or(static_cast<std::size_t>(
+      std::max(1, hardwareThreads() / std::max(1, threads_per_call))));
+  if (make_another && at_once > 1 &&
+      potential_to_use->caps().reentrancy !=
+          rgpot::Reentrancy::ProcessSerial) {
+    serveAtOnce(std::move(potential_to_use), std::move(make_another), at_once,
+                port, pot_type);
+  }
+#endif
 
-  auto &waitScope = server.getWaitScope();
-  std::cout << "Server running on port " << port << " with " << pot_type
-            << " potential." << std::endl;
-  kj::NEVER_DONE.wait(waitScope);
-
-  return 0;
+  serveInTurn(kj::heap<GenericPotImpl>(std::move(potential_to_use)), port,
+              pot_type);
 }
 
 int main(int argc, char **argv) {

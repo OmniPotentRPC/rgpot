@@ -34,7 +34,9 @@ def atomic_number(symbol: str) -> int:
     """Atomic number of an element symbol."""
 
 def unit_conversion_factor(from_unit: str, to_unit: str) -> float:
-    """Multiplicative conversion factor between compatible unit expressions."""
+    """
+    Multiplicative conversion factor between compatible unit expressions. The letter case of a symbol counts: meV is 1e-3 eV, MeV is 1e6 eV. An unknown spelling raises ValueError.
+    """
 
 def echo_f64(values: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> NDArray[numpy.float64]: ...
 
@@ -45,10 +47,61 @@ def evaluate_metatomic_dlopen(positions: Annotated[NDArray[numpy.float64], dict(
     Evaluate forces through a Metatomic engine opened with dlopen. With an empty engine_path the search is RGPOT_METATOMIC_ENGINE, METATOMIC_ENGINE, libmetatomic_engine.so on the loader path, then the directories in EON_POTENTIALS_PATH and RGPOT_ENGINE_PATH. rgpot.evaluate_metatomic also tries the engines bundled with the package. Each call builds its own frontend.
     """
 
-class LJPot:
-    def __init__(self, u0: float = 1.0, cutoff: float = 15.0, psi: float = 1.0, switch_width: float = 0.0) -> None:
+EVAL_SCC_RESCUED: int = 1
+
+EVAL_SCC_RETRIED: int = 2
+
+EVAL_CACHED: int = 4
+
+class SccNotConverged(RuntimeError):
+    pass
+
+class XTBDlopen:
+    def __init__(self, engine_path: str = '', method: str = 'GFN2-xTB', accuracy: float = 1.0, electronic_temperature: float = 300.0, max_iterations: int = 250, charge: float = 0.0, uhf: int = 0, scc_rescue: bool = True) -> None:
         """
-        Shifted 12-6 Lennard-Jones. u0 is the well depth (eV), cutoff and psi are Angstrom. A positive switch_width (Angstrom) replaces the shift with the C^2 quintic switch over [cutoff - switch_width, cutoff]; it must not exceed cutoff.
+        GFN-xTB through libxtb_engine opened with dlopen. With an empty engine_path the search is RGPOT_XTB_ENGINE, XTB_ENGINE, the bare soname, then EON_POTENTIALS_PATH and RGPOT_ENGINE_PATH. scc_rescue=False makes an SCC that does not converge raise SccNotConverged instead of retrying with a smeared occupation; an engine too old to switch it off refuses construction.
+        """
+
+    def __call__(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> tuple:
+        """
+        Energy (eV), forces (eV/Angstrom) and variance. Raises SccNotConverged when the SCC fails and the rescue is off.
+        """
+
+    def caps(self) -> dict: ...
+
+    @property
+    def last_eval_flags(self) -> int:
+        """
+        EVAL_* bits of the last successful call, zero after a failed one. EVAL_SCC_RESCUED marks an energy from the smeared-occupation rescue.
+        """
+
+    @property
+    def last_scc_rescued(self) -> bool:
+        """True when the last successful call needed the SCC rescue."""
+
+    @property
+    def scc_rescue(self) -> bool:
+        """
+        Whether the engine retries a nonconverged SCC with a smeared occupation.
+        """
+
+    @scc_rescue.setter
+    def scc_rescue(self, arg: bool, /) -> None: ...
+
+    @property
+    def reports_eval_flags(self) -> bool:
+        """
+        False for an engine that predates evaluation flags; last_eval_flags is then always zero.
+        """
+
+    @property
+    def engine_revision(self) -> str:
+        """Source revision the engine was built from, empty when it does not say."""
+
+class LJPot:
+    def __init__(self, u0: float = 1.0, cutoff: float = 15.0, psi: float = 1.0, switch_width: float = 0.0, tail_correction: bool = False) -> None:
+        """
+        Shifted 12-6 Lennard-Jones. u0 is the well depth (eV), cutoff and psi are Angstrom. A positive switch_width (Angstrom) replaces the shift with the C^2 quintic switch over [cutoff - switch_width, cutoff]; it must not exceed cutoff. tail_correction adds the continuum long-range correction on a periodic cell and leaves the pair term unshifted.
         """
 
     def config(self) -> dict: ...
@@ -619,6 +672,80 @@ class MEAMPot:
     def evaluate(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], compute_stress: bool = False) -> dict:
         """
         Energy, forces, variance, and the Cauchy stress when this potential was built with stress true, or when compute_stress is true. The kernel runs with the interpreter released.
+        """
+
+    def evaluate_batch(self, positions: list, atom_types: list, box: list, n_threads: int = 0) -> list:
+        """
+        One detached BatchEvaluator call. results[i] matches a serial call on inputs[i], bit for bit. n_threads 0 uses the hardware concurrency.
+        """
+
+    def hvp(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], direction: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], step: float = 0.0, scheme: str = 'auto') -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """
+        Hessian-vector product H @ direction, shape (N, 3). 'forward' reuses the forces of the last geometry this object evaluated, so k products at one geometry cost k + 1 force calls; 'central' costs 2 a product and is second order in step; 'analytic' uses the kernel's own product and 'ad' its dual-number product; 'exact' is analytic, else ad, and never differences; 'auto' is analytic where the kernel has one, otherwise forward. hvp_resolved() also returns the scheme that ran. step 0 is 1e-3 Angstrom. The kernel runs with the interpreter released.
+        """
+
+    def hvp_resolved(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], direction: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], step: float = 0.0, scheme: str = 'auto') -> tuple:
+        """
+        hvp() as (product, scheme): scheme is the one that ran, so 'auto' reports 'analytic' or 'forward' and 'exact' reports 'analytic' or 'ad'.
+        """
+
+    def hessian(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], scheme: str, step: float = 0.0) -> tuple:
+        """
+        (hessian, scheme): the dense Hessian, shape (3N, 3N), coordinate 3 i + k for axis k of atom i, and the scheme that ran. scheme has no default: 'analytic' and 'ad' use the kernel's closed-form and dual-number Hessians, 'exact' is analytic, else ad, and each is refused when the kernel lacks it; 'central' differences the forces with 6N calls. step 0 is 1e-3 Angstrom. The kernel runs with the interpreter released.
+        """
+
+    def hvp_centre(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> tuple:
+        """
+        (energy, forces, variance) at the geometry, from the centre that hvp() reuses. A search that needs the centre forces asks here so the forward products that follow make one force call each.
+        """
+
+    def invalidate_hvp(self) -> None:
+        """Drop the centre hvp() reuses."""
+
+    def hvp_counts(self) -> dict:
+        """
+        Products, force calls, centre reuses and analytic products of hvp() and hvp_centre() so far.
+        """
+
+    def reset_hvp_counts(self) -> None:
+        """Zero hvp_counts(). The centre stays."""
+
+    def has_analytic_hvp(self) -> bool:
+        """Whether hvp(scheme='auto') uses the kernel's own product."""
+
+    def derivative_caps(self) -> dict:
+        """
+        Which analytic, dual-number and finite-difference schemes hvp() and hessian() have here, with the force calls of the differenced ones.
+        """
+
+    def derivative_counts(self) -> dict:
+        """
+        Products and Hessians by the scheme that ran, and the force calls of central Hessians, so far. reset_hvp_counts() zeros them.
+        """
+
+class QSCPot:
+    def __init__(self, cutoff: float = 8.0, verlet_skin: float = 0.5, periodic: bool = True, stress: bool = False) -> None:
+        """
+        Quantum Sutton-Chen multi-element alloy potential (Qi, Cagin, Kimura and Goddard, Phys. Rev. B 59, 3527, 1999; Rafii-Tabar and Sutton, Philos. Mag. Lett. 63, 217, 1991). Default table covers Ni (28), Cu (29), Rh (45), Pd (46), Ag (47), Ir (77), Pt (78) and Au (79).
+        """
+
+    def config(self) -> dict: ...
+
+    def set_element_parameter(self, z: int, n: float, m: float, epsilon: float, c: float, a: float) -> None:
+        """Add or replace the Quantum Sutton-Chen parameters of atomic number z."""
+
+    def caps(self) -> dict: ...
+
+    def __call__(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> tuple: ...
+
+    def evaluate(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], compute_stress: bool = False) -> dict:
+        """
+        Energy, forces, variance, and the Cauchy stress when compute_stress is true and the kernel computes one. The kernel runs with the interpreter released.
+        """
+
+    def evaluate_per_atom(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], compute_stress: bool = False) -> dict:
+        """
+        evaluate() plus energies, shape (N,), eV, summing to energy. virials is None unless compute_stress is true. When compute_stress is true, virials has shape (N, 6), eV, Voigt xx yy zz yz xz xy, and its rows sum to -volume * stress. A pair term goes half to each atom. The kernel runs with the interpreter released.
         """
 
     def evaluate_batch(self, positions: list, atom_types: list, box: list, n_threads: int = 0) -> list:
@@ -1343,10 +1470,18 @@ class SumPot:
         Largest minimum-image cutoff of the enabled terms, in Angstrom: the periodic cell width the sum needs to exceed twice. A term with no such radius (d2, d2cpmd, d3, d4) counts 0, and a sum of only those is 0.
         """
 
+    @property
+    def image_cutoff(self) -> float:
+        """
+        Largest distance, in Angstrom, at which an enabled term counts a periodic image. It is cutoff, or the cutoff of a d2 term when that is larger.
+        """
+
     def components(self) -> list:
         """
         Per-term record of this thread's last call: name, weight, enabled, evaluated, energy (eV, before the weight), forces (N, 3), variance and stress (3, 3, or None).
         """
+
+    def config(self) -> dict: ...
 
     def caps(self) -> dict: ...
 
@@ -1409,16 +1544,24 @@ class SumPot:
 class ExprPot:
     def __init__(self, expression: str, terms: dict) -> None:
         """
-        expression is a Lepton string; terms maps names to 'lj'/'morse'/'d3'/'d4' or a dict with kind plus that kind's fields: u0, cutoff, psi, switch_width (lj); De, a, re, cutoff, switch_width (morse); the D3/D4 fields.
+        expression is a Lepton string; terms maps names to 'lj'/'morse'/'d3'/'d4' or a dict with kind plus that kind's fields: u0, cutoff, psi, switch_width, tail_correction (lj); De, a, re, cutoff, switch_width (morse); the D3/D4 fields.
         """
 
     @property
     def expression(self) -> str: ...
 
+    def config(self) -> dict: ...
+
     @property
     def cutoff(self) -> float:
         """
         Largest minimum-image cutoff of the terms, in Angstrom: the periodic cell width the expression needs to exceed twice. A term with no such radius (d2, d2cpmd, d3, d4) counts 0, and an expression of only those is 0.
+        """
+
+    @property
+    def image_cutoff(self) -> float:
+        """
+        Largest distance, in Angstrom, at which a term counts a periodic image. It is cutoff, or the cutoff of a d2 term when that is larger.
         """
 
     def d_energy_d_term(self, name: str) -> float: ...
