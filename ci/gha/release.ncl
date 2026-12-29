@@ -95,6 +95,7 @@ let P = S.pins in
       "timeout-minutes" = 10,
       steps = [
         S.checkout_minimal,
+        S.linkcell_runtime,
         S.setup_pixi_default "devbld",
         { uses = P.rust_toolchain, with = { toolchain = "stable" } },
         {
@@ -113,6 +114,7 @@ let P = S.pins in
         S.run_pixi m%"
           cargo nextest run -p rgpot-core --all-features
           cargo test --doc -p rgpot-core
+          cargo test --locked -p rgpot-pair --all-features
         "%
         & { name = "Run Rust tests" },
       ],
