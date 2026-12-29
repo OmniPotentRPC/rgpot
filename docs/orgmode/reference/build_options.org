@@ -95,7 +95,11 @@ That moves the last bits.
 
 ** CMake
 
-Pass an option as =-DNAME=ON= or =-DNAME=OFF= to =cmake=.
+Pass a Boolean option as =-DNAME=ON= or =-DNAME=OFF= to =cmake=.
+
+For an offline EAM build, set =FETCHCONTENT_SOURCE_DIR_RGPOT_SCALAR= to the
+directory containing =rgsafemath_scalar.hpp=. CMake checks the header's
+SHA-256 digest against the Meson pin even when the file is local.
 
 | Option | Type | Default | Description |
 |-|-|-|-|

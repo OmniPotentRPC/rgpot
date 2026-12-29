@@ -704,6 +704,7 @@ foreach(case exact_fma_eq:ExactFmaEq exp_fixed_eq:ExpFixedEq
   target_link_libraries(${_exe} PRIVATE rgpot_exact_fma rgpot_minimage)
   rgpot_add_test(${_test} COMMAND ${_exe})
 endforeach()
+target_include_directories(eam_exp_eq PRIVATE "${rgpot_scalar_SOURCE_DIR}")
 rgpot_test_executable(fma_path_eq CppCore/tests/fma_path_eq.cc)
 target_compile_options(fma_path_eq PRIVATE ${_rgpot_fp_contract_off})
 rgpot_add_test(FmaPathEq COMMAND fma_path_eq)

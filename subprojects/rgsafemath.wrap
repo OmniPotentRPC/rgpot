@@ -1,0 +1,9 @@
+# Copyright 2023--present rgpot developers
+# scalar_header_sha256 = 7302198913ab2b961c1afbd35d338692de9486e286e5981ee8641abd4770153a
+[wrap-git]
+url = https://github.com/OmniPotentRPC/rgsafemath.git
+revision = 1c762e0900b51143d8b107047909981fec7deffe
+depth = 1
+
+[provide]
+rgsafemath_scalar = rgsafemath_scalar_dep

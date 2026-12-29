@@ -614,7 +614,28 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
                  NO_DEFAULT_PATH REQUIRED)
     list(APPEND RGPOT_SOURCES CppCore/rgpot/CBEPot/CBEPot.cc)
   endif()
+  # The installed EAM headers include the scalar kernel. Read the same pin
+  # as Meson, and permit an offline include directory with the same bytes.
+  set(_scalar_pin "${CMAKE_CURRENT_SOURCE_DIR}/subprojects/rgsafemath.wrap")
+  file(STRINGS "${_scalar_pin}" _scalar_rev REGEX "^revision = ")
+  file(STRINGS "${_scalar_pin}" _scalar_sha REGEX "^# scalar_header_sha256 = ")
+  string(REGEX REPLACE "^.* = " "" _scalar_rev "${_scalar_rev}")
+  string(REGEX REPLACE "^.* = " "" _scalar_sha "${_scalar_sha}")
+  include(FetchContent)
+  FetchContent_Declare(
+    rgpot_scalar
+    URL "https://raw.githubusercontent.com/OmniPotentRPC/rgsafemath/${_scalar_rev}/include/rgsafemath_scalar.hpp"
+    URL_HASH "SHA256=${_scalar_sha}"
+    DOWNLOAD_NO_EXTRACT TRUE)
+  FetchContent_MakeAvailable(rgpot_scalar)
+  set(_scalar_header "${rgpot_scalar_SOURCE_DIR}/rgsafemath_scalar.hpp")
+  file(SHA256 "${_scalar_header}" _scalar_actual)
+  if(NOT _scalar_actual STREQUAL _scalar_sha)
+    message(FATAL_ERROR "Scalar header differs from the rgsafemath pin")
+  endif()
   add_library(rgpot ${RGPOT_SOURCES})
+  target_include_directories(rgpot PUBLIC
+    "$<BUILD_INTERFACE:${rgpot_scalar_SOURCE_DIR}>")
   # A static rgpot passes rgpot_nlist's OpenMP::OpenMP_CXX to its consumers
   # as a link-only dependency, so the installed package has to define it.
   # Link-only drops the imported target's link options, so the prefix
@@ -1084,6 +1105,7 @@ if(RGPOT_IS_TOP_LEVEL)
               LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
               RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     endif()
+    install(FILES "${_scalar_header}" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
     install(FILES CppCore/rgpot/calculator_mpi_abi.h include/rgpot/plugin.h
             DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/rgpot)
     install(
