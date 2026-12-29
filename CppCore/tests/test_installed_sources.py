@@ -4,8 +4,9 @@
 """Self-test for check_installed_sources.py on staged install trees.
 
 The check runs `meson install --destdir` and fails when a staged file is
-an implementation source. A .py file is allowed only inside the installed
-rgpot package directory. These cases stage a tree with a stand-in meson
+an implementation source, or when include/rgpot holds anything but headers
+and schemas. A .py file is allowed only inside the installed rgpot
+package directory. These cases stage a tree with a stand-in meson
 that copies a fixed tree into the destdir, run the script against it, and
 check the exit status and the files it names.
 """
@@ -45,6 +46,8 @@ FAKE_MESON = textwrap.dedent(
 LEGIT = [
     "usr/lib/librgpot.so.1",
     "usr/include/rgpot/types.h",
+    "usr/include/rgpot/rpc/Potentials.capnp",
+    "usr/share/doc/rgpot/README.md",
     f"{PLATLIB}/rgpot/__init__.py",
     f"{PLATLIB}/rgpot/_core.abi3.so",
     f"{PLATLIB}/rgpot/ase/__init__.py",
@@ -72,12 +75,17 @@ class StagedInstallCheck(unittest.TestCase):
         return tree
 
     def run_check(
-        self, files: list[str], python_dir: str | None = PYTHON_DIR
+        self,
+        files: list[str],
+        python_dir: str | None = PYTHON_DIR,
+        beside: tuple[str, ...] = (),
     ) -> subprocess.CompletedProcess[str]:
         tree = self.stage(files)
         argv = [sys.executable, str(SCRIPT)]
         if python_dir is not None:
             argv += ["--python-dir", python_dir]
+        for name in beside:
+            argv += ["--beside", name]
         argv += [str(self.build), sys.executable, str(self.fake), str(tree)]
         return subprocess.run(
             argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
@@ -120,6 +128,29 @@ class StagedInstallCheck(unittest.TestCase):
         proc = self.run_check([*LEGIT, stray])
         self.assertRejects(proc, stray)
 
+    def test_other_files_under_the_include_tree_are_rejected(self) -> None:
+        stray = [
+            "usr/include/rgpot/EMT/meson.build",
+            "usr/include/rgpot/LongRange/D3Tables.inc",
+            "usr/include/rgpot/UmaPot/README.md",
+        ]
+        proc = self.run_check([*LEGIT, *stray])
+        self.assertRejects(proc, *stray)
+
+    def test_list_names_every_file_that_is_not_a_header(self) -> None:
+        tree = self.stage(
+            ["types.h", "Potential.hpp", "EMT/meson.build", "EMT/EMTPot.cc"]
+        )
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "--list", str(tree)],
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0)
+        self.assertEqual(
+            proc.stdout.splitlines(), ["EMT/EMTPot.cc", "EMT/meson.build"]
+        )
+
     def test_module_is_rejected_without_a_package_directory(self) -> None:
         proc = self.run_check(LEGIT, python_dir=None)
         self.assertRejects(
@@ -133,6 +164,22 @@ class StagedInstallCheck(unittest.TestCase):
         stray = f"{PLATLIB}/rgpot/PotHelpers.cc"
         proc = self.run_check([*LEGIT, stray])
         self.assertRejects(proc, stray)
+
+    def test_library_beside_librgpot_is_accepted(self) -> None:
+        proc = self.run_check(
+            [*LEGIT, "usr/lib/liblinkcell.so", "usr/lib/libminimage.so"],
+            beside=("liblinkcell.so", "libminimage.so"),
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_library_away_from_librgpot_is_rejected(self) -> None:
+        proc = self.run_check(
+            [*LEGIT, "usr/lib/liblinkcell.so", "usr/lib/rgpot/libminimage.so"],
+            beside=("liblinkcell.so", "libminimage.so"),
+        )
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("not installed beside librgpot:\n  libminimage.so", proc.stderr)
+        self.assertNotIn("  liblinkcell.so", proc.stderr)
 
 
 if __name__ == "__main__":

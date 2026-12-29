@@ -16,25 +16,31 @@ It is a union whose arms and ordinals are =none= @0, =nwchem= @1, =cpmd= @2,
 =metatomic= @4, =lammps= @5, =xtb= @6, =tblite= @7, =uma= @8, =lj= @9, =morse=
 @10, =zbl= @11, =d3= @12, =d4= @13, =mopac= @14, =skala= @15, =expr= @16, =cp2k=
 @17, =composite= @18, =d2= @19, =d2cpmd= @20, =mullerBrown= @21, =gpr= @27,
-=potlib= @28, =external= @29, =plugin= @30, =orca= @31 and =qmcpack= @32. rgpot
-added =composite=, =d2=, =d2cpmd= and =mullerBrown=, =D4Params.periodic= and
-=D2CpmdParams.symmetry= before rgconf adopted them at the same ordinals; =gpr=,
-=potlib=, =external=, =plugin=, =orca= and =qmcpack= are rgconf's.
+=potlib= @28, =external= @29, =plugin= @30, =orca= @31, =qmcpack= @32 and
+=eamTable= @33. rgpot added =composite=, =d2=, =d2cpmd= and =mullerBrown=,
+=D4Params.periodic= and =D2CpmdParams.symmetry= before rgconf adopted them at
+the same ordinals; =gpr=, =potlib=, =external=, =plugin=, =orca=, =qmcpack= and
+=eamTable= are rgconf's.
+No potential of rgpot reads the =eamTable= arm yet.
 Outside the union, =common= @3 is a =CommonMethodSpec= overlay, and rgconf's
 =commonPatch= @22, =neighborList= @23, =rpcEndpoint= @24, =logPotentialCalls=
-@25 and =emtRasmussenParameters= @26 follow it.
+@25, =emtRasmussenParameters= @26 and =ranksPerImage= @34 follow it.
 =rgpot::makePotential= builds the potential an arm names (see
 [[file:cpp_backends.org][C++ engine-backed potentials]]).
 Geometry stays on =ForceInput=; =configure(config)= applies method and backend
 setup only.
-=potserv= applies =nwchem=, =cpmd=, =morse=, =composite=, =d2=, =d2cpmd= and
-=mullerBrown= on the matching backend.
+=potserv= applies =nwchem=, =cpmd=, =lj=, =morse=, =composite=, =d2=, =d2cpmd=
+and =mullerBrown= on the matching backend.
 It applies =cp2k= on a build with CP2K and =d4= on a build with dftd4.
 It applies =qmcpack= on the =QMCPACK= backend, which every build except a
-Windows one has.
+Windows one has, and =gpr= on the =GPR= backend, which every build has.
 =none= is a no-op on every backend.
 Every other arm gets =ok=false= with a message that names the arm.
 An arm from a newer schema is named by its discriminant.
+The =getCapabilities= reply of =potserv= names the arm its backend takes in
+=configKinds=.
+The list is empty for a backend that takes none, and from an older server, which
+leaves it unset.
 =D3Pot= stays an in-process =Potential= summand; =potserv= refuses the =d3= arm.
 
 ** QMCPACK arm (=PotentialConfig.qmcpack= / =QmcpackParams=)
@@ -76,6 +82,78 @@ With =targetEnergyUncertainty= set, one request runs sections until the pooled
 standard error is at or below it or =maxBlocks= blocks are pooled; with it zero
 each request adds one section.
 
+** Gaussian-process arm (=PotentialConfig.gpr= / =GprParams=)
+
+With =potserv <port> GPR=, pass =configure= with the =gpr= arm set before the
+first =calculate=.
+The arm has two modes, and a message sets one of them:
+
+- =GprParams.model= names a fixed model, which is a trained state of gpridge or
+  an archive of energies and gradients to fit.
+- =GprParams.oracle= asks for a surrogate that learns from the calls it answers.
+
+rgpot serves the fixed model.
+A surrogate that learns answers one geometry differently after other calls, and
+a potential does not, so =oracle= is refused.
+The settings of that mode are =sigmaLoFactor=, =sigmaHiFactor=,
+=certifyBelowForce=, =refitTrainingRevisions= and =enginePath=.
+One of them beside =model= is refused by its name when it differs from its
+default.
+In a message for the learning engine itself, =sigmaHiFactor= can be positive
+infinity, which sets no upper bound on the uncertainty of a geometry that the
+model learns from.
+Its default of 20 is the value of a message that leaves the field out.
+
+Each accepted =configure= builds a new =GPRPot= and replaces the previous one; a
+rejected one returns =ok=false= with the reason and changes nothing.
+The message of an accepted one says how many training geometries the model has,
+how the fit ended and which gpridge computes.
+A fit that reached =maxIterations= is served, and its message has "stop reason
+budget".
+A geometry that the model does not cover fails the =calculate= call with the
+reason: an element outside the training set, other atoms than the training set
+has, or a place far from every training geometry.
+
+=potserv <port> GPR:<path>= restores the trained state in =<path>= at the start,
+with the defaults below, and exits with 1 when it cannot.
+=rgpot::makePotential= builds the same class for the arm.
+The engine library =libgpr_model_engine= takes the =GprParams= message by itself
+and serves the same class to a host of the [[file:engine_abi.org][engine ABI]].
+
+These are the fields of =GprModelParams=.
+Each fills one field of =GPRConfig=, and the parameters table of
+[[file:../howto/potentials-quantum.org][the how-to]] has the units, the meanings
+and the pairs that exclude each other.
+
+| Field                        | Ordinal | Type              | Default              | =GPRConfig=                    |
+|------------------------------+---------+-------------------+----------------------+--------------------------------|
+| =modelPath=                  |       0 | =Text=            | empty                | =model_path=                   |
+| =trainingPath=               |       1 | =Text=            | empty                | =training_path=                |
+| =libraryPath=                |       2 | =Text=            | empty                | =library_path=                 |
+| =process=                    |       3 | =Process=         | =gaussian=           | =process=                      |
+| =fitObjective=               |       4 | =FitObjective=    | =maximumAPosteriori= | =fit_objective=                |
+| =priorMean=                  |       5 | =PriorMean=       | =constant=           | =prior_mean=                   |
+| =likelihoodNoiseVariance=    |       6 | =Float64=         | 1e-4                 | =likelihood_noise_variance=    |
+| =maxIterations=              |       7 | =UInt32=          | 400                  | =max_iterations=               |
+| =functionTolerance=          |       8 | =Float64=         | 1e-3                 | =function_tolerance=           |
+| =solutionTolerance=          |       9 | =Float64=         | 1e-3                 | =solution_tolerance=           |
+| =studentTShape=              |      10 | =Float64=         | 1e-20                | =student_t_shape=              |
+| =studentTScale=              |      11 | =Float64=         | 1e-20                | =student_t_scale=              |
+| =frozenActivationRadius=     |      12 | =Float64=         | 0                    | =frozen_activation_radius=     |
+| =rffFeatures=                |      13 | =FeatureCount=    | =disabled=           | =rff_features=                 |
+| =rffForceToleranceFraction=  |      14 | =Float64=         | 0                    | =rff_force_tolerance_fraction= |
+| =useRigidNullDeflation=      |      15 | =Bool=            | false                | =use_rigid_null_deflation=     |
+| =posteriorSolver=            |      16 | =PosteriorSolver= | =libraryDefault=     | =posterior_solver=             |
+| =jitterVariance=             |      17 | =Float64=         | 1e-4                 | =jitter_variance=              |
+| =answerOutsideSupport=       |      18 | =Bool=            | false                | =answer_outside_support=       |
+| =predictVariance=            |      19 | =Bool=            | true                 | =predict_variance=             |
+
+The paths are those of the host that =potserv= runs on.
+=FeatureCount= is a union: =disabled= keeps the exact posterior, =autoSelect=
+lets gpridge choose, and =count= is a number from 1 to 2147483647.
+An enumerator or a union member that this build's schema does not know is
+refused by the name of its field.
+
 ** Stochastic energies (=PotentialResult= and =Capabilities=)
 
 Schema protocol minor 5 adds the members a sampled energy needs.
@@ -90,19 +168,58 @@ fields it knows unchanged.
 | =PotentialResult.forcesValid=       |      35 | =Bool=    | true    | False when the backend returns no forces; =forces= is empty |
 | =Capabilities.energyStochastic=     |      20 | =Bool=    | false   | The energy is a statistical estimate                      |
 
-=potserv= sets them for the =QMCPACK= backend only: =energyUncertainty= and
+=potserv= sets all four for the =QMCPACK= backend: =energyUncertainty= and
 =energySamples= from the engine's blocking estimate, =forcesValid = false= with
 an empty =forces= list, =energyStochastic = true=, and an operations list that
 holds =energy= without =forces=.
-=energyUncertainty= is converted to =ForceInput.energyUnit= with the energy.
-Every other backend leaves the four members at their defaults.
 A client that requires the =forces= operation, as the force calls of the C and
 Rust clients do, refuses such a server before the first =calculate=; the Rust
 call for it is =RpcClient::calculate_energy=, and the ASE calculator drops
 =forces= from its implemented properties.
+
+For the =GPR= backend =potserv= sets =energyUncertainty= alone.
+It is the standard deviation of the energy that the model predicts, with the
+noise of its data.
+Nothing is sampled there, so the same geometry gets the same energy,
+=energySamples= stays 0, =energyStochastic= stays false and the reply has
+forces.
+
+=energyUncertainty= is converted to =ForceInput.energyUnit= with the energy.
+Every other backend leaves the four members at their defaults.
 The handshake constants =kProtocolMinor=,
 =PROTOCOL_MINOR= (Rust) and =PROTOCOL_MINOR= (Python) stay at 2: no request
 field was added, so no request needs a newer server.
+
+** Messages of an engine (=PotentialResult.engineMessage=)
+
+Schema protocol minor 10 adds =PotentialResult.engineMessage=, a =Text= at
+ordinal 36.
+An engine library can say something with a successful result, for example that
+the result may belong to a higher state than the ground state.
+=potserv= sends that with an energy or a Hessian, as one line
+=<engine>: <message>= for each message.
+The field is empty when the engine said nothing or only =ok=.
+=potserv= also writes each line to its own standard error, once per process.
+
+Every client gives the text of its last calculation:
+
+| Client     | Text                                                         |
+|------------+--------------------------------------------------------------|
+| Python     | =results["engine_message"]= and =get_engine_message()=       |
+| C          | =rgpot_rpc_engine_message=                                   |
+| C++        | =rgpot::RpcClient::engine_message=                           |
+| Rust       | =rgpot_core::rpc::engine_message::engine_message=            |
+| C bridge   | =pot_get_engine_message=                                     |
+
+A client also writes each line to its standard error as
+=rgpot: <engine>: <message>=, the first time that its process gets it.
+The Python calculator does not when it started the server itself, because that
+server writes to the same standard error.
+
+An older client ignores the field, and the text is empty with an older server.
+A server of =rgpot_rpc_server_start= leaves the field empty, because its
+callback has no way to pass a message.
+A Hessian-vector product has no field for a message.
 
 ** Periodic support (=Capabilities.periodic=)
 
@@ -117,10 +234,45 @@ geometry it was given.
 =potserv= writes =supported= or =unsupported= from the potential's
 =caps().periodic= and does not leave the field =unknown=.
 The handshake constants stay at 2, because no request field was added.
-The ASE calculator refuses stress on a fully periodic cell when the field is
-=unsupported=.
+The ASE calculator refuses a structure that =pbc= repeats along any axis when
+the field is =unsupported=.
 When the field is =unknown=, a stress request on a fully periodic cell is still
 sent if the server reports the stress operation.
+
+** Open axes (=ForceInput.periodic= and =Capabilities.openAxes=)
+
+Schema protocol minor 9 adds both fields.
+=ForceInput.periodic= has one flag for each row of =box=, true for a row that
+the system repeats along.
+An empty list means that it repeats along all three.
+A list of any length other than zero or three is an error.
+
+=Capabilities.openAxes= says what the server does with a false flag.
+It describes the potential that the server evaluates now, so a client reads it
+again after a =configure=.
+
+| Value           | =potserv= writes it for                                      |
+|-----------------+--------------------------------------------------------------|
+| =supported=     | potentials without images, LJ, Morse, Buckingham, SW silicon, |
+|                 | ZBL, Mie, Born, CuH2, EAMAl, D2, D2Cpmd and Metatomic        |
+| =simulationBox= | CPMD, CP2K and QMC, which solve their equations in the box   |
+| =unsupported=   | every other periodic potential, such as a periodic D4        |
+| =unknown=       | IPI, where the driver decides                                |
+
+The Rust server and an older server leave the field =unknown=.
+A server refuses a request with a false flag when it answers =unsupported= or
+=unknown=, except an older one, which does not see the flags.
+A client therefore reads the capability before it sends an open axis.
+
+For a =supported= potential, no atom meets an image across the row of a false
+flag, and the values of that row do not count.
+With an open row there is no volume, so a request that also asks for a stress is
+refused.
+A =Composite= is =supported= when each enabled term is, and =simulationBox= when
+one term is.
+
+The handshake constants stay at 2.
+A request without flags means what it meant before.
 
 ** NWChem arm (=PotentialConfig.nwchem= / =NWChemParams=)
 
@@ -132,8 +284,19 @@ The payload fields (=basis=, =theory=, =scfType=, =charge=, =multiplicity=,
 Python: =tests/nwchem_params.py= builds =PotentialConfig= with the =nwchem= arm.
 The helper uses =RGPOT_NWCHEM_ENGINE= for =enginePath= and =NWCHEM_TOP= for
 =nwchemRoot= when explicit values are not supplied.
-For BLYP, set ~theory="dft"~ and ~scfType="blyp"~.
+For BLYP, set ~theory="dft"~ and give the functional as an input block with the
+line =xc becke88 lyp= between =dft= and =end=.
+=libnwchemc= up to 1.4.0 drops most functional names in =scfType=.
 =calculate= still needs a loadable =libnwchemc= engine.
+
+** LJ arm (=PotentialConfig.lj= / =LennardJonesParams=)
+
+With =potserv <port> LJ= or =LJCluster=, pass =configure= with the =lj= arm.
+The server rebuilds the pot from =u0=, =psi=, =cutoff= and =tailCorrection=.
+A =switchWidth= of 0 on the wire keeps the switch of the pot being replaced.
+=LJCluster= has free boundaries and refuses =tailCorrection=.
+A =u0=, =psi= or =cutoff= that is not finite and positive gets =ok=false= and
+leaves the pot as it was.
 
 ** Morse arm (=PotentialConfig.morse= / =MorseParams=)
 
@@ -169,8 +332,8 @@ The rule applies to these entry points.
   pot as it was.
 - The classical engine reads =BuiltinParams.config= when =name= is
   =muller_brown=.
-  An arm that does not belong on a builtin is refused with an error that names
-  it.
+  An arm that does not belong to the named potential is refused with an error
+  that names it.
 - The =rgpot.MullerBrownPot= constructor.
   An error raises =ValueError=.
 - =rgpot::MullerBrownConfig=, whose members start at the published defaults.
@@ -308,6 +471,14 @@ Per =CppCore/rgpot/CPMDPot/README.md=, the engine groups =ForceInput=
 coordinates into =&ATOMS=, requires entries for every atomic number present in a
 step, and without an =atoms= section has built-in BLYP defaults for H and O
 only.
+
+The =Potential= interface has no session open, close or reset method.
+Restart =potserv= to drop the session: the process owns the =CPMDPot=, and exit
+destroys it.
+=configure= with changed =CPMDParams= forces a new session when the loaded
+engine has the session result ABI.
+The same serialized params and engine path keep the live session.
+The =none= arm does not reset it.
 
 The =cpmd= configure result is =ok=false= when no usable =libcpmdc= engine can
 be loaded or when the engine rejects the params.

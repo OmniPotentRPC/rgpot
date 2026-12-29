@@ -39,6 +39,7 @@
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/PerAtom.hpp"
+#include "rgpot/QSC/QSCPot.hpp"
 #include "rgpot/Slices.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/SuttonChen/SuttonChenPot.hpp"
@@ -70,15 +71,22 @@ std::uint64_t bits(double v) {
 struct System {
   std::vector<double> pos;
   std::vector<int> z;
-  double length = 0;
+  std::array<double, 9> box{};
 };
 
+using Counts = std::array<int, 3>;
+
+std::array<double, 9> rightAngled(double x, double y, double z) {
+  return {x, 0, 0, 0, y, 0, 0, 0, z};
+}
+
 // Lattice points with a fixed jitter, so no force cancels by symmetry.
-System lattice(const std::vector<std::array<double, 3>> &basis, int n, double a, int z) {
+System lattice(const std::vector<std::array<double, 3>> &basis, const Counts &n, double a,
+               int z) {
   System s;
-  for (int ix = 0; ix < n; ++ix) {
-    for (int iy = 0; iy < n; ++iy) {
-      for (int iz = 0; iz < n; ++iz) {
+  for (int ix = 0; ix < n[0]; ++ix) {
+    for (int iy = 0; iy < n[1]; ++iy) {
+      for (int iz = 0; iz < n[2]; ++iz) {
         for (const auto &p : basis) {
           const double cell[3] = {ix + p[0], iy + p[1], iz + p[2]};
           for (const double c : cell) {
@@ -90,15 +98,15 @@ System lattice(const std::vector<std::array<double, 3>> &basis, int n, double a,
       }
     }
   }
-  s.length = n * a;
+  s.box = rightAngled(n[0] * a, n[1] * a, n[2] * a);
   return s;
 }
 
 System fcc(int n, double a, int z) {
-  return lattice({{0, 0, 0}, {0, 0.5, 0.5}, {0.5, 0, 0.5}, {0.5, 0.5, 0}}, n, a, z);
+  return lattice({{0, 0, 0}, {0, 0.5, 0.5}, {0.5, 0, 0.5}, {0.5, 0.5, 0}}, {n, n, n}, a, z);
 }
 
-System diamond(int n, double a, int z) {
+System diamond(const Counts &n, double a, int z) {
   return lattice({{0, 0, 0},
                   {0.5, 0.5, 0},
                   {0.5, 0, 0.5},
@@ -115,7 +123,7 @@ System diamond(int n, double a, int z) {
 System cluster(std::size_t n, double a, int z) {
   const System block =
       fcc(static_cast<int>(std::cbrt(static_cast<double>(n) / 4.0)) + 2, a, z);
-  const double centre = 0.5 * block.length;
+  const double centre = 0.5 * block.box[0];
   const auto dist2 = [&](std::size_t i) {
     double d2 = 0;
     for (std::size_t c = 0; c < 3; ++c) {
@@ -134,7 +142,16 @@ System cluster(std::size_t n, double a, int z) {
     s.pos.insert(s.pos.end(), block.pos.begin() + 3 * i, block.pos.begin() + 3 * i + 3);
     s.z.push_back(z);
   }
-  s.length = 1000 * a;
+  s.box = rightAngled(1000 * a, 1000 * a, 1000 * a);
+  return s;
+}
+
+// Species from `table` in a fixed irregular order, so that most neighbour
+// pairs have two different species (s_lo != s_hi).
+System alloy(System s, const std::vector<int> &table) {
+  for (std::size_t k = 0; k < s.z.size(); ++k) {
+    s.z[k] = table[(7 * k + k / 5) % table.size()];
+  }
   return s;
 }
 
@@ -143,7 +160,7 @@ System first(const System &s, std::size_t n) {
   System out;
   out.pos.assign(s.pos.begin(), s.pos.begin() + static_cast<std::ptrdiff_t>(3 * n));
   out.z.assign(s.z.begin(), s.z.begin() + static_cast<std::ptrdiff_t>(n));
-  out.length = s.length;
+  out.box = s.box;
   return out;
 }
 
@@ -155,8 +172,7 @@ using Result = std::vector<double>;
 template <typename Pot>
 Result evaluate(Pot &pot, const System &s, bool split = true) {
   const std::size_t n = s.z.size();
-  const double box[9] = {s.length, 0, 0, 0, s.length, 0, 0, 0, s.length};
-  const rgpot::ForceInput in{n, s.pos.data(), s.z.data(), box};
+  const rgpot::ForceInput in{n, s.pos.data(), s.z.data(), s.box.data()};
   std::vector<double> forces(3 * n, 0.0);
   Result r;
   const auto keep = [&](const rgpot::ForceOut &out) {
@@ -384,6 +400,10 @@ auto mode(const Config &c, rgpot::nlist::Mode m) {
 
 constexpr rgpot::nlist::Mode kStored = rgpot::nlist::Mode::Stored;
 constexpr rgpot::nlist::Mode kStream = rgpot::nlist::Mode::Stream;
+
+// Cubes of silicon under and over rgpot::kTeamMinAtoms, and a bar whose thin
+// sides bring several images of one atom into range.
+constexpr std::array<Counts, 3> kSilicon{{{3, 3, 3}, {11, 11, 11}, {1, 1, 16}}};
 
 } // namespace
 
@@ -697,7 +717,7 @@ TEST_CASE("pair potentials give the one-thread bits on any team", "[threads][pai
   }
 
   for (const int side : {5, 11}) {
-    const auto si = diamond(side, 5.431, 14);
+    const auto si = diamond({side, side, side}, 5.431, 14);
     checkCell("stored ZBL", mode<rgpot::ZBLPot>(rgpot::ZBLConfig{}, kStored), si);
     checkCell("streamed ZBL", mode<rgpot::ZBLPot>(rgpot::ZBLConfig{}, kStream), si);
   }
@@ -742,6 +762,19 @@ TEST_CASE("open Sutton-Chen gives the one-thread bits on a small cluster",
   checkPotential("Sutton-Chen on every pair", every_pair, cluster(55, std::sqrt(2.0), 78));
 }
 
+TEST_CASE("QSC gives the one-thread bits on any team",
+          "[threads][manybody][qsc]") {
+  rgpot::QSCConfig qsc;
+  qsc.periodic = true;
+  qsc.stress = true;
+  for (const int side : {8, 13}) {
+    qsc.cutoff = side == 8 ? 7.0 : 4.2;
+    const auto pt = fcc(side, 3.92, 78);
+    checkCell("stored QSC", mode<rgpot::QSCPot>(qsc, kStored), pt);
+    checkCell("streamed QSC", mode<rgpot::QSCPot>(qsc, kStream), pt);
+  }
+}
+
 TEST_CASE("open Sutton-Chen gives the one-thread bits on 1 thread",
           "[threads][manybody][sutton1]") {
   rgpot::SuttonChenConfig open;
@@ -784,19 +817,50 @@ TEST_CASE("open Sutton-Chen gives the one-thread bits on 8 threads",
 
 TEST_CASE("Stillinger-Weber gives the one-thread bits on any team",
           "[threads][manybody][sw]") {
-  for (const int side : {3, 11}) {
-    const auto si = diamond(side, 5.431, 14);
+  for (const Counts &cells : kSilicon) {
+    const auto si = diamond(cells, 5.431, 14);
     checkCell("stored Stillinger-Weber", mode<rgpot::StillingerWeberSi>(kStored), si);
     checkCell("streamed Stillinger-Weber", mode<rgpot::StillingerWeberSi>(kStream), si);
   }
 }
 
 TEST_CASE("Tersoff gives the one-thread bits on any team", "[threads][manybody][tersoff]") {
-  for (const int side : {3, 11}) {
-    const auto si = diamond(side, 5.431, 14);
+  for (const Counts &cells : kSilicon) {
+    const auto si = diamond(cells, 5.431, 14);
     checkCell("stored Tersoff", mode<rgpot::TersoffSiC>(kStored), si);
     checkCell("streamed Tersoff", mode<rgpot::TersoffSiC>(kStream), si);
   }
+}
+
+TEST_CASE("multi-species QSC gives the one-thread bits on any team",
+          "[threads][manybody][qsc]") {
+  const std::vector<int> metals = {29, 47, 28, 79};
+  rgpot::QSCConfig qsc;
+  qsc.periodic = true;
+  qsc.stress = true;
+  for (const int side : {4, 13}) {
+    qsc.cutoff = side == 4 ? 7.0 : 4.2;
+    const auto cell = alloy(fcc(side, 3.9, 29), metals);
+    std::size_t unlike = 0;
+    for (std::size_t k = 1; k < cell.z.size(); ++k) {
+      unlike += cell.z[k] != cell.z[k - 1];
+    }
+    REQUIRE(unlike > cell.z.size() / 2);
+    checkPotential("stored multi-species QSC",
+                   mode<rgpot::QSCPot>(qsc, kStored), cell);
+    checkPotential("streamed multi-species QSC",
+                   mode<rgpot::QSCPot>(qsc, kStream), cell);
+  }
+
+  rgpot::QSCConfig open;
+  open.periodic = false;
+  open.cutoff = 0.0;
+  open.stress = true;
+  const auto block = alloy(cluster(55, 3.9, 29), metals);
+  checkPotential("stored multi-species QSC on every pair",
+                 mode<rgpot::QSCPot>(open, kStored), block);
+  checkPotential("streamed multi-species QSC on every pair",
+                 mode<rgpot::QSCPot>(open, kStream), block);
 }
 
 namespace {
@@ -834,10 +898,9 @@ std::vector<Pair> sortedPairs(const rgpot::nlist::Table &t) {
 
 void checkTable(const char *name, const System &s, const rgpot::nlist::Query &query) {
   INFO(name << " on " << s.z.size() << " atoms");
-  const double box9[9] = {s.length, 0, 0, 0, s.length, 0, 0, 0, s.length};
   const auto make = [] { return rgpot::nlist::Table{}; };
   const auto eval = [&](rgpot::nlist::Table &t) {
-    rgpot::nlist::build(t, s.pos.data(), s.z.size(), box9, query);
+    rgpot::nlist::build(t, s.pos.data(), s.z.size(), s.box.data(), query);
     return t;
   };
   rgpot::test_support::RestoreEnv env("OMP_NUM_THREADS");

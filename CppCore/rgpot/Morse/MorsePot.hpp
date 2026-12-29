@@ -130,8 +130,8 @@ public:
    * The pairs and pair derivatives of @c hessianVectorImpl, each pair adding
    * its block @f$K@f$ (PairHessian.hpp) to the diagonal blocks of its atoms
    * and @f$-K@f$ to the two off-diagonal ones. @a h holds @f$(3N)^2@f$
-   * doubles, row-major, and is written symmetric to the last bit. Like the
-   * product, it skips two atoms on one point, where Morse has no direction.
+   * doubles, row-major, and is written symmetric to the last bit. Two atoms
+   * on one point throw @c std::domain_error, as the energy does.
    */
   void hessianImpl(const ForceInput &in, double *h) const override;
 
@@ -173,12 +173,25 @@ public:
 
 private:
   /// Bump when the kernel numerics change, so stale cache entries die.
-  static constexpr uint64_t kKernelVersion = 2;
+  static constexpr uint64_t kKernelVersion = 4;
 
   /// Bring neighbours_ to the positions of @a in.
   void updateNeighbours(const ForceInput &in) const;
 
   void compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms) const;
+
+  /// True when a periodic face is narrower than twice the cutoff.
+  /// Equality stays on the stored-list kernel.
+  [[nodiscard]] bool cutoffPastHalfFace(const double *box) const noexcept;
+
+  void computeAllImages(const ForceInput &in, ForceOut *out,
+                        const PerAtomOut *atoms) const;
+  void hessianVectorAllImages(const ForceInput &in, const double *v,
+                              double *hv) const;
+  void hessianAllImages(const ForceInput &in, double *h) const;
+
+  /// Drop scratch left by a wide call. The short-cell sum does not use it.
+  void releaseRetainedWorkspace() const;
 
   /// Energy of one pair at distance r, and its force scale.
   inline void pairTerm(double r, double &energy, double &fscale) const;

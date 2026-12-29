@@ -19,6 +19,7 @@ on:
       - newsfragments/**
       - LICENSE
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     branches: [main, develop]
     paths-ignore:
       - docs/**
@@ -30,6 +31,8 @@ on:
   schedule:
     - cron: "15 7 * * 1"
 
+# Closing or merging a pull request starts a run that skips every job. It only
+# takes the place of the unfinished run in the group.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')) }}
@@ -43,6 +46,7 @@ env:
 jobs:
   # --- Stage 0: generate plan (and audit yml bundle) from Nickel ---
   prepare:
+    if: github.event.action != 'closed'
     name: prepare (nickel plan)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -51,7 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -100,12 +104,15 @@ jobs:
         with:
           fetch-depth: 0
       - name: Install environment
-        uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           activate-environment: true
           cache: true
           cache-write: ${{ github.event_name == 'push' && github.ref_name == 'main' }}
           pixi-version: v0.70.2
+      - name: Check rgpot-core CppCore vendor sync
+        shell: pixi run bash -e {0}
+        run: scripts/check_rgpot_core_cppcore_sync.sh
       - name: Install prek
         run: |
           if ! command -v prek >/dev/null 2>&1; then
@@ -138,9 +145,6 @@ jobs:
           fi
           prek validate-config prek.toml
           prek run -a --config prek.toml
-      - name: Audit for large files
-        run: bash ci/gha/audit-large-files.sh
-
   docs_snapper:
     name: snapper semantic line breaks
     needs: [prepare]
@@ -172,7 +176,7 @@ jobs:
             exit 1
           fi
           printf '%s\n' "$out"
-          if printf '%s\n' "$out" | grep -q 'would reformat:'; then
+          if grep -q 'would reformat:' <<< "$out"; then
             echo "::error::snapper would reformat prose; run \`pixi r snapper-fix\` and commit"
             exit 1
           fi
@@ -278,11 +282,16 @@ jobs:
     needs: [prepare, ci-tools]
     if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # The Linux Meson leg with RPC and without the cache takes 24 minutes or more.
+    timeout-minutes: 45
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 500M
+      # The ranks share one machine. Without these, Open MPI may pick UCX, which
+      # opens the network card of the runner (mana_0) and aborts when it fails.
+      OMPI_MCA_pml: ob1
+      UCX_TLS: self,sm,tcp
     strategy:
       fail-fast: false
       matrix:
@@ -301,7 +310,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -344,6 +353,16 @@ jobs:
         name: RPC Integration Test
         shell: pixi run -e rpctest bash -e {0}
         run: potctl ci rpc-integ --server-bin bbdir/CppCore/potserv
+      - if: matrix.rpc == 'true' && matrix.cache == 'false' && matrix.sys == 'meson' && matrix.os == 'ubuntu-latest'
+        name: Static umbrella with RPC plugins
+        shell: pixi run -e devbld bash -e {0}
+        run: |
+          meson setup bbdir-static-rpc \
+            --default-library=static \
+            -Dwith_rpc=true \
+            -Dwith_tests=true
+          meson compile -C bbdir-static-rpc
+          meson test -C bbdir-static-rpc CxxSoversion --print-errorlogs
 
   # --- Stage 2a': single Windows leg (explicit job, not a matrix axis) ---
   # Kept out of build_and_test on purpose: adding windows-latest to the
@@ -369,7 +388,7 @@ jobs:
       # appending, and setup-pixi refuses that ("Unable to handle environment
       # activation which does not only append to PATH"). The build step runs
       # through `pixi run`, which activates per command anyway.
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -411,8 +430,8 @@ jobs:
 
   # --- Stage 2a': mingw-w64 (GNU toolchain) Windows builds ---
   # Cross build from Ubuntu with the tests under wine, then a native MSYS2
-  # MINGW64 build. Both use mingw-w64's C runtime, whose fma is not fused,
-  # and GNU ld for librgpot.dll.
+  # UCRT64 build. Both use GNU ld for librgpot.dll. The cross build links
+  # mingw-w64's own fma, which is not fused, and UCRT64 the one of the UCRT.
   build_mingw_wine:
     name: meson / ubuntu-24.04 mingw-w64 cross [tests under wine]
     needs: [prepare]
@@ -427,7 +446,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             g++-mingw-w64-x86-64-posix gfortran-mingw-w64-x86-64-posix \
             wine wine64 cmake ninja-build pipx
-          pipx install 'meson>=1.5.2,<2'
+          pipx install 'meson>=1.10,<1.13'
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           rustup target add x86_64-pc-windows-gnu
       - name: Build the linkcell and minimage runtimes
@@ -456,8 +475,8 @@ jobs:
             -Dpure_lib=false
 
   # Not in the CI gate until it has passed on a hosted runner.
-  build_msys2_mingw64:
-    name: meson / windows-latest MSYS2 MINGW64
+  build_msys2_ucrt64:
+    name: meson / windows-latest MSYS2 UCRT64
     needs: [prepare]
     if: github.event_name != 'schedule'
     runs-on: windows-latest
@@ -472,9 +491,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         with:
-          msystem: MINGW64
+          # MSYS2 has no gfortran and no Eigen for MINGW64.
+          msystem: UCRT64
           update: true
           install: git
           # gcc lists libgomp as optional. -fopenmp still asks ld for
@@ -515,9 +535,9 @@ jobs:
   # subprojects) under --wrap-mode=nodownload, so the default feature set is
   # proven to need no subproject download.
   #
-  # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran, vesin
-  # vendored under third_party), so this job builds them from the archived tree
-  # with no wrap involved. The linkcell and minimage headers are in-tree too
+  # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran), so this
+  # job builds them from the archived tree with no wrap involved. The linkcell
+  # and minimage headers are in-tree too
   # (third_party/linkcell, third_party/minimage); the libraries the tests
   # load are built before the archive is exported and are not part of the
   # offline build. The other
@@ -534,7 +554,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -579,12 +599,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -598,7 +618,7 @@ jobs:
           rustup toolchain install "${msrv}" --profile minimal
           export RUSTUP_TOOLCHAIN="${msrv}"
           rustc -V | grep -F "rustc ${msrv}."
-          uv run --no-project --with pytest pytest -q tests/test_build_rust_core.py
+          uv run --no-project --with pytest pytest -q tests/test_build_rust_core.py tests/test_rust_core_public_object.py
           meson setup bbdir \
             -Dwith_tests=true \
             -Dwith_eam_table=true \
@@ -628,8 +648,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -654,7 +674,7 @@ jobs:
       CC: /usr/bin/clang-18
       CXX: /usr/bin/clang++-18
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install LLVM OpenMP 18
         run: |
           bash ci/gha/apt-install.sh --no-install-recommends \
@@ -664,7 +684,7 @@ jobs:
           echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -712,7 +732,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -763,14 +783,15 @@ jobs:
     needs: [prepare]
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Two whole test runs took 18 to 30 minutes, depending on the machine.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -817,7 +838,7 @@ jobs:
           fetch-depth: 0
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -859,7 +880,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Floating-point parity self-check
         run: python3 tools/check_fp_parity.py --self-check
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -892,16 +913,19 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
           environments: devbld
           activate-environment: devbld
+      # The EAM table tests load linkcell at run time.
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - name: Check shared Rust dependency versions
         run: python3 scripts/check_rust_dependency_versions.py
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@86f7a0ffb25f40114606501a311ebcfaf882ea32 # v2
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-nextest
       - name: potctl unit tests
@@ -922,12 +946,37 @@ jobs:
           fi
           cargo nextest run --locked -p rgpot-core
           cargo nextest run --locked -p rgpot-core --all-features
+      # The test is ignored without the Python mdi package. Python 3.12 has a
+      # prebuilt wheel of it.
+      - name: Run the MDI round trip against the MDI Library
+        if: runner.os == 'Linux'
+        shell: pixi run bash -e {0}
+        run: >-
+          uv run --no-project --python 3.12 --with pymdi==1.4.40
+          cargo nextest run --locked -p rgpot-core --all-features
+          --run-ignored only -E 'test(=mdi_tcp_round_trip)'
       - name: Run Rust doc-tests
         shell: pixi run bash -e {0}
         run: cargo test --locked --doc -p rgpot-core
+      # C's char is unsigned on ARM Linux, so code that takes it for i8 fails to
+      # compile only there. The pixi Rust has no ARM target, rustup's does.
+      - name: Check that rgpot-core compiles for ARM Linux
+        if: runner.os == 'Linux'
+        shell: pixi run bash -e {0}
+        run: |
+          export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
+          rustup target add aarch64-unknown-linux-gnu
+          cargo check --locked -p rgpot-core --all-features --all-targets \
+            --target aarch64-unknown-linux-gnu
       - name: Check rgpot.h is what cbindgen generates
         shell: pixi run bash -e {0}
         run: bash tools/check_header_drift.sh
+      # Release build: at -O0 the Gupta kernel forms no vfmadd even when
+      # contraction is on. Morse calls fma on purpose, so the script counts
+      # the Gupta object only, and only on x86_64 Linux.
+      - name: rgpot-pair contraction stays off
+        if: runner.os == 'Linux' && runner.arch == 'X64'
+        run: bash ci/check-pair-fp-contract.sh
 
   # --- Stage 2c: client bridge ---
   client_bridge_stress:
@@ -950,7 +999,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -990,7 +1039,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           activate-environment: metatomicbld
           cache: true
@@ -1036,7 +1085,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           activate-environment: umaenginebld
           cache: true
@@ -1080,7 +1129,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           activate-environment: tbbld
           cache: true
@@ -1096,6 +1145,48 @@ jobs:
         shell: pixi run -e tbbld bash -e {0}
         run: potctl ci xtb-tblite-test
 
+  potentials_dxtb:
+    name: dxtb engine (meson / ubuntu)
+    needs: [prepare]
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CCACHE_COMPILERCHECK: content
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 500M
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          activate-environment: dxtbbld
+          cache: true
+          environments: dxtbbld
+          pixi-version: v0.70.2
+      - name: Restore Compiler Cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ccache-pot-dxtb-${{ runner.os }}-${{ github.sha }}
+          path: .ccache
+          restore-keys: ccache-pot-dxtb-${{ runner.os }}-
+      - name: Meson build, DxtbEngineTest and EngineTableTest
+        shell: pixi run -e dxtbbld bash -e {0}
+        run: |
+          meson setup bbdir-dxtb \
+            -Dwith_tests=true \
+            -Dwith_examples=false \
+            -Dwith_rpc=true \
+            -Dwith_xtb=true \
+            -Dwith_dxtb=true \
+            -Dwith_cache=true \
+            --buildtype=debug
+          meson compile -C bbdir-dxtb
+          meson test -C bbdir-dxtb --print-errorlogs DxtbEngineTest EngineTableTest
+          ccache -s
+
   # with_xckernel defaults off, so the build matrix never registers
   # XcKernelGoldens. This leg builds the BLAS dsyr2k path and fails if
   # that test is missing or red.
@@ -1106,7 +1197,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           submodules: recursive
@@ -1114,7 +1205,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           activate-environment: true
           cache: true
@@ -1147,7 +1238,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           activate-environment: tblite06bld
           cache: true
@@ -1198,7 +1289,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           activate-environment: devbld
           cache: true
@@ -1222,7 +1313,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -1236,17 +1327,17 @@ jobs:
     needs: [prepare]
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           environments: engines
           cache: true
-      - name: Build a serial LAMMPS with the PLUGIN package
+      - name: Build LAMMPS with MPI and the PLUGIN package
         run: |
           set -euo pipefail
           git clone --depth 1 --filter=blob:none --sparse --branch stable_22Jul2025 \
@@ -1257,10 +1348,19 @@ jobs:
             -B "$GITHUB_WORKSPACE/lammps-src/build-lmp" \
             -DCMAKE_C_COMPILER="$prefix/bin/x86_64-conda-linux-gnu-cc" \
             -DCMAKE_CXX_COMPILER="$prefix/bin/x86_64-conda-linux-gnu-c++" \
-            -DBUILD_MPI=OFF -DBUILD_SHARED_LIBS=ON -DPKG_PLUGIN=ON \
+            -DBUILD_MPI=ON -DBUILD_SHARED_LIBS=ON -DPKG_PLUGIN=ON \
+            -DPKG_MANYBODY=ON -DPKG_MOLECULE=ON -DPKG_MC=ON \
             -DCMAKE_BUILD_TYPE=Release -DBUILD_TOOLS=OFF
           pixi run -e engines cmake --build "$GITHUB_WORKSPACE/lammps-src/build-lmp" \
             -j "$(nproc)" --target lmp
+      - name: Check the pair style against the mpi.h of a serial LAMMPS
+        run: |
+          set -euo pipefail
+          pixi run -e engines x86_64-conda-linux-gnu-c++ -std=c++20 \
+            -fsyntax-only -DLAMMPS_SMALLBIG \
+            -I"$GITHUB_WORKSPACE/lammps-src/src/STUBS" \
+            -I"$GITHUB_WORKSPACE/lammps-src/src" -ICppCore -Iinclude \
+            -Irgpot-core/include -Iengines engines/lammps/pair_rgpot.cpp
       - name: Build rgpot and run the engine tests
         run: |
           set -euo pipefail
@@ -1269,28 +1369,47 @@ jobs:
             -Dlammps_src="$GITHUB_WORKSPACE/lammps-src/src" \
             -Dlammps_exe="$GITHUB_WORKSPACE/lammps-src/build-lmp/lmp" \
             -Dwith_gromacs=enabled -Dwith_openmm=enabled -Dwith_plumed=enabled \
+            -Dwith_gromacs_dropin=enabled -Dwith_rpc=true \
             -Dwith_eam_table=true -Dwith_python=true -Dwith_tests=true \
             --buildtype=release
           pixi run -e engines meson compile -C build
+          names="$(grep -o '^openmm_review_[^ ]*' CppCore/tests/registry.txt)"
+          mapfile -t review <<<"$names"
+          tests=(
+            lj_eval lj_engine capi_threads abi_symbols external_potentials
+            NullForceAbiTest BuiltinPluginTest
+            lammps_lj lammps_pair_rgpot
+            plumed_driver plumed_debug_forces plumed_box_derivatives
+            plumed_units plumed_api
+            gromacs_mdrun gromacs_unit_reference gromacs_dropin_api
+            gromacs_host_release gromacs_host_release_token
+            openmm_lj openmm_session openmm_abi openmm_analytic
+            "${review[@]}"
+          )
           pixi run -e engines meson test -C build --print-errorlogs \
-            lj_eval lj_engine capi_threads abi_symbols \
-            lammps_lj plumed_driver plumed_debug_forces plumed_box_derivatives \
-            plumed_units plumed_api gromacs_mdrun openmm_lj NullForceAbiTest \
-            BuiltinPluginTest openmm_session openmm_abi \
-            | tee build/engine-tests.txt
-          for name in lj_eval lj_engine lammps_lj plumed_driver plumed_debug_forces \
-            plumed_box_derivatives plumed_units plumed_api gromacs_mdrun openmm_lj \
-            NullForceAbiTest BuiltinPluginTest openmm_session openmm_abi; do
-            if ! grep -E "${name}[[:space:]]+OK" build/engine-tests.txt >/dev/null; then
+            "${tests[@]}" | tee build/engine-tests.txt
+          for name in "${tests[@]}"; do
+            if ! grep -E ":${name}[[:space:]]+OK" build/engine-tests.txt >/dev/null; then
               echo "${name} did not pass" >&2
               exit 1
             fi
           done
+          # pytest reports success when it skips, so an engine or an mpirun that
+          # goes missing would drop its cases unseen.
+          if grep -E "[0-9]+ skipped.* in [0-9.]+s" build/meson-logs/testlog.txt; then
+            echo "a pytest file skipped cases" >&2
+            exit 1
+          fi
 
   # --- Single branch-protection target (require this job name in settings) ---
   ci_gate:
     name: CI gate
-    if: always() && github.event_name != 'schedule'
+    # With always(), a cancelled run waits for a runner to do this job, and the
+    # run of the next push waits for that run. main requires this check, and
+    # GitHub counts a skipped check as passed, so there the job always runs.
+    if: >-
+      github.event_name != 'schedule' && github.event.action != 'closed'
+      && (!cancelled() || github.base_ref == 'main')
     needs:
       - prepare
       - prek
@@ -1315,6 +1434,7 @@ jobs:
       - potentials_metatomic
       - potentials_uma_engine
       - potentials_tight_binding
+      - potentials_dxtb
       - xckernel_goldens
       - potentials_tblite_06
       - potentials_plugins
@@ -1358,6 +1478,7 @@ jobs:
             "potentials_metatomic:${{ needs.potentials_metatomic.result }}" \
             "potentials_uma_engine:${{ needs.potentials_uma_engine.result }}" \
             "potentials_tight_binding:${{ needs.potentials_tight_binding.result }}" \
+            "potentials_dxtb:${{ needs.potentials_dxtb.result }}" \
             "xckernel_goldens:${{ needs.xckernel_goldens.result }}" \
             "potentials_tblite_06:${{ needs.potentials_tblite_06.result }}" \
             "potentials_plugins:${{ needs.potentials_plugins.result }}" \

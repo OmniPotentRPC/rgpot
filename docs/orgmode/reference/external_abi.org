@@ -134,9 +134,8 @@ rgpot_external_potential *rgpot_lammpc_potential(const char *engine_path,
 - Errors :: returns null and writes =err= when the config bytes are missing, not
   word-aligned, truncated, or not a =PotentialConfig= with the =lammps= arm,
   when no library opens, when its =Capabilities= fail the handshake (an
-  incompatible protocol, schema, bridge ABI or DLPack revision), when the
-  backend reports unavailable, or when =lammpc_session_create_from_config=
-  returns null.
+  incompatible protocol, schema or DLPack revision), when the backend reports
+  unavailable, or when =lammpc_session_create_from_config= returns null.
   A non-empty =engine_path= that does not open writes a message that names it.
 
 *** =rgpot_gromacs_potential=
@@ -221,7 +220,10 @@ int rgpot_external_potential_energy_forces(
   "energy_forces needs a potential and a geometry" for a null =pot=, =energy= or =box9=, or, when =n > 0=, a null =xyz=, =atomic_numbers=
   or =forces=. Returns 1 and writes the message when the evaluation throws, for
   example "rgpot_engine_force failed" or "rgpot_md_native_force failed" when the
-  engine returns nonzero.
+  engine returns nonzero, and "the engine energy is not finite" when it returns
+  0 with a NaN, as OpenMM does for two atoms on one point.
+  The engine's own reason follows after a colon when its library exports
+  =rgpot_engine_last_error=.
 
 ** Example
 
@@ -402,6 +404,10 @@ rgpot_md_session *rgpot_md_session_create(const char *engine,
   =lib<engine>_engine=), resolves =rgpot_md_session_engine_create=, and returns a new =rgpot_md_session *=.
 - Errors :: returns null and writes =err= if no library opens or engine
   initialization fails.
+  The OpenMM engine refuses a System that carries a barostat, an
+  =AndersenThermostat= or a =CMMotionRemover=, and names it.
+  On its platform =Reference=, the default, it also refuses a slanted cell of a
+  periodic System, here and in =rgpot_md_session_set_periodic_box=.
 
 *** =rgpot_md_session_n_atoms=
 
@@ -540,8 +546,9 @@ int rgpot_md_session_get_state(rgpot_md_session *session, double *positions,
 - Units :: =positions= in Angstrom, =velocities= in
   Angstrom/ps, =forces= in eV/Angstrom, energies in eV.
 - Outputs :: returns 0 and fills any non-null output buffers.
-- Errors :: returns 1 and writes =err= on null session, length mismatch, or
-  backend failure.
+- Errors :: returns 1 and writes =err= on null session, length mismatch, backend
+  failure, or a requested value that is not finite, such as "the MD engine
+  returned energies that are not finite" for two atoms on one point.
 
 *** =rgpot_md_session_set_periodic_box=
 
@@ -587,7 +594,8 @@ int rgpot_md_session_initialize(rgpot_md_session *session, char *err,
   box and positions set.
   A backend without the callback has nothing to prepare and also returns 0.
 - Errors :: returns 1 and writes =err= on a null session or backend failure,
-  such as an atom outside the neighbour grid.
+  such as an atom outside the neighbour grid, or from OpenMM an energy that is
+  not finite.
 
 *** =rgpot_md_session_run_langevin=
 
@@ -609,7 +617,8 @@ int rgpot_md_session_run_langevin(rgpot_md_session *session,
   of every step.
 - Errors :: returns 1 and writes =err= on a null argument, a short struct,
   invalid controls, a buffer mismatch, non-finite inputs, a start outside a
-  wall, a backend without the callback, or backend failure.
+  wall, a backend without the callback, an energy or a force that is not finite
+  at any step, or backend failure.
 
 *** =rgpot_md_session_reseed_velocities=
 

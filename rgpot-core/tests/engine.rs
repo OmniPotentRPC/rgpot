@@ -12,15 +12,17 @@ use rgpot_core::engine::builtin_params;
 use rgpot_core::engine::{
     AcquireReason, CoordTransformFn, CoordinateTransform, CoupledWellConfig, DerivativeReport,
     EngineCallbacks, EngineCaps, EngineError, EngineEvaluation, EngineFailure, EnginePotential,
-    EngineRequest, EngineSession, EngineStatus, EngineSymbols, GradientJet, JetBatchRequest,
-    PotlibcConfig, RgpotEngineAbiStamp, RgpotEngineCaps, RgpotEngineComponent, RgpotEnginePot,
-    COUPLED_WELL_CONFIG_MAGIC, COUPLED_WELL_CONFIG_MIN_SIZE, COUPLED_WELL_CONFIG_V1_SIZE,
-    COUPLED_WELL_CONFIG_VERSION, COUPLED_WELL_CONFIG_VERSION_V1, ENGINE_ABI_LAYOUT_REVISION,
-    ENGINE_ABI_MINOR, ENGINE_ABI_VERSION, ENGINE_ERR_INVALID, ENGINE_ERR_UNSUPPORTED,
+    EngineRequest, EngineSession, EngineStatus, EngineSymbols, EvalFlags, GradientJet,
+    JetBatchRequest, PotlibcConfig, RgpotEngineAbiStamp, RgpotEngineCaps, RgpotEngineComponent,
+    RgpotEnginePot, COUPLED_WELL_CONFIG_MAGIC, COUPLED_WELL_CONFIG_MIN_SIZE,
+    COUPLED_WELL_CONFIG_V1_SIZE, COUPLED_WELL_CONFIG_VERSION, COUPLED_WELL_CONFIG_VERSION_V1,
+    ENGINE_ABI_LAYOUT_REVISION, ENGINE_ABI_MINOR, ENGINE_ABI_VERSION, ENGINE_ERR_INVALID,
+    ENGINE_ERR_UNSUPPORTED, ENGINE_EVAL_CACHED, ENGINE_EVAL_SCC_RESCUED, ENGINE_EVAL_SCC_RETRIED,
     ENGINE_UNLOAD_POLICY_MINOR, POTLIBC_CONFIG_MAGIC, POTLIBC_CONFIG_MIN_SIZE,
     POTLIBC_CONFIG_V1_SIZE, POTLIBC_CONFIG_VERSION, POTLIBC_CONFIG_VERSION_V1,
     POTLIBC_SURFACE_ID_CAPACITY,
 };
+use rgpot_core::hessian::rgpot_hessian_scheme_t;
 use rgpot_core::hvp::rgpot_hvp_scheme_t;
 use rgpot_core::status::rgpot_status_t;
 use rgpot_core::tensor::{
@@ -502,7 +504,7 @@ fn configured_external_engine_passes_the_abi_check() {
         RgpotEngineAbiStamp::HOST,
         RgpotEngineAbiStamp {
             abi_major: 1,
-            abi_minor: 11,
+            abi_minor: 14,
             layout_revision: 1,
         }
     );
@@ -748,6 +750,14 @@ fn batch_calls(path: &Path) -> c_int {
     let library = unsafe { libloading::Library::new(path) }.expect("reopen the fixture");
     let count: libloading::Symbol<unsafe extern "C" fn() -> c_int> =
         unsafe { library.get(b"fixture_batch_call_count\0") }.expect("batch call count symbol");
+    unsafe { count() }
+}
+
+fn variance_requests(path: &Path) -> c_int {
+    let library = unsafe { libloading::Library::new(path) }.expect("reopen the fixture");
+    let count: libloading::Symbol<unsafe extern "C" fn() -> c_int> =
+        unsafe { library.get(b"fixture_variance_request_count\0") }
+            .expect("variance request count symbol");
     unsafe { count() }
 }
 
@@ -1440,6 +1450,7 @@ fn symbols_are_built_with_a_constructor_and_optional_setters() {
     assert!(required.model_state.is_none());
     assert!(required.set_callbacks.is_none());
     assert!(required.hint.is_none());
+    assert!(required.set_periodic.is_none());
 
     let with_available = required.with_available(stub_available);
     assert!(with_available.available.is_some());
@@ -1492,6 +1503,147 @@ fn batch_is_the_same_answer_as_one_call_per_system() {
     }
 }
 
+/// The test engine reports the sum of the squared coordinates.
+fn harmonic_variance(positions: &[f64]) -> f64 {
+    positions.iter().map(|x| x * x).sum()
+}
+
+#[test]
+fn only_a_call_that_returns_the_variance_asks_the_engine_for_it() {
+    let path = build("harmonic_variance", &[]);
+    let mut engine = load(&path);
+    let positions = [0.5, -1.0, 2.0, 0.0, 3.0, -0.25];
+    let request = EngineRequest {
+        positions: &positions,
+        atomic_numbers: &[1, 8],
+        box_matrix: &CELL,
+    };
+    let before = variance_requests(&path);
+    let plain = engine.force(&request).expect("force");
+    engine
+        .force_batch(&[1, 8], &positions, &CELL)
+        .expect("batch");
+    assert_eq!(variance_requests(&path), before);
+
+    let answer = engine
+        .force_with_variance(&request, None)
+        .expect("force and variance");
+    assert_eq!(variance_requests(&path), before + 1);
+    assert_eq!(answer.energy.to_bits(), plain.energy.to_bits());
+    assert_eq!(answer.forces, plain.forces);
+    assert!(within_roundoff(
+        answer.variance,
+        harmonic_variance(&positions),
+        positions.len()
+    ));
+
+    let mut shift = Shift;
+    let moved: Vec<f64> = positions.iter().map(|x| x + 1.0).collect();
+    let answer = engine
+        .force_with_variance(&request, Some(&mut shift))
+        .expect("transformed force and variance");
+    assert!(within_roundoff(
+        answer.variance,
+        harmonic_variance(&moved),
+        positions.len()
+    ));
+}
+
+#[test]
+fn a_batch_returns_the_variance_of_each_system() {
+    let path = build("harmonic_batch_variance", &[]);
+    let mut engine = load(&path);
+    let numbers = [1, 8];
+    let first = [0.5, -1.0, 2.0, 0.0, 3.0, -0.25];
+    let second = [1.5, 1.0, -2.0, 0.5, -3.0, 0.75];
+    let positions = [first, second].concat();
+    let boxes = [CELL, CELL].concat();
+    let before = batch_calls(&path);
+    let batch = engine
+        .force_batch_with_variance(&numbers, &positions, &boxes, None)
+        .expect("batch");
+    assert_eq!(batch_calls(&path), before + 1);
+    let singles: Vec<_> = [first, second]
+        .iter()
+        .map(|one| {
+            let request = EngineRequest {
+                positions: one,
+                atomic_numbers: &numbers,
+                box_matrix: &CELL,
+            };
+            engine
+                .force_with_variance(&request, None)
+                .expect("force and variance")
+        })
+        .collect();
+    assert_eq!(batch, singles);
+    assert_ne!(batch[0].variance, batch[1].variance);
+}
+
+#[test]
+fn a_session_returns_the_variance_and_none_for_an_answer_of_its_oracle() {
+    let path = build("harmonic_session_variance", &[]);
+    let mut session = load_session(&path);
+    let positions = [1.0, 2.0, 3.0];
+    let request = EngineRequest {
+        positions: &positions,
+        atomic_numbers: &[1],
+        box_matrix: &CELL,
+    };
+    let answer = session
+        .force_with_variance(&request, None)
+        .expect("force and variance");
+    assert_eq!(answer.variance, 14.0);
+    let batch = session
+        .force_batch_with_variance(&[1], &positions, &CELL, None)
+        .expect("batch");
+    assert_eq!(batch, [answer]);
+
+    session
+        .set_callbacks(Some(Box::new(Oracle {
+            record: Arc::new(Mutex::new(CallbackRecord::default())),
+        })))
+        .expect("set callbacks");
+    let answer = session
+        .force_with_variance(&request, None)
+        .expect("oracle force");
+    assert_eq!((answer.energy, answer.variance), (6.0, 0.0));
+}
+
+/// A comparison with a NaN is false, so a host that tests the variance against
+/// a threshold would take it for a certain answer.
+#[test]
+fn a_number_that_is_no_variance_fails_the_call_that_asked_for_it() {
+    for (name, value, reason) in [
+        ("harmonic_variance_nan", "NAN", "is not finite"),
+        ("harmonic_variance_infinite", "INFINITY", "is not finite"),
+        ("harmonic_variance_negative", "-1.0", "is negative"),
+    ] {
+        let define = format!("VARIANCE_OUTPUT={value}");
+        let path = build(name, &[define.as_str()]);
+        let mut engine = load(&path);
+        let request = EngineRequest {
+            positions: &[1.0, 2.0, 3.0],
+            atomic_numbers: &[1],
+            box_matrix: &CELL,
+        };
+        engine.force(&request).expect("the variance is not read");
+        for error in [
+            engine.force_with_variance(&request, None).unwrap_err(),
+            engine
+                .force_batch_with_variance(&[1], request.positions, &CELL, None)
+                .unwrap_err(),
+        ] {
+            assert!(
+                matches!(&error, EngineError::Invalid(why)
+                    if why.contains("variance") && why.contains(reason)),
+                "{value}: {error}"
+            );
+        }
+        engine.force(&request).expect("the engine stays usable");
+    }
+}
+
 #[cfg(feature = "cpmd-fixture")]
 #[test]
 #[ignore = "needs RGPOT_ENGINE_CPMD_FIXTURE and RGPOT_ENGINE_CPMD_PARAMS; run with --ignored"]
@@ -1536,6 +1688,143 @@ fn cpmd_fixture_batch_preserves_single_call_bits_and_order() -> Result<(), CpmdF
     assert_eq!(answers[0].forces, first.forces);
     assert_eq!(answers[1].forces, second.forces);
     Ok(())
+}
+
+const SCC_RESCUED_ATOM: c_int = 1000;
+const SCC_RETRIED_ATOM: c_int = 1001;
+
+#[test]
+fn a_rescued_scc_is_flagged_and_fails_with_the_rescue_off() {
+    let path = build("harmonic_scc_flags", &[]);
+    let mut engine = load(&path);
+    assert_eq!(engine.source_revision().as_deref(), Some("fixture-rev"));
+    assert_eq!(
+        engine.last_eval_flags().expect("flags before force"),
+        vec![]
+    );
+
+    let positions = [0.5, -1.0, 2.0];
+    let plain = engine
+        .force_flagged(&EngineRequest {
+            positions: &positions,
+            atomic_numbers: &[1],
+            box_matrix: &CELL,
+        })
+        .expect("plain force");
+    assert_eq!(plain.1, Some(EvalFlags::NONE));
+
+    let hard = EngineRequest {
+        positions: &positions,
+        atomic_numbers: &[SCC_RESCUED_ATOM],
+        box_matrix: &CELL,
+    };
+    let (rescued, flags) = engine.force_flagged(&hard).expect("rescued force");
+    let flags = flags.expect("the engine reports flags");
+    assert!(flags.scc_rescued());
+    assert!(!flags.scc_retried());
+    assert_eq!(flags.bits(), ENGINE_EVAL_SCC_RESCUED);
+    assert_eq!(rescued.energy.to_bits(), plain.0.energy.to_bits());
+
+    let (_, retried) = engine
+        .force_flagged(&EngineRequest {
+            positions: &positions,
+            atomic_numbers: &[SCC_RETRIED_ATOM],
+            box_matrix: &CELL,
+        })
+        .expect("retried force");
+    assert_eq!(retried, Some(EvalFlags::SCC_RETRIED));
+    assert_eq!(EvalFlags::SCC_RETRIED.bits(), ENGINE_EVAL_SCC_RETRIED);
+    assert_eq!(EvalFlags::CACHED.bits(), ENGINE_EVAL_CACHED);
+
+    engine.set_scc_rescue(false).expect("rescue off");
+    match engine.force(&hard).unwrap_err() {
+        EngineError::Recoverable { message, .. } => {
+            assert!(message.contains("SCC rescue disabled"), "{message}");
+        }
+        other => panic!("expected a recoverable failure, got {other}"),
+    }
+    assert_eq!(
+        engine.last_eval_flags().expect("flags after failure"),
+        vec![]
+    );
+
+    let (_, still_plain) = engine
+        .force_flagged(&EngineRequest {
+            positions: &positions,
+            atomic_numbers: &[1],
+            box_matrix: &CELL,
+        })
+        .expect("a converging force with the rescue off");
+    assert_eq!(still_plain, Some(EvalFlags::NONE));
+
+    engine.set_scc_rescue(true).expect("rescue on");
+    let (_, again) = engine.force_flagged(&hard).expect("rescued again");
+    assert_eq!(again, Some(EvalFlags::SCC_RESCUED));
+}
+
+#[test]
+fn a_batch_reports_flags_per_system() {
+    let path = build("harmonic_scc_batch_flags", &[]);
+    let mut session = load_session(&path);
+    let positions = [0.5, -1.0, 2.0, 1.0, 0.0, -0.5, 0.25, 0.5, 0.75];
+    let mut boxes = CELL.to_vec();
+    boxes.extend_from_slice(&CELL);
+    boxes.extend_from_slice(&CELL);
+    session
+        .force_batch(&[SCC_RESCUED_ATOM], &positions, &boxes, None)
+        .expect("batch");
+    assert_eq!(
+        session.last_eval_flags().expect("batch flags"),
+        vec![EvalFlags::SCC_RESCUED; 3]
+    );
+    session
+        .force_batch(&[1], &positions, &boxes, None)
+        .expect("plain batch");
+    assert_eq!(
+        session.last_eval_flags().expect("plain batch flags"),
+        vec![EvalFlags::NONE; 3]
+    );
+    session.set_scc_rescue(false).expect("rescue off");
+    assert!(matches!(
+        session
+            .force_batch(&[SCC_RESCUED_ATOM], &positions, &boxes, None)
+            .unwrap_err(),
+        EngineError::Recoverable { .. }
+    ));
+    assert_eq!(
+        session.last_eval_flags().expect("flags after failure"),
+        vec![]
+    );
+    assert_eq!(session.source_revision().as_deref(), Some("fixture-rev"));
+}
+
+#[test]
+fn an_engine_without_flag_symbols_says_so() {
+    let path = build("harmonic_no_eval_flags", &["NO_EVAL_FLAGS"]);
+    let mut engine = load(&path);
+    assert_eq!(
+        engine.last_eval_flags().unwrap_err(),
+        EngineError::Unsupported {
+            operation: "rgpot_engine_last_eval_flags",
+            message: "symbol is not exported".into(),
+        }
+    );
+    assert_eq!(
+        engine.set_scc_rescue(false).unwrap_err(),
+        EngineError::Unsupported {
+            operation: "rgpot_engine_set_scc_rescue",
+            message: "symbol is not exported".into(),
+        }
+    );
+    assert_eq!(engine.source_revision(), None);
+    let (_, flags) = engine
+        .force_flagged(&EngineRequest {
+            positions: &[0.5, -1.0, 2.0],
+            atomic_numbers: &[SCC_RESCUED_ATOM],
+            box_matrix: &CELL,
+        })
+        .expect("force");
+    assert_eq!(flags, None);
 }
 
 #[test]
@@ -1641,6 +1930,7 @@ fn fatal_status_poisons_the_handle_and_makes_zero_later_native_calls() {
         expected
     );
     assert_eq!(engine.hvp(&valid, &[1.0, 0.0, 0.0]).unwrap_err(), expected);
+    assert_eq!(engine.hessian(&valid).unwrap_err(), expected);
     assert_eq!(engine.caps().unwrap_err(), expected);
     assert_eq!(observer.native_calls(), after_fatal);
 
@@ -1872,8 +2162,8 @@ fn a_missing_abi_stamp_symbol_is_served_as_minor_zero() {
 }
 
 #[test]
-fn minor_4_lacks_components_minor_5_lacks_the_jet_and_a_newer_minor_is_rejected() {
-    assert_eq!(ENGINE_ABI_MINOR, 11);
+fn older_minors_lack_later_capabilities_and_a_newer_minor_is_rejected() {
+    assert_eq!(ENGINE_ABI_MINOR, 14);
 
     // A minor-4 plugin omits rgpot_engine_last_components and
     // rgpot_engine_component_name; the host serves it, resolves those symbols
@@ -1961,12 +2251,56 @@ fn minor_4_lacks_components_minor_5_lacks_the_jet_and_a_newer_minor_is_rejected(
         }]
     );
 
-    // A minor-11 plugin is the current minor and also exports the jet.
+    // A minor-11 plugin also exports the jet and cannot leave an axis open.
     let minor11_path = build("harmonic_stamp_minor11", &["FIXTURE_ABI_MINOR=11"]);
-    let minor11 = load(&minor11_path);
-    assert_eq!(minor11.abi_stamp(), RgpotEngineAbiStamp::HOST);
+    let mut minor11 = load(&minor11_path);
+    assert_eq!(
+        minor11.abi_stamp(),
+        RgpotEngineAbiStamp {
+            abi_minor: 11,
+            ..RgpotEngineAbiStamp::HOST
+        }
+    );
     assert!(minor11.symbols().taylor_jet.is_some());
     assert_eq!(minor11.caps().expect("caps").jet_order, 3);
+    assert_eq!(
+        minor11.set_periodic([true; 3]).unwrap_err(),
+        EngineError::Unsupported {
+            operation: "rgpot_engine_set_periodic",
+            message: "symbol is not exported".into(),
+        }
+    );
+    minor11.force(&req).expect("force after an absent setting");
+    assert!(!minor11.caps().expect("caps").analytic_hessian);
+
+    // A minor-12 plugin can leave an axis open and predates the Hessian.
+    let minor12_path = build("harmonic_stamp_minor12", &["FIXTURE_ABI_MINOR=12"]);
+    let mut minor12 = load(&minor12_path);
+    assert_eq!(minor12.abi_stamp().abi_minor, 12);
+    minor12.set_periodic([true; 3]).expect("set_periodic");
+    assert!(minor12.symbols().hessian.is_none());
+    assert!(!minor12.caps().expect("caps").analytic_hessian);
+    assert!(minor12.symbols().last_eval_flags.is_none());
+    assert_eq!(minor12.source_revision(), None);
+    let (_, flags12) = minor12.force_flagged(&req).expect("force on minor-12");
+    assert_eq!(flags12, None);
+
+    // A minor-13 plugin has the Hessian and predates the evaluation flags.
+    let minor13_path = build("harmonic_stamp_minor13", &["FIXTURE_ABI_MINOR=13"]);
+    let minor13 = load(&minor13_path);
+    assert_eq!(minor13.abi_stamp().abi_minor, 13);
+    assert!(minor13.symbols().hessian.is_some());
+    assert!(minor13.symbols().last_eval_flags.is_none());
+    assert!(minor13.symbols().set_scc_rescue.is_none());
+    assert!(minor13.symbols().source_revision.is_none());
+
+    // A minor-14 plugin is the current minor and reports evaluation flags.
+    let minor14_path = build("harmonic_stamp_minor14", &["FIXTURE_ABI_MINOR=14"]);
+    let minor14 = load(&minor14_path);
+    assert_eq!(minor14.abi_stamp(), RgpotEngineAbiStamp::HOST);
+    assert!(minor14.symbols().last_eval_flags.is_some());
+    assert!(minor14.symbols().set_scc_rescue.is_some());
+    assert!(minor14.symbols().source_revision.is_some());
 
     // A plugin whose minor is newer than the host's is rejected.
     let newer_define = format!("FIXTURE_ABI_MINOR={}", ENGINE_ABI_MINOR + 1);
@@ -2091,6 +2425,27 @@ fn a_request_that_does_not_fit_is_refused_before_the_engine() {
         })
         .unwrap_err();
     assert!(matches!(empty, EngineError::Invalid(_)), "{empty}");
+}
+
+#[test]
+fn a_prefix_caps_layout_leaves_the_trailing_bit_clear() {
+    let path = build(
+        "harmonic_short_caps",
+        &["SHORT_CAPS", "FIXTURE_ABI_MINOR=4"],
+    );
+    let mut engine = load(&path);
+    let caps = engine.caps().expect("prefix caps");
+    assert!(caps.periodic);
+    assert!(caps.analytic_hvp);
+    assert!(!caps.analytic_hessian);
+    let req = EngineRequest {
+        positions: &[1.0, -2.0, 0.5],
+        atomic_numbers: &[1],
+        box_matrix: &CELL,
+    };
+    let answer = engine.force(&req).expect("force on a prefix-caps plugin");
+    let sum: f64 = req.positions.iter().map(|x| x * x).sum();
+    assert!(within_roundoff(answer.energy, 0.5 * SPRING * sum, 9));
 }
 
 #[test]
@@ -2285,7 +2640,10 @@ fn run_in_child(test_name: &str, marker: &str, deadlock: &str) -> bool {
     .env(marker, "1")
     .spawn()
     .expect("spawn the child test process");
-    let deadline = Instant::now() + Duration::from_secs(5);
+    // The child compiles its two fixtures before it loads one, which takes
+    // seconds on a shared or loaded file system. A deadlock never ends, so the
+    // limit only has to stay well above that compilation.
+    let deadline = Instant::now() + Duration::from_secs(60);
     loop {
         if let Some(status) = child.try_wait().expect("wait for the child test process") {
             assert!(status.success(), "{test_name} child failed: {status}");
@@ -2655,6 +3013,7 @@ fn the_potential_handle_evaluates_and_destroys_the_engine() {
     let before = observer.destroyed();
     let potential = load(&path).into_potential();
     assert!(potential.as_handle().has_hessian_vector_callback());
+    assert!(potential.as_handle().derivative_caps().hessian_analytic);
     let mut positions = vec![0.5, -1.0, 2.0, 0.0, 3.0, -0.25];
     let mut numbers = vec![1, 8];
     let mut cell = CELL;
@@ -2675,6 +3034,11 @@ fn the_potential_handle_evaluates_and_destroys_the_engine() {
         output.energy,
         0.5 * SPRING * sum,
         3 * positions.len()
+    ));
+    assert!(within_roundoff(
+        output.variance,
+        harmonic_variance(&positions),
+        positions.len()
     ));
     let forces =
         unsafe { std::slice::from_raw_parts(rgpot_tensor_data(output.forces).cast::<f64>(), 6) };
@@ -2699,6 +3063,25 @@ fn the_potential_handle_evaluates_and_destroys_the_engine() {
     let counts = potential.as_handle().hvp_counts();
     assert_eq!(counts.force_calls, 0);
     assert_eq!(counts.analytic, 1);
+    let mut matrix = [0.0; 36];
+    let used = unsafe {
+        potential
+            .as_handle()
+            .hessian(
+                &input,
+                0.0,
+                rgpot_hessian_scheme_t::RGPOT_HESSIAN_ANALYTIC,
+                &mut matrix,
+            )
+            .expect("analytic Hessian through the potential handle")
+    };
+    assert_eq!(used, rgpot_hessian_scheme_t::RGPOT_HESSIAN_ANALYTIC);
+    for i in 0..6 {
+        for j in 0..6 {
+            let want = if i == j { SPRING } else { 0.0 };
+            assert!(within_roundoff(matrix[i * 6 + j], want, 1));
+        }
+    }
     unsafe {
         rgpot_tensor_free(output.forces);
         rgpot_tensor_free(input.positions);
@@ -2707,6 +3090,33 @@ fn the_potential_handle_evaluates_and_destroys_the_engine() {
     }
     drop(potential);
     assert_eq!(observer.destroyed(), before + 1);
+}
+
+/// A run that reads only the forces of a handle goes on when the engine has no
+/// usable estimate, and one that reads the estimate sees what the engine wrote.
+#[test]
+fn the_potential_handle_hands_the_variance_on_as_the_engine_wrote_it() {
+    let path = build("harmonic_handle_variance", &["VARIANCE_OUTPUT=NAN"]);
+    let potential = load(&path).into_potential();
+    let mut positions = vec![1.0, 2.0, 3.0];
+    let mut numbers = vec![1];
+    let mut cell = CELL;
+    let input = rgpot_force_input_t {
+        positions: unsafe { rgpot_tensor_cpu_f64_2d(positions.as_mut_ptr(), 1, 3) },
+        atomic_numbers: unsafe { rgpot_tensor_cpu_i32_1d(numbers.as_mut_ptr(), 1) },
+        box_matrix: unsafe { rgpot_tensor_cpu_f64_matrix3(cell.as_mut_ptr()) },
+    };
+    let mut output = rgpot_force_out_t::default();
+    let status = unsafe { potential.calculate(&input, &mut output) };
+    assert_eq!(status, rgpot_status_t::RGPOT_SUCCESS);
+    assert_eq!(output.energy, 7.0 * SPRING);
+    assert!(output.variance.is_nan());
+    unsafe {
+        rgpot_tensor_free(output.forces);
+        rgpot_tensor_free(input.positions);
+        rgpot_tensor_free(input.atomic_numbers);
+        rgpot_tensor_free(input.box_matrix);
+    }
 }
 
 #[test]
@@ -2776,6 +3186,19 @@ fn hvp_returns_the_harmonic_hessian_product() {
         .expect("hvp");
     let expected: Vec<f64> = direction.iter().map(|d| SPRING * d).collect();
     assert!(all_within_roundoff(&hv, &expected));
+    assert!(engine.caps().expect("caps").analytic_hessian);
+    let matrix = engine
+        .hessian(&EngineRequest {
+            positions: &positions,
+            atomic_numbers: &[1, 8],
+            box_matrix: &CELL,
+        })
+        .expect("hessian");
+    let mut expected_matrix = vec![0.0; direction.len() * direction.len()];
+    for i in 0..direction.len() {
+        expected_matrix[i * direction.len() + i] = SPRING;
+    }
+    assert!(all_within_roundoff(&matrix, &expected_matrix));
 }
 
 #[test]
@@ -2855,6 +3278,53 @@ fn hvp_without_the_symbol_or_capability_is_unsupported() {
     ));
     let potential = load(&no_caps).into_potential();
     assert!(!potential.as_handle().has_hessian_vector_callback());
+}
+
+#[test]
+fn hessian_without_the_symbol_or_capability_is_unsupported() {
+    let req = EngineRequest {
+        positions: &[0.0; 3],
+        atomic_numbers: &[1],
+        box_matrix: &CELL,
+    };
+
+    let no_sym = build("harmonic_nohessian", &["NO_HESSIAN"]);
+    let mut engine = load(&no_sym);
+    let err = engine.hessian(&req).unwrap_err();
+    assert!(matches!(
+        err,
+        EngineError::Unsupported {
+            operation: "rgpot_engine_hessian",
+            ..
+        }
+    ));
+    let potential = load(&no_sym).into_potential();
+    assert!(!potential.as_handle().derivative_caps().hessian_analytic);
+
+    let no_cap = build("harmonic_nohessiancap", &["NO_HVP_CAP"]);
+    let mut engine = load(&no_cap);
+    assert!(!engine.caps().expect("caps").analytic_hessian);
+    let err = engine.hessian(&req).unwrap_err();
+    assert!(matches!(
+        err,
+        EngineError::Unsupported {
+            operation: "rgpot_engine_hessian",
+            ..
+        }
+    ));
+    let potential = load(&no_cap).into_potential();
+    assert!(!potential.as_handle().derivative_caps().hessian_analytic);
+
+    let unsupported = build("harmonic_hessianunsupported", &["HESSIAN_UNSUPPORTED"]);
+    let mut engine = load(&unsupported);
+    let err = engine.hessian(&req).unwrap_err();
+    assert!(matches!(
+        err,
+        EngineError::Unsupported {
+            operation: "rgpot_engine_hessian",
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -3030,6 +3500,10 @@ fn engine_caps_layout_is_the_c_header_layout() {
         ("orbital_copy", offset_of!(RgpotEngineCaps, orbital_copy)),
         ("analytic_hvp", offset_of!(RgpotEngineCaps, analytic_hvp)),
         ("jet_order", offset_of!(RgpotEngineCaps, jet_order)),
+        (
+            "analytic_hessian",
+            offset_of!(RgpotEngineCaps, analytic_hessian),
+        ),
     ];
     let names: Vec<&str> = loader.iter().map(|(name, _)| *name).collect();
     assert_eq!(names, declared, "field order differs from engine_c_abi.h");
@@ -3614,6 +4088,34 @@ fn a_fatal_engine_code_wins_over_a_recoverable_oracle_failure() {
         }
     );
     assert_poisoned_without_an_extra_force(&mut session, &path, &error);
+}
+
+#[test]
+fn periodic_flags_reach_the_engine_and_a_refusal_keeps_the_instance() {
+    let path = build("harmonic_periodic", &[]);
+    let mut session = load_session(&path);
+    session.set_periodic([true, true, false]).expect("slab");
+    session
+        .force(&one_atom_request(), None)
+        .expect("force on a slab");
+    session.set_periodic([true; 3]).expect("full cell");
+    assert_eq!(
+        session.set_periodic([false; 3]).unwrap_err(),
+        EngineError::Unsupported {
+            operation: "rgpot_engine_set_periodic",
+            message: "flags 0 0 0 refused".into(),
+        }
+    );
+    assert_eq!(
+        session.set_periodic([false, true, false]).unwrap_err(),
+        EngineError::Unsupported {
+            operation: "rgpot_engine_set_periodic",
+            message: "flags 0 1 0 refused".into(),
+        }
+    );
+    session
+        .force(&one_atom_request(), None)
+        .expect("a refused setting leaves the instance usable");
 }
 
 #[test]
@@ -5591,6 +6093,7 @@ fn caps_carry_every_field_and_ignore_bytes_past_the_reported_size() {
             group_collective: false,
             analytic_hvp: true,
             jet_order: 3,
+            analytic_hessian: true,
         }
     );
 
@@ -5603,7 +6106,9 @@ fn caps_carry_every_field_and_ignore_bytes_past_the_reported_size() {
         ],
     );
     let mut engine = load(&dirty);
-    assert_eq!(engine.caps().expect("caps").jet_order, 0);
+    let dirty_caps = engine.caps().expect("caps");
+    assert_eq!(dirty_caps.jet_order, 0);
+    assert!(!dirty_caps.analytic_hessian);
     assert!(matches!(
         jet_call(&mut engine, &[0.0; 3], &[1], &[1.0, 0.0, 0.0], 1),
         Err(EngineError::Unsupported {

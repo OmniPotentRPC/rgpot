@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "pot_spec.hpp"
+#include "finite_result.hpp"
 #include "potlibc_join.hpp"
 
 #include "rgpot/Born/BornPot.hpp"
@@ -13,12 +14,14 @@
 #include "rgpot/Mie/MiePot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/StillingerWeber/SWPot.hpp"
+#include "rgpot/QSC/QSCPot.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/SuttonChen/SuttonChenScales.hpp"
 #include "rgpot/Tersoff/TersoffSiC.hpp"
 #include "rgpot/abi/DynLib.hpp"
 #include "rgpot/abi/EngineDlopen.hpp"
 #include "rgpot/elements.hpp"
+#include "rgpot/ZBL/ZBLPot.hpp"
 #include "rgpot/engine_c_abi.h"
 #include "rgpot/potlibc_engine.h"
 #include "rgpot/stress.hpp"
@@ -381,6 +384,22 @@ public:
     return v == nullptr ? fallback : *v;
   }
 
+  bool flag(const std::string &key, bool fallback) {
+    const std::string *v = find(key);
+    if (v == nullptr) {
+      return fallback;
+    }
+    const std::string f = lower(*v);
+    if (f == "true" || f == "1" || f == "yes" || f == "on") {
+      return true;
+    }
+    if (f == "false" || f == "0" || f == "no" || f == "off") {
+      return false;
+    }
+    throw std::invalid_argument(name_ + ": " + key +
+                                " is not a boolean: " + *v);
+  }
+
   void finish() const {
     for (std::size_t k = 0; k < options_.size(); ++k) {
       if (!used_[k]) {
@@ -430,6 +449,12 @@ EAMTableFormat tableFormat(const std::string &format, const std::string &path) {
 }
 #endif
 
+void requireFinite(const ForceInput &in, const ForceOut &out) {
+  if (const char *what = notFinite(out.energy, out.F, in.nAtoms)) {
+    throw std::runtime_error(what);
+  }
+}
+
 template <typename P, typename... A> Built own(A &&...args) {
   auto pot = std::make_unique<P>(std::forward<A>(args)...);
   const P *kernel = pot.get();
@@ -437,24 +462,28 @@ template <typename P, typename... A> Built own(A &&...args) {
   out.eval = [kernel](const ForceInput &in, ForceOut *res) {
     guardForceCall(in, res, kernelNeedsCell(*kernel));
     kernel->forceImpl(in, res);
+    requireFinite(in, *res);
   };
   if constexpr (PerAtomPotential<P>) {
     out.perAtom = [kernel](const ForceInput &in, ForceOut *res,
                            const PerAtomOut &atoms) {
       invokeForcePerAtom(*kernel, in, res, atoms);
+      requireFinite(in, *res);
     };
   }
   if constexpr (LocalPotential<P>) {
     out.locality = kernel->locality();
   }
   if constexpr (StagedPotential<P>) {
-    out.densityStage = [kernel](const HalfList &list, double *densities) {
-      kernel->densityStage(list, densities);
-    };
-    out.forceStage = [kernel](const HalfList &list, const double *densities,
-                              double *forces, StageTally *tally) {
-      kernel->forceStage(list, densities, forces, tally);
-    };
+    if (out.locality.finite()) {
+      out.densityStage = [kernel](const HalfList &list, double *densities) {
+        kernel->densityStage(list, densities);
+      };
+      out.forceStage = [kernel](const HalfList &list, const double *densities,
+                                double *forces, StageTally *tally) {
+        kernel->forceStage(list, densities, forces, tally);
+      };
+    }
   }
   out.pot = std::move(pot);
   return out;
@@ -500,6 +529,7 @@ Built cpmd(const std::string &path) {
   Built out;
   out.eval = [kernel](const ForceInput &in, ForceOut *res) {
     kernel->forceImpl(in, res);
+    requireFinite(in, *res);
   };
   out.pot = std::move(pot);
   return out;
@@ -773,6 +803,7 @@ Built make(const std::string &key, Reader &r, double fallback) {
     c.psi = r.real("psi", c.psi);
     c.cutoff = r.real("cutoff", fallback > 0.0 ? fallback : c.cutoff);
     c.switch_width = r.real("switch_width", c.switch_width);
+    c.tail_correction = r.flag("tail_correction", c.tail_correction);
     return ownCut<LJPot>(c);
   }
   if (key == "morse") {
@@ -783,6 +814,15 @@ Built make(const std::string &key, Reader &r, double fallback) {
     c.cutoff = r.real("cutoff", fallback > 0.0 ? fallback : c.cutoff);
     c.switch_width = r.real("switch_width", c.switch_width);
     return ownCut<MorsePot>(c);
+  }
+  if (key == "zbl") {
+    ZBLConfig c;
+    c.cut_inner = r.real("cut_inner", c.cut_inner);
+    c.cut_global =
+        r.real("cut_global", fallback > 0.0 ? fallback : c.cut_global);
+    Built out = own<ZBLPot>(c);
+    out.cutoff = c.cut_global;
+    return out;
   }
   if (key == "buckingham") {
     BuckinghamConfig c;
@@ -857,6 +897,14 @@ Built make(const std::string &key, Reader &r, double fallback) {
     // so a force-only call skips the virial.
     c.stress = false;
     return ownCut<SuttonChenPot>(c);
+  }
+  if (key == "qsc") {
+    QSCConfig c;
+    c.cutoff = r.real("cutoff", fallback > 0.0 ? fallback : c.cutoff);
+    c.verlet_skin = r.real("verlet_skin", c.verlet_skin);
+    c.periodic = true;
+    c.stress = true;
+    return ownCut<QSCPot>(c);
   }
   if (key == "meam") {
     MEAMConfig c;
@@ -953,7 +1001,7 @@ Built make(const std::string &key, Reader &r, double fallback) {
 
 std::string names() {
   std::string out =
-      "LJ Morse Buckingham Born Mie StillingerWeber SuttonChen MEAM potlibc";
+      "LJ Morse ZBL Buckingham Born Mie StillingerWeber SuttonChen QSC MEAM potlibc";
 #ifdef RGPOT_POT_SPEC_HAS_CPMD
   out += " CPMD";
 #endif

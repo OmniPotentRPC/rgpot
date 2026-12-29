@@ -5,8 +5,8 @@
 // fake evaluates the unshifted lj/cut pair from PotentialConfig.lammps and
 // returns a fixed stress, so each value here is checked against the analytic
 // dimer and the fake's constants. RGPOT_LAMMPC_NOSTRESS_ENGINE names the
-// variant without stress and RGPOT_LAMMPC_ABI2_ENGINE the one reporting an
-// incompatible eindir bridge ABI major.
+// variant without stress and RGPOT_LAMMPC_PROTOCOL2_ENGINE the one reporting
+// another protocol major.
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -359,21 +359,21 @@ TEST_CASE("LammpsPot lammpc refuses a stress request before it writes",
   REQUIRE(forces == std::array<double, 6>{1, 2, 3, 4, 5, 6});
 }
 
-TEST_CASE("LammpsPot lammpc refuses an engine with an incompatible ABI",
+TEST_CASE("LammpsPot lammpc refuses an engine of another protocol major",
           "[external][lammpc][compat]") {
   REQUIRE(!fake_engine_path().empty());
-  const std::string path = env_path("RGPOT_LAMMPC_ABI2_ENGINE");
+  const std::string path = env_path("RGPOT_LAMMPC_PROTOCOL2_ENGINE");
   const auto config = lammps_config();
   const std::string what = construct_error(config, path);
   REQUIRE_THAT(what, ContainsSubstring(path));
   REQUIRE_THAT(what, ContainsSubstring("lammpc backend refused"));
-  REQUIRE_THAT(what, ContainsSubstring("eindir bridge ABI major 2 is not 1"));
+  REQUIRE_THAT(what, ContainsSubstring("protocol major 2 is not 1"));
 
   char err[512] = {0};
   REQUIRE(rgpot_lammpc_potential(path.c_str(), config.data(), config.size(),
                                  err, sizeof err) == nullptr);
   REQUIRE_THAT(std::string(err),
-               ContainsSubstring("eindir bridge ABI major 2 is not 1"));
+               ContainsSubstring("protocol major 2 is not 1"));
 }
 
 TEST_CASE("LammpsPot lammpc cache keys follow the engine path and config",
@@ -485,16 +485,26 @@ TEST_CASE("LammpsPot lammpc a re-pointed path gets a new key",
   const ScratchDir dir;
   const std::string moving = dir.link("moving.so", stress);
 
-  const uint64_t before = key_for(config, moving);
+  // held stays alive across the retarget, so the first mapping is still
+  // resident when the path is opened again.
+  const rgpot::LammpsPot held(config.data(), config.size(), moving);
+  const uint64_t before = held.paramsKey();
   REQUIRE(before == key_for(config, stress));
+  REQUIRE(held.caps().stress);
 
   dir.link("moving.so", nostress);
-  const uint64_t after = key_for(config, moving);
+  const rgpot::LammpsPot moved(config.data(), config.size(), moving);
+  const uint64_t after = moved.paramsKey();
   REQUIRE(after != before);
   REQUIRE(after == key_for(config, nostress));
+  REQUIRE_FALSE(moved.caps().stress);
+  REQUIRE(held.paramsKey() == before);
+  REQUIRE(held.caps().stress);
 
   dir.link("moving.so", stress);
-  REQUIRE(key_for(config, moving) == before);
+  const rgpot::LammpsPot restored(config.data(), config.size(), moving);
+  REQUIRE(restored.paramsKey() == before);
+  REQUIRE(restored.caps().stress);
 }
 
 namespace {

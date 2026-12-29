@@ -9,13 +9,14 @@
 //! callbacks continue to receive rgpot's native Angstrom/eV units.
 
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::mem::ManuallyDrop;
 use std::path::{Path, PathBuf};
 
 use libloading::Library;
 
 use crate::c_api::potential::rgpot_potential_calculate;
 use crate::eindir::rgpot_potential_t;
-use crate::status::rgpot_status_t;
+use crate::status::{last_error_message, rgpot_status_t, set_last_error};
 use crate::tensor::{
     copy_f64_tensor, rgpot_tensor_cpu_f64_2d, rgpot_tensor_cpu_f64_matrix3,
     rgpot_tensor_cpu_i32_1d, rgpot_tensor_free, validate_positions,
@@ -128,7 +129,10 @@ fn refuse_unsupported_tcp(options: &str, posix_sockets: bool) -> Result<()> {
 }
 
 struct MdiApi {
-    _library: Library,
+    /// Never unloaded. The MDI Library of pymdi loads libpython, which
+    /// registers a cleanup for the end of the calling thread. Unloading both
+    /// would send that thread to unmapped code.
+    _library: ManuallyDrop<Library>,
     init_code: InitCode,
     init_with_options: InitWithOptions,
     register_node: RegisterNode,
@@ -180,7 +184,7 @@ impl MdiApi {
         let mut errors = Vec::new();
         for candidate in candidates {
             let library = match unsafe { Library::new(&candidate) } {
-                Ok(library) => library,
+                Ok(library) => ManuallyDrop::new(library),
                 Err(error) => {
                     errors.push(format!("{}: {error}", candidate.display()));
                     continue;
@@ -194,7 +198,7 @@ impl MdiApi {
         )))
     }
 
-    unsafe fn from_library(library: Library) -> Result<Self> {
+    unsafe fn from_library(library: ManuallyDrop<Library>) -> Result<Self> {
         unsafe fn function<T: Copy>(library: &Library, name: &[u8]) -> Result<T> {
             unsafe { library.get::<T>(name) }
                 .map(|symbol| *symbol)
@@ -535,7 +539,12 @@ impl<'a> Engine<'a> {
                 energy: 0.0,
                 variance: 0.0,
             };
+            // Cleared, so that the text after the call is of this call only.
+            let earlier = last_error_message();
+            set_last_error("");
             let status = unsafe { rgpot_potential_calculate(self.pot, &input, &mut output) };
+            let cause = last_error_message();
+            set_last_error(&earlier);
             let forces = if status == rgpot_status_t::RGPOT_SUCCESS {
                 if !output.energy.is_finite() {
                     Err(MdiError("potential energy is non-finite".into()))
@@ -554,10 +563,11 @@ impl<'a> Engine<'a> {
                         .map_err(MdiError)
                 }
             } else {
-                Err(MdiError(format!(
-                    "rgpot potential evaluation failed with status {}",
-                    status as i32
-                )))
+                Err(MdiError(if cause.is_empty() {
+                    format!("rgpot potential evaluation failed with {status:?}")
+                } else {
+                    format!("rgpot potential evaluation failed: {cause}")
+                }))
             };
             unsafe {
                 rgpot_tensor_free(output.forces);
@@ -665,7 +675,7 @@ impl<'a> Engine<'a> {
             .command_length
             .checked_add(1)
             .ok_or_else(|| MdiError("MDI command length overflow".into()))?;
-        let mut buffer = vec![0_i8; buffer_len];
+        let mut buffer: Vec<c_char> = vec![0; buffer_len];
         loop {
             buffer.fill(0);
             self.api.enable_tcp_nodelay(comm)?;

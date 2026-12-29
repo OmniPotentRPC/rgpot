@@ -21,9 +21,11 @@
 #include <regex>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <vector>
 
+#include "CoincidentAtoms.hpp"
 #include "rgpot/D4Pot/D4Pot.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
@@ -395,4 +397,35 @@ TEST_CASE("D4Pot of a molecule reads no box", "[d4][box]") {
   lattice_config.periodic = true;
   rgpot::D4Pot lattice(lattice_config);
   REQUIRE_THROWS_AS(run(lattice, nullptr), std::invalid_argument);
+}
+
+TEST_CASE("D4Pot answers its last system after it refused another one",
+          "[d4]") {
+  AtomMatrix water(3, 3);
+  std::vector<int> atmtypes;
+  std::array<std::array<double, 3>, 3> box{};
+  fill_water(water, atmtypes, box);
+  rgpot::D4Pot pot;
+  const double want = std::get<0>(pot(water, atmtypes, box));
+
+  // Two atoms on one point stop at D4Pot's own check. These pass it, and the
+  // library refuses them.
+  AtomMatrix too_close(2, 3);
+  for (size_t j = 0; j < 3; ++j) {
+    too_close(0, j) = too_close(1, j) = 0.0;
+  }
+  too_close(1, 0) = 1e-10;
+  const std::vector<int> pair{8, 1};
+  REQUIRE_THROWS_AS(pot(too_close, pair, box), std::runtime_error);
+
+  CHECK_THAT(std::get<0>(pot(water, atmtypes, box)), WithinAbs(want, 1e-14));
+}
+
+TEST_CASE("D4Pot refuses two atoms on one point", "[d4][coincident]") {
+  coincident::System water;
+  water.positions = {0.0, 0.0, 0.0, 0.96, 0.0, 0.0, -0.24, 0.93, 0.0};
+  water.numbers = {8, 1, 1};
+  water.box = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
+  coincident::requireAllRefused(
+      "D4Pot", [] { return std::make_unique<rgpot::D4Pot>(); }, water, false);
 }

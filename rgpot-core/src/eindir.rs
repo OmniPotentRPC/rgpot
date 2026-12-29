@@ -18,6 +18,8 @@
 //! eval path and no conversion method.
 
 use std::os::raw::{c_char, c_void};
+use std::ptr::NonNull;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use dlpk::sys::DLManagedTensorVersioned;
@@ -233,6 +235,17 @@ impl rgpot_potential_t {
     pub fn stress_callback(&self) -> Option<PotentialStressCallback> {
         self.fused_cache.stress.get()
     }
+
+    /// Declare that the potential has no charge or spin setting.
+    pub fn set_neutral(&self, neutral: bool) {
+        self.fused_cache.neutral.store(neutral, Ordering::Release);
+    }
+
+    /// Whether charge 0 and multiplicity 1 are the only state of the
+    /// potential. False until declared.
+    pub fn is_neutral(&self) -> bool {
+        self.fused_cache.neutral.load(Ordering::Acquire)
+    }
 }
 
 /// Opaque cache of the last fused energy and gradient evaluation.
@@ -247,6 +260,7 @@ pub struct rgpot_fused_cache_t {
     hessian: HessianState,
     jet: JetState,
     stress: StressState,
+    neutral: AtomicBool,
 }
 
 impl rgpot_fused_cache_t {
@@ -258,6 +272,7 @@ impl rgpot_fused_cache_t {
             hessian: HessianState::default(),
             jet: JetState::default(),
             stress: StressState::default(),
+            neutral: AtomicBool::new(false),
         }
     }
 
@@ -692,6 +707,53 @@ unsafe extern "C" fn rgpot_grad_cb(
 // Constructor / destructor
 // ---------------------------------------------------------------------------
 
+/// Give up ownership of `values`. [`rgpot_potential_free_eindir`] takes it
+/// back from the pointer and the length.
+fn leak<T>(values: Vec<T>) -> *mut T {
+    Box::leak(values.into_boxed_slice()).as_mut_ptr()
+}
+
+/// Allocate a handle whose embedded objective points back to it.
+///
+/// `low` and `high` are the bounds of the objective, three values for each
+/// entry of `atomic_numbers`. [`rgpot_potential_free_eindir`] frees the
+/// handle.
+pub(crate) fn new_handle(
+    callback: PotentialCallback,
+    user_data: *mut c_void,
+    free_fn: Option<unsafe extern "C" fn(*mut c_void)>,
+    low: Vec<f64>,
+    high: Vec<f64>,
+    atomic_numbers: Vec<i32>,
+    box_matrix: [f64; 9],
+) -> NonNull<rgpot_potential_t> {
+    let handle = NonNull::from(Box::leak(Box::new(rgpot_potential_t {
+        base: eindir_objective_t {
+            dim: low.len(),
+            low: leak(low),
+            high: leak(high),
+            eval_fn: rgpot_eval_cb,
+            grad_fn: Some(rgpot_grad_cb),
+            // user_data points to the handle; set below, once it has an address.
+            user_data: std::ptr::null_mut(),
+            // No free_fn in the embedded base: rgpot_potential_free handles all cleanup.
+            free_fn: None,
+            descriptor: std::ptr::null(),
+        },
+        callback,
+        pot_user_data: user_data,
+        pot_free_fn: free_fn,
+        n_atoms: atomic_numbers.len(),
+        atomic_numbers: leak(atomic_numbers),
+        box_matrix,
+        fused_cache: Box::new(rgpot_fused_cache_t::new()),
+    })));
+    // Self-referential: the eindir base's user_data points to the owning struct
+    // so the callbacks can access molecular data via a back-cast.
+    unsafe { (*handle.as_ptr()).base.user_data = handle.as_ptr().cast() };
+    handle
+}
+
 /// Create a potential that is ALSO a valid eindir objective.
 ///
 /// The returned pointer is simultaneously a `rgpot_potential_t*` and (via
@@ -701,7 +763,8 @@ unsafe extern "C" fn rgpot_grad_cb(
 /// - `user_data` / `free_fn`: opaque context for the rgpot callback.
 /// - `n_atoms`, `atomic_numbers`, `box_matrix`: molecular context.
 /// - `bounds_low`, `bounds_high`: f64 arrays of length `n_atoms * 3`
-///   (may be NULL; defaults to [-50, 50] per dimension).
+///   (may be NULL; defaults to [-50, 50] per dimension). A value that is
+///   not finite makes the function return null.
 ///
 /// The caller must eventually pass the returned pointer to
 /// [`rgpot_potential_free`](crate::c_api::potential::rgpot_potential_free).
@@ -728,59 +791,39 @@ pub unsafe extern "C" fn rgpot_potential_new_eindir(
         return std::ptr::null_mut();
     };
 
-    let alloc_f64 = |src: *const f64, default: f64| -> *mut f64 {
+    let bounds = |src: *const f64, default: f64| -> Vec<f64> {
         let mut v = vec![default; dim];
         if !src.is_null() {
             unsafe { std::ptr::copy_nonoverlapping(src, v.as_mut_ptr(), dim) };
         }
-        let ptr = v.as_mut_ptr();
-        std::mem::forget(v);
-        ptr
+        v
     };
-
-    let low = alloc_f64(bounds_low, -50.0);
-    let high = alloc_f64(bounds_high, 50.0);
-
-    let atmnrs = {
-        let mut v = vec![0i32; n_atoms];
-        if !atomic_numbers.is_null() {
-            unsafe { std::ptr::copy_nonoverlapping(atomic_numbers, v.as_mut_ptr(), n_atoms) };
-        }
-        let ptr = v.as_mut_ptr();
-        std::mem::forget(v);
-        ptr
-    };
-
-    let mut box_arr = [0.0f64; 9];
-    if !box_matrix.is_null() {
-        unsafe { std::ptr::copy_nonoverlapping(box_matrix, box_arr.as_mut_ptr(), 9) };
+    let low = bounds(bounds_low, -50.0);
+    let high = bounds(bounds_high, 50.0);
+    if let Some(index) = low.iter().position(|value| !value.is_finite()) {
+        set_last_error(&format!(
+            "rgpot_potential_new_eindir: bounds_low[{index}] is not finite"
+        ));
+        return std::ptr::null_mut();
+    }
+    if let Some(index) = high.iter().position(|value| !value.is_finite()) {
+        set_last_error(&format!(
+            "rgpot_potential_new_eindir: bounds_high[{index}] is not finite"
+        ));
+        return std::ptr::null_mut();
     }
 
-    let pot = Box::new(rgpot_potential_t {
-        base: eindir_objective_t {
-            dim,
-            low,
-            high,
-            eval_fn: rgpot_eval_cb,
-            grad_fn: Some(rgpot_grad_cb),
-            // user_data points to self; set below after Box::into_raw.
-            user_data: std::ptr::null_mut(),
-            // No free_fn in the embedded base: rgpot_potential_free handles all cleanup.
-            free_fn: None,
-        },
-        callback,
-        pot_user_data: user_data,
-        pot_free_fn: free_fn,
-        n_atoms,
-        atomic_numbers: atmnrs,
-        box_matrix: box_arr,
-        fused_cache: Box::new(rgpot_fused_cache_t::new()),
-    });
-    let ptr = Box::into_raw(pot);
-    // Self-referential: the eindir base's user_data points to the owning struct
-    // so the callbacks can access molecular data via a back-cast.
-    unsafe { (*ptr).base.user_data = ptr as *mut c_void };
-    ptr
+    let mut species = vec![0i32; n_atoms];
+    if !atomic_numbers.is_null() {
+        unsafe { std::ptr::copy_nonoverlapping(atomic_numbers, species.as_mut_ptr(), n_atoms) };
+    }
+
+    let mut cell = [0.0f64; 9];
+    if !box_matrix.is_null() {
+        unsafe { std::ptr::copy_nonoverlapping(box_matrix, cell.as_mut_ptr(), 9) };
+    }
+
+    new_handle(callback, user_data, free_fn, low, high, species, cell).as_ptr()
 }
 
 /// Free a potential created by [`rgpot_potential_new_eindir`].
@@ -1271,6 +1314,56 @@ mod tests {
     }
 
     #[test]
+    fn a_bound_that_is_not_finite_is_refused() {
+        let atmnrs = [1i32];
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let mut low = [-1.0, 0.0, 0.0];
+            low[1] = bad;
+            let high = [1.0, 1.0, 1.0];
+            let pot = unsafe {
+                rgpot_potential_new_eindir(
+                    mock_energy_callback,
+                    std::ptr::null_mut(),
+                    None,
+                    1,
+                    atmnrs.as_ptr(),
+                    std::ptr::null(),
+                    low.as_ptr(),
+                    high.as_ptr(),
+                )
+            };
+            assert!(pot.is_null(), "{bad}");
+            assert!(
+                last_error_message().contains("bounds_low[1] is not finite"),
+                "{}",
+                last_error_message()
+            );
+
+            let low = [-1.0, 0.0, 0.0];
+            let mut high = [1.0, 1.0, 1.0];
+            high[2] = bad;
+            let pot = unsafe {
+                rgpot_potential_new_eindir(
+                    mock_energy_callback,
+                    std::ptr::null_mut(),
+                    None,
+                    1,
+                    atmnrs.as_ptr(),
+                    std::ptr::null(),
+                    low.as_ptr(),
+                    high.as_ptr(),
+                )
+            };
+            assert!(pot.is_null(), "{bad}");
+            assert!(
+                last_error_message().contains("bounds_high[2] is not finite"),
+                "{}",
+                last_error_message()
+            );
+        }
+    }
+
+    #[test]
     fn eval_counts_split_computed_from_served() {
         let atmnrs = [1i32, 1];
         let mut calls = 0usize;
@@ -1660,9 +1753,34 @@ mod tests {
     fn eindir_abi_compatible_matches_eindir_core() {
         let stamp = rgpot_eindir_abi_stamp();
         assert_eq!(stamp.abi_major, 1);
-        assert_eq!(stamp.objective_layout, 1);
+        assert_eq!(stamp.abi_minor, 2);
+        assert_eq!(stamp.objective_layout, 3);
         assert_eq!(unsafe { rgpot_eindir_abi_compatible(&stamp) }, 1);
         assert_eq!(unsafe { rgpot_eindir_abi_compatible(std::ptr::null()) }, 0);
+
+        let family =
+            unsafe { std::ffi::CStr::from_ptr(eindir_core::ffi::eindir_core_abi_family()) };
+        assert_eq!(family.to_bytes(), b"eindir.objective");
+
+        let mut lower_minor = stamp;
+        lower_minor.abi_minor = 0;
+        assert_eq!(unsafe { rgpot_eindir_abi_compatible(&lower_minor) }, 1);
+
+        // eindir-core 0.6 reports minor 0, objective layout 1 and an
+        // objective one pointer shorter (no descriptor). Features there are
+        // gradient and batch.
+        let old = eindir_abi_stamp_t {
+            abi_minor: 0,
+            objective_layout: 1,
+            objective_size: stamp.objective_size - std::mem::size_of::<*const ()>(),
+            features: 0x3,
+            ..stamp
+        };
+        assert_eq!(unsafe { rgpot_eindir_abi_compatible(&old) }, 0);
+        assert_eq!(
+            unsafe { eindir_core::ffi::eindir_core_abi_compatible(&old) },
+            0
+        );
 
         type StampEdit = fn(&mut eindir_abi_stamp_t);
         let edits: [(&str, StampEdit); 6] = [

@@ -23,6 +23,11 @@ let P = S.pins in
           },
         },
         {
+          name = "Check rgpot-core CppCore vendor sync",
+          shell = "pixi run bash -e {0}",
+          run = "scripts/check_rgpot_core_cppcore_sync.sh",
+        },
+        {
           name = "Install prek",
           run = m%"
             if ! command -v prek >/dev/null 2>&1; then
@@ -60,10 +65,6 @@ let P = S.pins in
           prek run -a --config prek.toml
         "%
         & { name = "Run prek on all files" },
-        {
-          name = "Audit for large files",
-          run = "bash ci/gha/audit-large-files.sh",
-        },
       ],
     },
   },

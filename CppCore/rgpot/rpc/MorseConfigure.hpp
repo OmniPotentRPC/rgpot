@@ -6,8 +6,8 @@
  * @brief PotentialConfig.morse for a MorsePot backend.
  *
  * MorsePot fixes its parameters at construction, so applying the morse arm
- * builds a replacement pot. switch_width is not on the wire and carries
- * over from the pot being replaced.
+ * builds a replacement pot. A switchWidth of 0, the wire's default, keeps
+ * the switch of the pot being replaced.
  */
 
 #include <cmath>
@@ -28,6 +28,9 @@ namespace rgpot::rpc {
   base.a = params.getA();
   base.re = params.getRe();
   base.cutoff = params.getCutoff();
+  if (params.getSwitchWidth() != 0.0) {
+    base.switch_width = params.getSwitchWidth();
+  }
   return base;
 }
 

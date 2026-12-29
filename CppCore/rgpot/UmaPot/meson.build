@@ -1,8 +1,8 @@
-# UMA / OMol: vesin neighbor list + AOTInductor .pt2 via the Torch dependency.
+# UMA / OMol: nlist::build and an AOTInductor .pt2 via the Torch dependency.
 uma = static_library(
     'uma',
     'UmaPot.cc',
-    dependencies: _deps + [torch_dep, vesin_dep],
+    dependencies: _deps + [torch_dep],
     cpp_args: _args,
     include_directories: ['../../'],
     pic: true,
@@ -38,7 +38,6 @@ if _rpc_stack
         dependencies: _deps + [
             torch_dep,
             dl_dep,
-            vesin_dep,
             capnp_rpc_dep,
             ptlrpc_dep,
         ],

@@ -84,7 +84,9 @@ public:
 
   /// Forces, energy and the Cauchy stress sigma = (1/V) dE/dε in
   /// eV/Angstrom^3, the convention of stress.hpp. The virial sums each
-  /// folded bond vector times the energy gradient with respect to it.
+  /// bond vector times the energy gradient with respect to it. A cell with
+  /// a face spacing of at most twice the cutoff is summed over every image
+  /// in range, an atom's own images included.
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
 
   /**
@@ -94,12 +96,13 @@ public:
    *        cutoff (none in Stream mode). A positive skin reuses the pairs
    *        until an atom has moved by more than skin/2 since the last
    *        build, or the cell or the atom count changes. The instance then
-   *        reports perImageInstances.
+   *        reports perImageInstances. A cell summed over its images keeps
+   *        no list.
    */
   void setHeldSkin(double skin);
 
-  /// Auto, Stored and Stream all use the shared neighbour layer. One
-  /// thread agrees with the old ordered walk to within 1e-12.
+  /// Auto, Stored and Stream all use the shared neighbour layer. The
+  /// bonds of an atom are summed in the order of its partners in each.
   void setNeighbourMode(nlist::Mode mode) noexcept { mode_ = mode; }
 
   /// Atoms from which a call adds its terms atom by atom in index order,
@@ -110,12 +113,15 @@ public:
   /// tenths of the one-thread time in thread_count_bench.
   static constexpr TeamFrom kTeamFrom{80, kTeamMinAtoms, kTeamMinAtoms};
 
-  /// True when the last energy or force call kept the Verlet list.
+  /// True when the last energy or force call kept the Verlet list. A cell
+  /// with a face spacing of at most twice the cutoff is summed over its
+  /// images without a list.
   [[nodiscard]] bool listReused() const noexcept {
     return neighbours_.reused();
   }
 
-  /// The list forceImpl keeps. Not built until a call with a positive skin.
+  /// The list forceImpl keeps. Not built until a call with a positive skin,
+  /// and not after a call that sums over images.
   [[nodiscard]] const nlist::NeighborList &heldList() const noexcept {
     return m_held;
   }

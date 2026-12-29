@@ -9,7 +9,8 @@
 //
 //   1. the path given to setMinimageLibrary,
 //   2. the path in the environment variable RGPOT_MINIMAGE_LIBRARY,
-//   3. libminimage in the directory that holds librgpot.
+//   3. libminimage in the directory that holds librgpot,
+//   4. libminimage in the library directory of the prefix rgpot was built for.
 //
 // The first candidate that loads, serves the ABI of the header rgpot was
 // compiled against, and has the lattice operations is used for the rest

@@ -16,6 +16,14 @@ public:
     }
   }
 
+  /// Sets the variable, or clears it for a null @p value.
+  RestoreEnv(const char *name, const char *value) : RestoreEnv(name) {
+    if (value != nullptr)
+      set(value);
+    else
+      clear();
+  }
+
   void set(const char *value) const {
 #ifdef _WIN32
     _putenv_s(name_, value);

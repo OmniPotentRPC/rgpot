@@ -65,7 +65,8 @@ def _strip(token: str) -> str:
 
 
 def dois_in(text: str) -> set[str]:
-    return {_strip(m.group(0)) for m in DOI_TOKEN.finditer(text)}
+    # An Org link can put a description directly against the DOI.
+    return {_strip(m.group(0)) for m in DOI_TOKEN.finditer(text.replace("][", " "))}
 
 
 def cited_dois(root: Path = ROOT) -> dict[str, list[str]]:

@@ -36,6 +36,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+// minwindef.h defines far and near as empty legacy macros.
+#undef far
+#undef near
 
 #if defined(KMP_VERSION_MAJOR) || !defined(__MINGW32__) || defined(__clang__)
 #error "mingw omp join is only for the mingw libgomp wine tests"

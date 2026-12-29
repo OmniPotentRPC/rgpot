@@ -1,6 +1,7 @@
 // MIT License — generic rgpot engine table for MOPAC (libmopacc through the
 // dlopen frontend). BuiltinParams carries the name "mopac" and, optionally,
-// the path of libmopacc.
+// the path of libmopacc and the mopac config arm. A path in both places is
+// taken from `library`.
 
 #include "rgpot/engine/BuiltinParams.hpp"
 #include "rgpot/engine/EngineTable.hpp"
@@ -19,17 +20,11 @@ Created create(const void *config, std::size_t config_len) {
                   builtin.name + "'";
       return out;
     }
-    if (builtin.xtb) {
-      throw std::invalid_argument(
-          "BuiltinParams.config arm xtb does not match potential 'mopac'");
+    builtin.expectArm(::PotentialConfig::MOPAC, "mopac");
+    MOPACPot::Config c = builtin.mopac.value_or(MOPACPot::Config{});
+    if (!builtin.library.empty()) {
+      c.engine_path = builtin.library;
     }
-    if (builtin.mullerBrown) {
-      throw std::invalid_argument(
-          "BuiltinParams.config arm mullerBrown does not match potential "
-          "'mopac'");
-    }
-    MOPACPot::Config c;
-    c.engine_path = builtin.library;
     auto backend = std::make_unique<Backend>();
     backend->pot = std::make_unique<MOPACPot>(c);
     out.backend = std::move(backend);

@@ -12,7 +12,7 @@ gmx_dropin = shared_library(
     ],
     gnu_symbol_visibility: 'hidden',
     install: not meson.is_subproject(),
-    install_rpath: get_option('prefix') / get_option('libdir'),
+    install_rpath: _rgpot_lib_rpath,
 )
 if not meson.is_subproject()
     install_headers(files('libcp2k.h'), subdir: 'rgpot' / 'gromacs')
@@ -52,6 +52,7 @@ if gmx_dropin_pytest
     gmx_dropin_env = environment()
     gmx_dropin_env.set('RGPOT_GROMACS_DROPIN', gmx_dropin.full_path())
     gmx_dropin_env.set('RGPOT_EVAL', rgpot_eval.full_path())
+    gmx_dropin_env.set('RGPOT_CC', cc.cmd_array()[0])
     gmx_dropin_depends = [gmx_dropin, rgpot_eval]
     if is_variable('rgpot_schema')
         gmx_dropin_env.set('RGPOT_CAPNP_SCHEMA', rgpot_schema.full_path())

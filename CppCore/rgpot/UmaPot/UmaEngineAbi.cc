@@ -52,6 +52,16 @@ Created create(const void *config, std::size_t config_len) {
     auto backend = std::make_unique<Backend>();
     auto pot = std::make_unique<UmaPot>(c);
     UmaPot *raw = pot.get();
+    if (params.getCheckpointSha256().size() > 0) {
+      const std::string wanted = params.getCheckpointSha256().cStr();
+      const std::string found =
+          raw->checkpointProvenance().sha256.value_or("no checkpoint_sha256");
+      if (found != wanted) {
+        out.error = "rgpot_engine_create(uma): checkpointSha256 is " + wanted +
+                    " and the package records " + found;
+        return out;
+      }
+    }
     backend->pot = std::move(pot);
     backend->model_path = c.model_path;
     backend->set_charge_spin = [raw](int charge, int spin) {

@@ -31,6 +31,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+// minwindef.h defines far and near as empty legacy macros.
+#undef far
+#undef near
 #endif
 
 namespace rgpot::test {
@@ -43,6 +46,21 @@ inline std::string besideLibraryName(const char *stem) {
 #else
   return std::string("lib") + stem + rgpot::plugin::dynlib::so_extension();
 #endif
+}
+
+/// The library of the prefix this build installs into, or an empty string
+/// when nothing is installed there. The loaders look at it last.
+inline std::string installedLibrary(const char *stem) {
+#ifdef RGPOT_INSTALL_LIBDIR
+  const std::string path = RGPOT_INSTALL_LIBDIR + besideLibraryName(stem);
+  std::error_code ec;
+  if (std::filesystem::exists(path, ec)) {
+    return path;
+  }
+#else
+  (void)stem;
+#endif
+  return {};
 }
 
 inline std::string executablePath() {

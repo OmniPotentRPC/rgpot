@@ -91,9 +91,7 @@ def type_numbers(elements: str | Sequence[str | int], n_types: int) -> np.ndarra
     for item in items:
         if isinstance(item, bool):
             raise ValueError(f"atomic number {item!r} must be an element or integer")
-        if isinstance(item, (int, np.integer)) or (
-            isinstance(item, str) and item.isdigit()
-        ):
+        if isinstance(item, (int, np.integer)) or (isinstance(item, str) and item.isdigit()):
             number = int(item)
             if not 1 <= number <= 118:
                 raise ValueError(f"atomic number {number} is outside 1..118")
@@ -102,8 +100,7 @@ def type_numbers(elements: str | Sequence[str | int], n_types: int) -> np.ndarra
         numbers.append(number)
     if len(numbers) != n_types:
         raise ValueError(
-            f"elements names {len(numbers)} atom types, "
-            f"but the LAMMPS box has {n_types}"
+            f"elements names {len(numbers)} atom types, but the LAMMPS box has {n_types}"
         )
     return np.asarray(numbers, dtype=np.int32)
 
@@ -128,19 +125,33 @@ def _mpi_world(comm: Any, size: int) -> Any:
     return comm if size > 1 else None
 
 
-def _declared_periodic(potential: Any) -> bool | None:
-    """The ``periodic`` entry of ``potential.caps()``.
+def _boundary_support(potential: Any) -> str:
+    """How ``potential.caps()`` says the potential treats the cell.
 
-    A potential with no ``caps`` method, or one that does not report
-    ``periodic``, is not classified and gives None.
+    ``"cell_optional"``
+        ``cell_optional`` is true: the potential takes a periodic cell and also
+        evaluates an open system when the cell is all zero.  This wins over
+        ``periodic``, which only says that periodic boundaries are supported.
+    ``"periodic"``
+        ``periodic`` is true and ``cell_optional`` is not: the potential
+        always applies periodic boundaries to the cell it is given.
+    ``"open"``
+        ``periodic`` is false: the potential has no periodic boundaries.
+    ``"unclassified"``
+        There is no ``caps`` method, it does not return a mapping, or the
+        mapping reports neither key.
     """
     caps_method = getattr(potential, "caps", None)
     if not callable(caps_method):
-        return None
+        return "unclassified"
     caps = caps_method()
-    if not isinstance(caps, Mapping) or "periodic" not in caps:
-        return None
-    return bool(caps["periodic"])
+    if not isinstance(caps, Mapping):
+        return "unclassified"
+    if bool(caps.get("cell_optional", False)):
+        return "cell_optional"
+    if "periodic" not in caps:
+        return "unclassified"
+    return "periodic" if bool(caps["periodic"]) else "open"
 
 
 def _exception_text(error: BaseException) -> str:
@@ -214,17 +225,22 @@ class FixExternal:
                 "non-periodic axes: " + ", ".join(names)
             )
         self.periodic = all(periodicity)
-        declared = _declared_periodic(potential)
-        if not self.periodic and not allow_periodic_on_free_box and declared is True:
+        support = _boundary_support(potential)
+        self._open_cell = (
+            not self.periodic and support == "cell_optional" and not allow_periodic_on_free_box
+        )
+        if not self.periodic and not allow_periodic_on_free_box and support == "periodic":
             raise ValueError(
                 f"{type(potential).__name__} is a periodic potential, but the "
                 "LAMMPS box is non-periodic in every direction (e.g. boundary f f f), "
                 "so the box extents would be passed as a periodic cell and the "
-                "energy would be wrong. Use a non-periodic potential such as "
-                "rgpot.LJClusterPot, or pass allow_periodic_on_free_box=True "
-                "to keep this behavior"
+                "energy would be wrong. Its caps() does not report cell_optional, "
+                "so it cannot be evaluated without a cell. Use a non-periodic "
+                "potential such as rgpot.LJClusterPot, or a potential whose "
+                "caps() reports cell_optional such as rgpot.D2Pot, or pass "
+                "allow_periodic_on_free_box=True to keep this behavior"
             )
-        if self.periodic and virial == "auto" and declared is False:
+        if self.periodic and virial == "auto" and support == "open":
             raise ValueError(
                 f"{type(potential).__name__} sees no periodic image, but the "
                 "LAMMPS box is periodic, so its stress is the virial of the "
@@ -258,10 +274,7 @@ class FixExternal:
                 self._fix_registered = True
                 lmp.command(f"fix_modify {fix_id} energy yes virial yes")
             lmp.command(f"variable {self._flag} internal 0")
-            lmp.command(
-                f"fix {fix_id}_halt all halt 1 v_{self._flag} "
-                "> 0.5 error hard message yes"
-            )
+            lmp.command(f"fix {fix_id}_halt all halt 1 v_{self._flag} > 0.5 error hard message yes")
             self._halt_registered = True
             lmp.set_fix_external_callback(fix_id, self._callback, None)
             self._callback_registered = True
@@ -273,9 +286,7 @@ class FixExternal:
                 pass
             raise
 
-    def _callback(
-        self, _caller: Any, _step: int, nlocal: int, tag: Any, x: Any, f: Any
-    ) -> None:
+    def _callback(self, _caller: Any, _step: int, nlocal: int, tag: Any, x: Any, f: Any) -> None:
         if self.error is not None:
             try:
                 f[:nlocal] = 0.0
@@ -299,14 +310,10 @@ class FixExternal:
     def _unwrapped(self, lmp: Any, nlocal: int, x: Any, rows: np.ndarray) -> np.ndarray:
         xu = np.array(x[:nlocal], dtype=float).reshape(nlocal, 3)
         if self.periodic and nlocal:
-            image = np.asarray(
-                lmp.numpy.extract_atom("image")[:nlocal], dtype=np.int64
-            )
+            image = np.asarray(lmp.numpy.extract_atom("image")[:nlocal], dtype=np.int64)
             shifts = np.empty((nlocal, 3), dtype=float)
             shifts[:, 0] = (image & self._imgmask) - self._imgmax
-            shifts[:, 1] = (
-                (image >> self._imgbits) & self._imgmask
-            ) - self._imgmax
+            shifts[:, 1] = ((image >> self._imgbits) & self._imgmask) - self._imgmax
             shifts[:, 2] = (image >> self._img2bits) - self._imgmax
             xu += shifts @ rows
         return xu
@@ -343,14 +350,9 @@ class FixExternal:
             stress = stress_method() if callable(stress_method) else None
         if forces.shape != positions.shape:
             raise ValueError(
-                f"potential returned forces with shape {forces.shape}, "
-                f"expected {positions.shape}"
+                f"potential returned forces with shape {forces.shape}, expected {positions.shape}"
             )
-        tensor = (
-            None
-            if stress is None
-            else np.asarray(stress, dtype=float).reshape(3, 3)
-        )
+        tensor = None if stress is None else np.asarray(stress, dtype=float).reshape(3, 3)
         return energy, np.ascontiguousarray(forces), tensor
 
     def _evaluate(
@@ -365,14 +367,11 @@ class FixExternal:
         ):
             ids = np.arange(1, natoms + 1, dtype=np.int64)
             in_order = natoms and np.array_equal(tags, ids)
-            if not in_order and (
-                natoms == 0 or not np.array_equal(np.sort(tags), ids)
-            ):
+            if not in_order and (natoms == 0 or not np.array_equal(np.sort(tags), ids)):
                 low = int(tags.min()) if natoms else "-"
                 high = int(tags.max()) if natoms else "-"
                 raise RuntimeError(
-                    f"rgpot needs atom IDs 1..N; LAMMPS holds {natoms} atoms "
-                    f"with IDs {low}..{high}"
+                    f"rgpot needs atom IDs 1..N; LAMMPS holds {natoms} atoms with IDs {low}..{high}"
                 )
             self._cached_tags = tags.copy()
             self._cached_index = None if in_order else tags - 1
@@ -382,16 +381,15 @@ class FixExternal:
             ordered = numbers
         else:
             positions = np.empty((natoms, 3), dtype=float)
-            positions[index] = (
-                xu / self.length_per_angstrom if self._scale_length else xu
-            )
+            positions[index] = xu / self.length_per_angstrom if self._scale_length else xu
             ordered = np.empty(natoms, dtype=np.int32)
             ordered[index] = numbers
-        native_rows = (
-            np.ascontiguousarray(rows / self.length_per_angstrom)
-            if self._scale_length
-            else rows
-        )
+        if self._open_cell:
+            native_rows = np.zeros((3, 3), dtype=float)
+        elif self._scale_length:
+            native_rows = np.ascontiguousarray(rows / self.length_per_angstrom)
+        else:
+            native_rows = rows
         # LAMMPS' restricted triclinic cell is lower triangular, so its
         # determinant is the product of the diagonal.
         volume = abs(float(native_rows[0, 0] * native_rows[1, 1] * native_rows[2, 2]))
@@ -406,8 +404,7 @@ class FixExternal:
             virial = np.zeros((3, 3))
         elif stress is None:
             raise RuntimeError(
-                f"{type(self.potential).__name__} lacks analytic stress "
-                "on a periodic LAMMPS box"
+                f"{type(self.potential).__name__} lacks analytic stress on a periodic LAMMPS box"
             )
         else:
             virial = -volume * stress
@@ -420,9 +417,7 @@ class FixExternal:
             return energy * self.energy_per_ev, forces, virial * self.energy_per_ev
         return energy, forces, virial
 
-    def _collective_problem(
-        self, error: BaseException | None, phase: str
-    ) -> str | None:
+    def _collective_problem(self, error: BaseException | None, phase: str) -> str | None:
         comm = self._comm
         assert comm is not None
         successes = comm.allreduce(int(error is None))
@@ -456,9 +451,7 @@ class FixExternal:
             boxlo, boxhi, xy, yz, xz = lmp.extract_box()[:5]
             rows = box_rows(boxlo, boxhi, xy, yz, xz)
             tags = np.asarray(tag[:nlocal], dtype=np.int64)
-            types = np.asarray(
-                lmp.numpy.extract_atom("type")[:nlocal], dtype=np.int64
-            )
+            types = np.asarray(lmp.numpy.extract_atom("type")[:nlocal], dtype=np.int64)
             numbers = self.type_numbers[types - 1]
             xu = self._unwrapped(lmp, nlocal, x, rows)
         except BaseException as exc:

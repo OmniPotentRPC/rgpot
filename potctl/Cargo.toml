@@ -1,11 +1,11 @@
 [package]
 name = "potctl"
 version = "0.1.0"
-edition = "2021"
+edition.workspace = true
 rust-version.workspace = true
 description = "rgpot project control plane: release lockstep and related repo tasks"
-license = "MIT"
-repository = "https://github.com/OmniPotentRPC/rgpot"
+license.workspace = true
+repository.workspace = true
 publish = false
 default-run = "potctl"
 

@@ -6,6 +6,9 @@
 #include "Exception.h"
 #include "SuperCell.h"
 #include "Vec.h"
+#include "rgpot/nlist/ClosedInput.hpp"
+#include "rgpot/nlist/Coincident.hpp"
+#include "rgpot/nlist/ReducedCell.hpp"
 #include "rgpot/stress.hpp"
 
 #include <algorithm>
@@ -51,6 +54,11 @@ struct Kernel {
   std::unique_ptr<SuperCell> cell;
   std::unique_ptr<EmtAtoms> emt;
 };
+
+// No less than the reach of Asap's neighbour list, in Angstrom. That list
+// goes 1.1 times past a cutoff set by the largest atom present, and the
+// largest of the two parameter tables gives 6.9.
+constexpr double kLongestRange = 7.0;
 
 [[noreturn]] void refuse(const std::string &what) {
   throw std::invalid_argument("EMTPot: " + what);
@@ -114,8 +122,10 @@ void EMTPot::forcePerAtom(const ForceInput &in, ForceOut *out,
   evaluate(in, out, &atoms);
 }
 
-void EMTPot::evaluate(const ForceInput &in, ForceOut *out,
+void EMTPot::evaluate(const ForceInput &given, ForceOut *out,
                       const PerAtomOut *atoms) const {
+  const nlist::ClosedInput closed(given, kLongestRange);
+  const ForceInput &in = closed.get();
   StressAccumulator stress(in, out);
   const long n = static_cast<long>(in.nAtoms);
   out->variance = 0.0;
@@ -124,11 +134,22 @@ void EMTPot::evaluate(const ForceInput &in, ForceOut *out,
   }
   checkBox(in.box);
   checkPositions(in.pos, n);
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, in.box,
+                              "EMTPot: the force is undefined for coincident atoms");
   std::vector<double> pos(in.pos, in.pos + 3 * n);
+  // Asap needs every face spacing to be twice its range. It gets the vectors
+  // that make the spacings widest, so only the lattice decides that and not
+  // the slant it is written with. What is read back is Cartesian.
+  const nlist::ReducedCell reduced =
+      nlist::reduceCell(in.box, {true, true, true});
+  if (reduced.refused) {
+    refuse(nlist::kRefusedCell);
+  }
+  const std::array<double, 9> &cell = reduced.box;
   Vec basis[3] = {
-      Vec(in.box[0], in.box[1], in.box[2]),
-      Vec(in.box[3], in.box[4], in.box[5]),
-      Vec(in.box[6], in.box[7], in.box[8]),
+      Vec(cell[0], cell[1], cell[2]),
+      Vec(cell[3], cell[4], cell[5]),
+      Vec(cell[6], cell[7], cell[8]),
   };
   try {
     // Asap's neighbour list does not notice a new cell, so the cached

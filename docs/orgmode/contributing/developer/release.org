@@ -73,7 +73,9 @@ Tooling:
 | =.github/actions/restore-ci-tools= | Later jobs/runners: download =ci-tools= artifact, put =bin/= on =PATH= (no second cargo build) |
 | =.github/workflows/release.yml= | Staged on =v*=: =tools= → =gate= → (=cpp-smoke= ∥ =rust-test=) → =publish= (stable) or =publish-skip-rc= (pre-release) → =gh-release= |
 | =.github/workflows/publish.yml= | On =v*= tags: =cargo publish --locked --no-verify -p rgpot-core= with a crates.io trusted-publishing token |
+| =.github/workflows/wheels.yml= | On =v*= tags: builds and tests the Python wheels and uploads them to PyPI, first the Linux wheels, then the macOS wheels with the source package |
 | =.github/workflows/release-prepare.yml= | Pull requests that touch release files, and =workflow_dispatch=: =tools= (=potctl=+=cog= artifact) → =prepare= (lockstep, towncrier draft, =cargo check=, cog dry-run, cog check) |
+| =.github/workflows/stack-scripts.yml= | Once a week and by =workflow_dispatch=: the tutorial commands =ase-anneal-compare=, =pes-double-well= and =eon-min-landscape= from the locked pixi environments |
 | =CI (orchestrator)= / =towncrier= | =towncrier check= on PRs (orchestrator job) |
 | =CI (orchestrator)= / potentials | Feature-gated C++ backends (xtb+tblite, tblite 0.6, metatomic/vesin, engine plugins, plugins) on PRs |
 | =SECURITY.md= | Supported versions + private report path |
@@ -169,18 +171,20 @@ Use the =dev= type when library, CLI and crate behaviour stay the same.
 cog check --ignore-merge-commits <baseline>..HEAD
 #+end_src
 
-The baseline is the newest landed commit whose subject has no type separator.
+The baseline is a merge on =develop= that has every landed subject without a
+type separator behind it.
 The workflow names that revision.
-A pull request base range includes it, because the base is an ancestor of the
-head and the commit is not on the base.
-A latest-tag range includes it too, because the latest tag is its ancestor.
+The history has two copies of the older commits, and the merge has both.
+A baseline inside one copy leaves the other copy in the walk.
+When a later merge brings in such subjects again, move the baseline to it.
+A latest-tag range does not work while the tag has only one copy.
 There is no =cog check --from=.
 =--from-latest-tag= is a boolean, and it shares a group with a positional range,
 so a range does not also apply the tag setting.
 =cog.toml= sets =ignore_merge_commits = true=, which skips a commit with more
 than one parent.
 The landed subjects have one parent, so that skip does not drop them.
-The baseline start is exclusive, so those subjects stay out of the walk.
+The walk leaves out the baseline and all that is behind it.
 Commits after the baseline stay in the walk.
 A new subject with no type separator still fails.
 A develop sync whose subject is =merge:= has one parent, so the checker still
@@ -322,4 +326,9 @@ pixi r lychee-check   # optional link hygiene
 1. Confirm the =Release= workflow: lockstep gate, smoke install, rust tests,
    crates.io, GH Release body.
 2. Confirm the =publish= workflow uploaded =rgpot-core=.
-3. Optional: announce; open conda-forge/Spack bumps out of band if applicable.
+3. Confirm that the =Wheels= workflow uploaded =rgpot= to PyPI.
+   The Linux wheels do not wait for a Mac.
+   The macOS wheels and the source package come together, later.
+   If GitHub gives the macOS job no machine, use /Re-run failed jobs/ on the run
+   of the tag, for up to 30 days; the upload then follows by itself.
+4. Optional: announce; open conda-forge/Spack bumps out of band if applicable.

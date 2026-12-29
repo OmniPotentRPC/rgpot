@@ -2,13 +2,16 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/ORCAPot/ORCAPot.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 
 #include "rgpot/ORCAPot/ORCAFiles.hpp"
+#include "rgpot/ORCAPot/ORCAGuards.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/units.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cerrno>
 #include <chrono>
 #include <cmath>
@@ -32,6 +35,16 @@
 #include <time.h>
 #include <unistd.h>
 
+// fexecve runs the file behind an open descriptor, so the file that was
+// checked is the file that runs. macOS has none.
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__NetBSD__)
+#define RGPOT_ORCA_HAS_FEXECVE 1
+#else
+#define RGPOT_ORCA_HAS_FEXECVE 0
+#endif
+
+extern char **environ;
+
 namespace rgpot {
 
 namespace fs = std::filesystem;
@@ -48,9 +61,30 @@ constexpr double kTermGraceSeconds = 2.0;
 // A process stuck in uninterruptible sleep can outlive SIGKILL. The wait
 // stops here and the caller is told, instead of blocking.
 constexpr double kReapGraceSeconds = 5.0;
-
 std::string runFile(const std::string &dir, const char *suffix) {
   return (fs::path(dir) / (std::string(kBase) + suffix)).string();
+}
+
+/// The whole of @p path, or empty when it cannot be read.
+std::string readText(const std::string &path) {
+  std::ifstream file(path, std::ios::binary);
+  std::ostringstream all;
+  if (file) {
+    all << file.rdbuf();
+  }
+  return all.str();
+}
+
+/// True when ORCA output @p text reports an SCF that did not converge:
+/// `SCF NOT CONVERGED` for one that failed, `SCF not fully converged` for
+/// one that stopped near convergence. Case is ignored.
+bool scfNotConverged(const std::string &text) {
+  std::string lower(text.size(), '\0');
+  std::transform(text.begin(), text.end(), lower.begin(), [](char c) {
+    return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+  });
+  return lower.find("scf not converged") != std::string::npos ||
+         lower.find("scf not fully converged") != std::string::npos;
 }
 
 bool isExecutableFile(const fs::path &path) {
@@ -89,19 +123,6 @@ std::string findExecutable(const std::string &requested) {
   return {};
 }
 
-void rejectPeriodicBox(const double *box) {
-  if (box == nullptr) {
-    return;
-  }
-  for (int k = 0; k < 9; ++k) {
-    if (box[k] != 0.0) {
-      throw std::invalid_argument(
-          "ORCAPot: ORCA has no periodic boundary conditions; pass an "
-          "all-zero box for an isolated system");
-    }
-  }
-}
-
 void checkSpin(const ORCAConfig &config, const std::vector<int> &numbers) {
   const long protons = std::accumulate(numbers.begin(), numbers.end(), 0L);
   const long electrons = protons - config.charge;
@@ -123,6 +144,51 @@ int openAbove(int fd) {
   const int moved = ::fcntl(fd, F_DUPFD_CLOEXEC, 3);
   ::close(fd);
   return moved;
+}
+
+/// Opens the file @p executable resolves to, and returns the descriptor
+/// when the path still resolves to @p real and the open file still has
+/// @p stamp, or -1 otherwise. The descriptor is above 2 and close-on-exec.
+int openUnchangedExecutable(const std::string &executable,
+                            const std::string &real, uint64_t stamp) noexcept {
+  try {
+    std::error_code ec;
+    const fs::path resolved = fs::canonical(executable, ec);
+    if (ec || resolved.string() != real) {
+      return -1;
+    }
+  } catch (...) {
+    return -1;
+  }
+  int fd;
+  do {
+    fd = ::open(real.c_str(), O_RDONLY | O_CLOEXEC | O_NOCTTY);
+  } while (fd < 0 && errno == EINTR);
+  if (fd < 0) {
+    return -1;
+  }
+  fd = openAbove(fd);
+  if (fd < 0) {
+    return -1;
+  }
+  uint64_t now = 0;
+  if (!orca::stampOpenFile(fd, &now) || now != stamp) {
+    ::close(fd);
+    return -1;
+  }
+  return fd;
+}
+
+/// True when the file open on @p fd starts with `#!`. The interpreter of
+/// such a script opens it again through /dev/fd, so its descriptor has to
+/// stay open across exec.
+bool isScript(int fd) noexcept {
+  char head[2] = {0, 0};
+  ssize_t got;
+  do {
+    got = ::pread(fd, head, sizeof(head), 0);
+  } while (got < 0 && errno == EINTR);
+  return got == 2 && head[0] == '#' && head[1] == '!';
 }
 
 struct ChildStatus {
@@ -273,22 +339,23 @@ WaitKind waitGroup(pid_t pid, int *wait_status, double budget,
   }
 }
 
-void closeExtraFds(long max_fd) noexcept {
+/// Closes every descriptor from @p first up.
+void closeFdsFrom(int first, long max_fd) noexcept {
 #if (defined(__GLIBC__) &&                                                     \
      (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 34)) &&         \
      defined(_GNU_SOURCE)) ||                                                \
     (defined(__FreeBSD__) && __FreeBSD__ >= 13)
-  if (::close_range(3U, ~0U, 0U) == 0) {
+  if (::close_range(static_cast<unsigned>(first), ~0U, 0U) == 0) {
     return;
   }
 #endif
 #if defined(__linux__) && defined(SYS_close_range)
-  if (::syscall(SYS_close_range, 3U, ~0U, 0U) == 0) {
+  if (::syscall(SYS_close_range, static_cast<unsigned>(first), ~0U, 0U) == 0) {
     return;
   }
 #endif
   const long limit = max_fd > 0 ? std::min(max_fd, 1048576L) : 1024L;
-  for (int fd = 3; fd < static_cast<int>(limit); ++fd) {
+  for (int fd = first; fd < static_cast<int>(limit); ++fd) {
     ::close(fd);
   }
 }
@@ -315,15 +382,24 @@ std::string timeoutText(double timeout_s, bool sent_kill) {
   return text.str();
 }
 
-/// Runs `executable input` in @p cwd with the standard streams on files. The
-/// child is the leader of a new process group. Only async-signal-safe calls
-/// run between fork and exec, so a threaded caller is safe. @p timeout_s is
-/// the wait in seconds; 0 waits without a limit. Past the limit the group is
-/// sent SIGTERM and then, if it is still alive, SIGKILL, and the child is
-/// reaped.
-ChildStatus runChild(const std::string &executable, const std::string &input,
-                     const std::string &cwd, const std::string &out_path,
-                     const std::string &err_path, double timeout_s) {
+/// Runs the file open on @p exec_fd with the arguments `executable input`
+/// in @p cwd with the standard streams on files. The descriptor becomes 3 in
+/// the child, every other one above 2 is closed, and the child runs it with
+/// fexecve, so the file run is the one opened even if @p executable names
+/// another file by then. It stays open across exec only for a @p script.
+/// Where fexecve is missing (macOS), or fails with ENOSYS because the kernel
+/// has no execveat and /proc is not mounted, the child falls back to execv
+/// of @p executable; the file is then found by name again, and only the
+/// check after the run sees a file swapped in between. The child is the
+/// leader of a new process group. Only async-signal-safe calls run between
+/// fork and exec, so a threaded caller is safe. @p timeout_s is the wait in
+/// seconds; 0 waits without a limit. Past the limit the group is sent
+/// SIGTERM and then, if it is still alive, SIGKILL, and the child is reaped.
+ChildStatus runChild(int exec_fd, bool script, const std::string &executable,
+                     const std::string &input, const std::string &cwd,
+                     const std::string &out_path, const std::string &err_path,
+                     double timeout_s) {
+  constexpr int kExecFd = 3;
   ChildStatus status;
   const int in_fd = openAbove(::open("/dev/null", O_RDONLY | O_CLOEXEC));
   const int out_fd = openAbove(::open(
@@ -355,7 +431,19 @@ ChildStatus runChild(const std::string &executable, const std::string &input,
         ::dup2(err_fd, 2) < 0 || ::chdir(cwd.c_str()) != 0) {
       ::_exit(126);
     }
-    closeExtraFds(max_fd);
+    if (exec_fd != kExecFd && ::dup2(exec_fd, kExecFd) < 0) {
+      ::_exit(126);
+    }
+    if (::fcntl(kExecFd, F_SETFD, script ? 0 : FD_CLOEXEC) < 0) {
+      ::_exit(126);
+    }
+    closeFdsFrom(kExecFd + 1, max_fd);
+#if RGPOT_ORCA_HAS_FEXECVE
+    ::fexecve(kExecFd, argv, environ);
+    if (errno != ENOSYS) {
+      ::_exit(127);
+    }
+#endif
     ::execv(executable.c_str(), argv);
     ::_exit(127);
   }
@@ -417,8 +505,15 @@ ChildStatus runChild(const std::string &executable, const std::string &input,
 
 } // namespace
 
+struct ORCAPot::State {
+  std::string real_executable;
+  uint64_t executable_stamp = 0;
+  std::vector<int> guess_numbers;
+};
+
 ORCAPot::ORCAPot(const ORCAConfig &config)
-    : Potential(PotType::ORCA), m_config(config) {
+    : Potential(PotType::ORCA), m_config(config),
+      m_slot{std::make_unique<State>()} {
   if (config.method.empty()) {
     throw std::invalid_argument("ORCAPot: method is required");
   }
@@ -428,8 +523,10 @@ ORCAPot::ORCAPot(const ORCAConfig &config)
   if (config.nprocs < 1) {
     throw std::invalid_argument("ORCAPot: nprocs must be at least 1");
   }
-  if (config.maxcore_mb < 1) {
-    throw std::invalid_argument("ORCAPot: maxcore_mb must be at least 1");
+  if (config.maxcore_mb < 0) {
+    throw std::invalid_argument(
+        "ORCAPot: maxcore_mb must be 0, to use ORCA's own default, or a "
+        "positive number of MB");
   }
   if (!std::isfinite(config.timeout_s) || config.timeout_s < 0.0) {
     throw std::invalid_argument(
@@ -472,6 +569,14 @@ ORCAPot::ORCAPot(const ORCAConfig &config)
                     parent.string() + ": " + std::strerror(errno));
   }
   m_run_dir = pattern;
+
+  if (!orca::identifyExecutable(m_executable, &m_slot.state->real_executable,
+                          &m_slot.state->executable_stamp)) {
+    std::error_code ignored;
+    fs::remove_all(m_run_dir, ignored);
+    throw ORCAError("ORCAPot: could not resolve and read the executable " +
+                    m_executable);
+  }
 }
 
 ORCAPot::~ORCAPot() {
@@ -479,6 +584,10 @@ ORCAPot::~ORCAPot() {
     std::error_code ignored;
     fs::remove_all(m_run_dir, ignored);
   }
+}
+
+const std::string &ORCAPot::resolvedExecutablePath() const noexcept {
+  return m_slot.state->real_executable;
 }
 
 bool ORCAPot::probeAvailable(const std::string &executable) {
@@ -494,6 +603,12 @@ uint64_t ORCAPot::paramsKey() const noexcept {
   fp.i64(m_config.charge);
   fp.i64(m_config.multiplicity);
   fp.b8(m_config.restart);
+  fp.str(m_slot.state->real_executable);
+  fp.u64(m_slot.state->executable_stamp);
+  // Once the executable has changed, the key matches no entry an unchanged
+  // instance writes, so no result of the old file is served for the new.
+  fp.b8(!orca::executableUnchanged(m_executable, m_slot.state->real_executable,
+                             m_slot.state->executable_stamp));
   return fp.h;
 }
 
@@ -501,14 +616,28 @@ void ORCAPot::reset() {
   std::error_code ignored;
   fs::remove(fs::path(m_run_dir) / kGuessName, ignored);
   m_has_guess = false;
-  m_guess_numbers.clear();
+  m_slot.state->guess_numbers.clear();
 }
 
 void ORCAPot::forceImpl(const ForceInput &in, ForceOut *out) const {
-  rejectPeriodicBox(in.box);
+  // Any call that does not finish keeps no orbitals for the next one.
+  struct GuessGuard {
+    bool &has_guess;
+    bool kept = false;
+    ~GuessGuard() {
+      if (!kept) {
+        has_guess = false;
+      }
+    }
+  } guard{m_has_guess};
+  State &state = *m_slot.state;
+
   const std::size_t n = in.nAtoms;
+  orca::checkClusterBox("ORCAPot", in.box, n, in.pos);
   const std::vector<int> numbers(in.atmnrs, in.atmnrs + n);
   checkSpin(m_config, numbers);
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "ORCAPot: the force is undefined for coincident atoms");
 
   const std::string input_path = runFile(m_run_dir, ".inp");
   const std::string output_path = runFile(m_run_dir, ".out");
@@ -519,7 +648,7 @@ void ORCAPot::forceImpl(const ForceInput &in, ForceOut *out) const {
 
   std::error_code ec;
   const bool use_guess = m_config.restart && m_has_guess &&
-                         m_guess_numbers == numbers &&
+                         state.guess_numbers == numbers &&
                          fs::is_regular_file(guess_path, ec) && !ec;
   if (!use_guess) {
     m_has_guess = false;
@@ -539,8 +668,33 @@ void ORCAPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   const std::string text =
       orca::renderInput(spec, n, in.pos, in.atmnrs);
 
+  // The file that runs is the one paramsKey fingerprints. It is opened and
+  // checked before anything in the run directory is touched, the child runs
+  // that open file, and both the open file and the path are checked again
+  // after the run, so a result is only returned, and cached, for that file.
+  const auto changed = [&](const char *when) {
+    return ORCAError("ORCAPot: the executable " + m_executable + " changed " +
+                     when + ": it no longer resolves to " +
+                     state.real_executable +
+                     " with the size, modification time, change time, "
+                     "device, inode and content hash recorded when the "
+                     "instance was made; make a new ORCAPot to run the new "
+                     "file");
+  };
+  struct Descriptor {
+    int fd;
+    ~Descriptor() {
+      if (fd >= 0) {
+        ::close(fd);
+      }
+    }
+  } executable{openUnchangedExecutable(m_executable, state.real_executable,
+                                       state.executable_stamp)};
+  if (executable.fd < 0) {
+    throw changed("since the instance was made");
+  }
+
   const auto fail = [&](const std::string &what) {
-    m_has_guess = false;
     return ORCAError("ORCAPot: " + what + "\n  input: " + input_path +
                      "\n  stderr tail:\n" +
                      orca::fileTail(stderr_path, kTailBytes) +
@@ -553,7 +707,6 @@ void ORCAPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     std::error_code remove_ec;
     fs::remove(path, remove_ec);
     if (remove_ec && remove_ec != std::errc::no_such_file_or_directory) {
-      m_has_guess = false;
       throw ORCAError("ORCAPot: could not remove stale " + path + ": " +
                       remove_ec.message());
     }
@@ -569,14 +722,27 @@ void ORCAPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     }
   }
 
-  const ChildStatus child =
-      runChild(m_executable, std::string(kBase) + ".inp", m_run_dir,
-               output_path, stderr_path, m_config.timeout_s);
+  const ChildStatus child = runChild(
+      executable.fd, isScript(executable.fd), state.real_executable,
+      std::string(kBase) + ".inp", m_run_dir, output_path, stderr_path,
+      m_config.timeout_s);
+  uint64_t after = 0;
+  if (!orca::stampOpenFile(executable.fd, &after) ||
+      after != state.executable_stamp ||
+      !orca::executableUnchanged(m_executable, state.real_executable,
+                           state.executable_stamp)) {
+    throw changed("while it ran");
+  }
   if (!child.problem.empty()) {
     throw fail(child.problem);
   }
   if (!child.exited) {
     throw fail("orca was killed by signal " + std::to_string(child.signal));
+  }
+  // Checked before the exit status: ConvForced makes ORCA stop with an
+  // error, and the SCF is the cause the caller needs to see.
+  if (scfNotConverged(readText(output_path))) {
+    throw fail("the SCF did not converge, so the gradient is not used");
   }
   if (child.exit_code != 0) {
     throw fail("orca exited with status " + std::to_string(child.exit_code) +
@@ -631,8 +797,9 @@ void ORCAPot::forceImpl(const ForceInput &in, ForceOut *out) const {
                       ec.message());
     }
     m_has_guess = true;
-    m_guess_numbers = numbers;
+    state.guess_numbers = numbers;
   }
+  guard.kept = true;
 }
 
 } // namespace rgpot

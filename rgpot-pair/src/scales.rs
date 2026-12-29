@@ -12,8 +12,7 @@
 /// even. `r_nn = a / sqrt(2)`. All even or all odd would be bcc.
 pub fn fcc_power_sum(power: i32) -> f64 {
     const LIMIT: i32 = 32;
-    let mut sum = 0.0;
-    let p = power as f64;
+    let mut sum = rgsafemath_core::Sum2::new();
     for i in -LIMIT..=LIMIT {
         for j in -LIMIT..=LIMIT {
             for k in -LIMIT..=LIMIT {
@@ -25,11 +24,11 @@ pub fn fcc_power_sum(power: i32) -> f64 {
                 }
                 let r2 = f64::from(i * i + j * j + k * k);
                 let inv = (2.0 / r2).sqrt();
-                sum += inv.powf(p);
+                sum.add(inv.powi(power));
             }
         }
     }
-    sum
+    sum.value()
 }
 
 /// Nearest-neighbor distance `sigma * 2^(1/6)` and well depth `epsilon`.
@@ -108,6 +107,15 @@ pub fn sutton_chen_scales(epsilon: f64, c: f64, a: f64, n: i32, m: i32) -> (f64,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn second_shell_contributions_survive_the_nearest_neighbors() {
+        // Twelve nearest neighbors contribute one each. Each of the six
+        // second neighbors contributes 2^-52, less than one ulp at 12.
+        // All more distant sites together contribute less than 3e-20.
+        let shells = 12.0 + 6.0 * 2.0_f64.powi(-52);
+        assert_eq!(fcc_power_sum(104), shells);
+    }
 
     #[test]
     fn lennard_jones_minimum_is_the_unit_well() {

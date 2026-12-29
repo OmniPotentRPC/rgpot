@@ -1,6 +1,7 @@
 // MIT License
 // Copyright 2023--present rgpot developers
 
+#include "rgpot/LongRange/Compensate.hpp"
 #include "rgpot/LongRange/CudaPath.hpp"
 #include "rgpot/LongRange/Dispersion.hpp"
 #include "rgpot/LongRange/FastD3.hpp"
@@ -15,6 +16,7 @@
 #include <algorithm>
 #include <chrono>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <functional>
 #include <iomanip>
@@ -24,6 +26,7 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <vector>
 
@@ -231,7 +234,7 @@ void check_periodic_dispersion_self_images(DispersionKind kind, const char *name
   std::vector<double> pos = {0.4, 0.5, 0.6, 1.6, 0.7, 0.8};
   const std::vector<int> z = {6, 8};
   DispersionPot pot(cfg);
-  const Eval cell = run(pot, pos, z, box);
+  const Eval cell = run(pot, pos, z, box, check_stress);
   std::cout << "CASE " << name << "_periodic_self_images " << cell.energy << '\n';
 
   constexpr int repeat = 3;
@@ -2318,7 +2321,13 @@ void test_cuda_and_periodic_mbd() {
     run(pot, one, z1, nullptr);
     std::vector<double> same = {0, 0, 0, 0, 0, 0};
     std::vector<int> z2 = {6, 6};
-    run(pot, same, z2, nullptr);
+    threw = false;
+    try {
+      run(pot, same, z2, nullptr);
+    } catch (const std::domain_error &) {
+      threw = true;
+    }
+    check(threw, "NLH refuses two atoms on one point");
   }
   {
     mcfg.mbd_gamma = true;
@@ -2511,6 +2520,200 @@ void test_capped_phase_team() {
   rgpot::lr::caller_team() = 1;
 }
 
+// Real space beside the mesh, on a system that moves between two calls. The
+// second geometry misses the cached stencils, so its charges are spread on a
+// mesh that the first call has used.
+void test_beside_moving_atoms() {
+  constexpr int n = 64;
+  const double side = 11.28;
+  const double box[9] = {side, 0, 0, 0.4, side, 0, -0.3, 0.2, side};
+  std::vector<int> z(n);
+  std::vector<double> q(n);
+  auto geometry = [&](double shift) {
+    std::vector<double> pos(3 * n);
+    for (int i = 0; i < n; ++i) {
+      const int cell[3] = {i % 4, i / 4 % 4, i / 16};
+      const bool cation = (cell[0] + cell[1] + cell[2]) % 2 == 0;
+      z[i] = cation ? 11 : 17;
+      q[i] = cation ? 1.0 : -1.0;
+      for (int c = 0; c < 3; ++c) {
+        pos[3 * i + c] = cell[c] * side / 4.0 + shift * std::sin(1.7 * i + c);
+      }
+    }
+    return pos;
+  };
+  const std::vector<double> first = geometry(0.10);
+  const std::vector<double> second = geometry(0.15);
+  CoulombConfig cfg;
+  cfg.method = CoulombMethod::SPME;
+  cfg.cutoff = 5.0;
+  cfg.alpha = 0.6;
+  cfg.grid[0] = cfg.grid[1] = cfg.grid[2] = 25;
+  cfg.spline_order = 5;
+  cfg.stress = false;
+  auto second_result = [&](int team) {
+#ifdef _OPENMP
+    omp_set_dynamic(0);
+    omp_set_num_threads(team);
+#endif
+    rgpot::lr::caller_team() = team;
+    CoulombPot pot(cfg, std::make_shared<FixedCharges>(q, 0.0));
+    run(pot, first, z, box);
+    return run(pot, second, z, box);
+  };
+  const Eval one = second_result(1);
+  const Eval beside = second_result(8);
+  rgpot::lr::caller_team() = 1;
+  check(rgpot::lr::pme_trace().real_team == 4,
+        "eight threads run real space beside the mesh");
+  check_close(beside.energy, one.energy, 1e-9 * std::abs(one.energy),
+              "atoms that moved get the energy of one thread");
+  double worst = 0.0;
+  for (std::size_t i = 0; i < one.f.size(); ++i) {
+    worst = std::max(worst, std::abs(beside.f[i] - one.f[i]));
+  }
+  check(worst <= 1e-5, "atoms that moved get the forces of one thread");
+
+  CoulombConfig sum = cfg;
+  sum.method = CoulombMethod::Ewald;
+  sum.kmax = 12;
+  CoulombPot ewald(sum, std::make_shared<FixedCharges>(q, 0.0));
+  check_close(beside.energy, run(ewald, second, z, box).energy, 1e-2,
+              "atoms that moved get the energy of the Ewald sum");
+}
+
+// Two meshes that differ only in the spline order, one after the other. The
+// reciprocal factor divides by the spline's Fourier weight, so one order
+// cannot use the factor that another one left behind.
+void test_spline_orders_in_turn() {
+  const double box[9] = {10, 0, 0, 0, 10, 0, 0, 0, 10};
+  const std::vector<double> pos = {1.1, 1.2, 1.3, 3.4, 2.2, 1.9,
+                                   6.3, 7.1, 5.2, 8.4, 8.0, 7.7};
+  const std::vector<int> z = {11, 17, 11, 17};
+  const std::vector<double> q = {1.0, -1.0, 1.0, -1.0};
+#ifdef _OPENMP
+  omp_set_dynamic(0);
+  omp_set_num_threads(1);
+#endif
+  rgpot::lr::caller_team() = 1;
+  CoulombConfig cfg;
+  cfg.cutoff = 4.5;
+  cfg.alpha = 0.7;
+  cfg.stress = false;
+  cfg.kmax = 14;
+  CoulombPot ewald(cfg, std::make_shared<FixedCharges>(q, 0.0));
+  const double want = run(ewald, pos, z, box).energy;
+  cfg.method = CoulombMethod::SPME;
+  cfg.grid[0] = cfg.grid[1] = cfg.grid[2] = 32;
+  for (const int order : {8, 5, 6, 5, 8}) {
+    cfg.spline_order = order;
+    CoulombPot mesh(cfg, std::make_shared<FixedCharges>(q, 0.0));
+    check_close(run(mesh, pos, z, box).energy, want, 2e-3,
+                "each spline order gets the energy of the Ewald sum");
+  }
+}
+
+// Threads that each own a potential and a geometry, all calling at once. Every
+// call must return the bits that the same call returns alone.
+void test_threads_with_own_potential() {
+  constexpr int n = 64;
+  constexpr int callers = 4;
+  const double side = 11.28;
+  const double box[9] = {side, 0, 0, 0.4, side, 0, -0.3, 0.2, side};
+  std::vector<int> z(n);
+  std::vector<double> q(n);
+  std::vector<std::vector<double>> pos(callers, std::vector<double>(3 * n));
+  for (int i = 0; i < n; ++i) {
+    const int cell[3] = {i % 4, i / 4 % 4, i / 16};
+    const bool cation = (cell[0] + cell[1] + cell[2]) % 2 == 0;
+    z[i] = cation ? 11 : 17;
+    q[i] = cation ? 1.0 : -1.0;
+    for (int w = 0; w < callers; ++w) {
+      for (int c = 0; c < 3; ++c) {
+        pos[w][3 * i + c] =
+            cell[c] * side / 4.0 + 0.05 * (w + 1) * std::sin(1.7 * i + c);
+      }
+    }
+  }
+  rgpot::lr::caller_team() = 1;
+  auto one_thread = [] {
+#ifdef _OPENMP
+    omp_set_dynamic(0);
+    omp_set_num_threads(1);
+#endif
+  };
+  one_thread();
+  for (const CoulombMethod method :
+       {CoulombMethod::Ewald, CoulombMethod::SPME, CoulombMethod::DSF}) {
+    for (const bool stress : {false, true}) {
+      CoulombConfig cfg;
+      cfg.method = method;
+      cfg.cutoff = 5.0;
+      cfg.alpha = 0.5;
+      cfg.kmax = 4;
+      cfg.grid[0] = cfg.grid[1] = cfg.grid[2] = 20;
+      cfg.spline_order = 5;
+      cfg.stress = stress;
+      std::vector<Eval> alone;
+      for (int w = 0; w < callers; ++w) {
+        CoulombPot pot(cfg, std::make_shared<FixedCharges>(q, 0.0));
+        alone.push_back(run(pot, pos[w], z, box));
+      }
+      std::atomic<int> ready{0};
+      std::atomic<int> wrong{0};
+      std::vector<std::thread> team;
+      for (int w = 0; w < callers; ++w) {
+        team.emplace_back([&, w] {
+          one_thread();
+          CoulombPot pot(cfg, std::make_shared<FixedCharges>(q, 0.0));
+          ++ready;
+          while (ready.load() < callers) {
+          }
+          for (int call = 0; call < 20; ++call) {
+            const Eval got = run(pot, pos[w], z, box);
+            if (got.energy != alone[w].energy || got.f != alone[w].f) {
+              ++wrong;
+            }
+          }
+        });
+      }
+      for (std::thread &t : team) {
+        t.join();
+      }
+      check(wrong.load() == 0,
+            "threads with their own potentials get the results of one thread");
+    }
+  }
+}
+
+// Doubles near 1e16 are 2 apart, so a plain sum drops each unit term and
+// only the compensation carries it. The terms are read through volatile
+// objects, so the compiler cannot fold the sums.
+void test_compensated_sum() {
+  const volatile double large = 1.0e16;
+  const volatile double unit = 1.0;
+  rgpot::lr::Neumaier whole;
+  whole.add(large);
+  for (int i = 0; i < 1000; ++i) {
+    whole.add(unit);
+  }
+  whole.add(-large);
+  check(whole.total() == 1000.0,
+        "a compensated sum keeps the terms below its spacing");
+
+  rgpot::lr::Neumaier first;
+  rgpot::lr::Neumaier second;
+  first.add(large);
+  second.add(-large);
+  for (int i = 0; i < 500; ++i) {
+    first.add(unit);
+    second.add(unit);
+  }
+  first.add(second);
+  check(first.total() == 1000.0,
+        "merging two partial sums keeps both compensations");
+}
+
 // Paths the ladder does not take: a spline order other than 5, a team that
 // has to grow, a non-finite coordinate, and a D4 system past the dense
 // cutoff so the conjugate gradient runs.
@@ -2650,6 +2853,7 @@ int main() {
   omp_set_num_threads(1);
 #endif
   try {
+    test_compensated_sum();
     test_lists();
     test_duallist_skin_sequences();
     test_list_edges();
@@ -2668,6 +2872,9 @@ int main() {
     test_worker_cap();
     test_edge_paths();
     test_capped_phase_team();
+    test_beside_moving_atoms();
+    test_spline_orders_in_turn();
+    test_threads_with_own_potential();
   } catch (const std::exception &ex) {
     std::cerr << "FAIL exception " << ex.what() << '\n';
     return 1;

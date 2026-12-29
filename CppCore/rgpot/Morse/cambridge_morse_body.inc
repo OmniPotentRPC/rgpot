@@ -28,7 +28,7 @@
         continue;
       }
       r = sqrt(r2);
-      a = exp(rho * (1.0 - r));
+      a = rgpot_pair_morse_exp(rho * (1.0 - r));
       e += a * (a - 2.0);
       coef = 2.0 * rho * (a - a * a) / r;
       gradient[base_i] = fma(coef, d0, gradient[base_i]);

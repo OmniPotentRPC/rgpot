@@ -146,7 +146,7 @@ rgpot_test_set_feature(rustc RGPOT_RUSTC)
 rgpot_test_set_feature(tsan RGPOT_TEST_TSAN)
 rgpot_test_set_feature(isa_variants RGPOT_ISA_SPECS AND NOT RGPOT_RPC_CLIENT_ONLY)
 rgpot_test_set_feature(toplevel RGPOT_IS_TOP_LEVEL)
-foreach(feature water xtb tblite dftd3 dftd4 xckernel long_range expr
+foreach(feature water xtb dxtb tblite dftd3 dftd4 xckernel long_range expr
                 metatomic skala rust_core so_exports probe)
   set(RGPOT_TEST_FEATURE_${feature} FALSE)
 endforeach()
@@ -184,7 +184,7 @@ if(RGPOT_RPC_CLIENT_ONLY)
   endif()
 else()
   list(APPEND _rgpot_test_definitions RGPOT_HAS_FORTRAN_POTS)
-  set(_rgpot_test_libs rgpot::rgpot rgpot_vesin Threads::Threads ${CMAKE_DL_LIBS})
+  set(_rgpot_test_libs rgpot::rgpot Threads::Threads ${CMAKE_DL_LIBS})
   # The library links OpenMP privately. Tests branch on _OPENMP to know how
   # many threads it can use.
   if(OpenMP_CXX_FOUND)
@@ -229,8 +229,6 @@ endif()
 target_link_libraries(rgpot_exact_fma INTERFACE rgpot_minimage)
 add_library(rgpot_halfshell STATIC
   CppCore/rgpot/Slices.cc
-  CppCore/rgpot/nlist/HalfShell.cc
-  CppCore/rgpot/nlist/HalfShellWalk.cc
   CppCore/rgpot/nlist/LinkcellClient.cc
   CppCore/rgpot/nlist/MinimageClient.cc
   CppCore/rgpot/nlist/MinimageWrap.cc
@@ -243,21 +241,27 @@ target_link_libraries(rgpot_halfshell PUBLIC ${CMAKE_DL_LIBS})
 set_source_files_properties(CppCore/rgpot/Slices.cc
   PROPERTIES COMPILE_OPTIONS "${_rgpot_fp_contract_off}")
 # A full build sets the same flag on these files from the top-level
-# unfused list. A client-only build never reaches that list, so set it
-# here when it is still missing. Appending when it is already set would
-# pass the flag twice.
+# unfused list. A client-only build never reaches that list, so append
+# whichever elements of the contraction-off list are still missing.
+# Another per-source option stays. Appending an element that is already
+# present would pass it twice: on clang-cl the list has two elements,
+# and a source already carrying only one of them must not get that one
+# a second time. A lone /fp:precise still gets the missing driver flag,
+# since it leaves contraction on by itself.
 foreach(_src IN ITEMS
-    CppCore/rgpot/nlist/HalfShell.cc
-    CppCore/rgpot/nlist/HalfShellWalk.cc
     CppCore/rgpot/nlist/LinkcellClient.cc
     CppCore/rgpot/nlist/MinimageClient.cc
     CppCore/rgpot/nlist/MinimageWrap.cc
     CppCore/rgpot/nlist/NeighbourList.cc
     CppCore/rgpot/nlist/Neighbours.cc)
   get_source_file_property(_rgpot_have "${_src}" COMPILE_OPTIONS)
-  if(_rgpot_have STREQUAL "NOTFOUND")
+  set(_rgpot_missing ${_rgpot_fp_contract_off})
+  if(NOT _rgpot_have STREQUAL "NOTFOUND")
+    list(REMOVE_ITEM _rgpot_missing ${_rgpot_have})
+  endif()
+  if(_rgpot_missing)
     set_property(SOURCE "${_src}" APPEND PROPERTY COMPILE_OPTIONS
-                 ${_rgpot_fp_contract_off})
+                 ${_rgpot_missing})
   endif()
 endforeach()
 target_link_libraries(rgpot_halfshell PUBLIC Threads::Threads)
@@ -335,7 +339,10 @@ foreach(test IN LISTS _rgpot_units)
       set_target_properties(${_exe} PROPERTIES ENABLE_EXPORTS ON)
     endif()
   endif()
-  if(test STREQUAL "PotservBuckinghamTest")
+  if(test MATCHES "^(Linkcell|Minimage)LoaderTest$")
+    target_compile_definitions(${_exe} PRIVATE ${_rgpot_loader_definitions})
+  endif()
+  if(test MATCHES "^Potserv")
     add_dependencies(${_exe} potserv)
     rgpot_add_test("${test}" COMMAND ${_exe} ${_args}
                    ENVIRONMENT "RGPOT_POTSERV=$<TARGET_FILE:potserv>")
@@ -361,18 +368,16 @@ if(MINGW AND TARGET cxx20_string_test)
     "${_rgpot_cxx20_guard}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
   target_sources(cxx20_string_test PRIVATE "${_rgpot_cxx20_guard}")
 endif()
-if(TARGET potserv_buckingham_test AND TARGET potserv)
-  add_dependencies(potserv_buckingham_test potserv)
-endif()
-# FastNlistTest calls rgpot_water_h_force and rgpot_water_h_image directly, and
-# a shared librgpot hides the Fortran kernel archive behind --exclude-libs.
+# FastNlistTest calls rgpot_water_h_force directly, and a shared librgpot hides
+# the Fortran kernel archive behind --exclude-libs.
 if(TARGET fast_nlist_test AND TARGET rgpot_fortran_kernels)
   target_link_libraries(fast_nlist_test PRIVATE rgpot_fortran_kernels)
 endif()
 # MorsePotTest and SuttonChenPotTest call private workspace snapshot hooks that
 # carry hidden visibility so shared librgpot does not export detail symbols.
 if(TARGET morse_pot_test AND BUILD_SHARED_LIBS)
-  target_sources(morse_pot_test PRIVATE CppCore/rgpot/Morse/MorsePot.cc)
+  target_sources(morse_pot_test PRIVATE CppCore/rgpot/Morse/MorsePot.cc
+                 CppCore/rgpot/Morse/MorseImages.cc)
 endif()
 if(TARGET sutton_chen_pot_test AND BUILD_SHARED_LIBS)
   target_sources(sutton_chen_pot_test PRIVATE
@@ -395,6 +400,10 @@ foreach(test IN LISTS _rgpot_fortran)
   list(GET _args 1 _source)
   add_executable(${_exe} CppCore/rgpot/fortran/${_source})
   target_link_libraries(${_exe} PRIVATE rgpot_fortran_kernels)
+  rgpot_registry_field("${test}" unfused _unfused)
+  if(_unfused)
+    target_compile_options(${_exe} PRIVATE ${RGPOT_FORTRAN_FP_CONTRACT_OFF})
+  endif()
   rgpot_add_test("${test}" COMMAND ${_exe})
 endforeach()
 
@@ -695,12 +704,13 @@ foreach(case exact_fma_eq:ExactFmaEq exp_fixed_eq:ExpFixedEq
   target_link_libraries(${_exe} PRIVATE rgpot_exact_fma rgpot_minimage)
   rgpot_add_test(${_test} COMMAND ${_exe})
 endforeach()
+target_include_directories(eam_exp_eq PRIVATE "${_scalar_dir}")
 rgpot_test_executable(fma_path_eq CppCore/tests/fma_path_eq.cc)
 target_compile_options(fma_path_eq PRIVATE ${_rgpot_fp_contract_off})
 rgpot_add_test(FmaPathEq COMMAND fma_path_eq)
 add_executable(simd_env CppCore/tests/simd_env.cc)
 target_include_directories(simd_env PRIVATE CppCore include)
-target_link_libraries(simd_env PRIVATE rgpot::rgpot rgpot_vesin)
+target_link_libraries(simd_env PRIVATE rgpot::rgpot)
 set_target_properties(simd_env PROPERTIES LINKER_LANGUAGE CXX)
 rgpot_add_test(simd-env-scalar COMMAND simd_env known scalar)
 rgpot_add_test(simd-env-unknown COMMAND simd_env unknown)
@@ -856,6 +866,35 @@ rgpot_test_executable(mopac_abi_gate_test CppCore/tests/MOPACAbiGateTest.cc)
 rgpot_add_test(MOPACAbiGateTest COMMAND mopac_abi_gate_test
                ENVIRONMENT ${_rgpot_mopacc_gate_env})
 
+# GPRPot over a stand-in for libgpridge, and over gpridge itself where
+# GPRIDGE_LIBRARY or the dynamic linker names one. One thread keeps the sums
+# of two fits in the same order.
+if(NOT WIN32)
+  set(_rgpot_gpridge_env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1)
+  # suffix:definitions; see CppCore/tests/gpridge_fake_library.cc.
+  foreach(_fake IN ITEMS
+          ":"
+          "_MAJOR2:GPRIDGE_FAKE_ABI_MAJOR=2,GPRIDGE_FAKE_ABI_MINOR=0"
+          "_MINOR12:GPRIDGE_FAKE_ABI_MINOR=12"
+          "_LACKING:GPRIDGE_FAKE_LACKS_ACTION"
+          "_OTHER:GPRIDGE_FAKE_EMPTY")
+    string(REGEX REPLACE ":.*" "" _fake_name "${_fake}")
+    string(REGEX REPLACE "^[^:]*:" "" _fake_defines "${_fake}")
+    string(REPLACE "," ";" _fake_defines "${_fake_defines}")
+    string(TOLOWER "gpridge_fake${_fake_name}" _fake_target)
+    add_library(${_fake_target} SHARED CppCore/tests/gpridge_fake_library.cc)
+    target_include_directories(${_fake_target} PRIVATE third_party/gpridge)
+    target_compile_definitions(${_fake_target} PRIVATE ${_fake_defines})
+    list(APPEND _rgpot_gpridge_env
+         "RGPOT_GPRIDGE_FAKE${_fake_name}=$<TARGET_FILE:${_fake_target}>")
+  endforeach()
+  rgpot_test_executable(gpr_pot_test CppCore/tests/GPRPotTest.cc
+                        CppCore/tests/GPRPotGpridgeTest.cc)
+  target_include_directories(gpr_pot_test PRIVATE third_party/gpridge)
+  rgpot_add_test(GPRPotTest COMMAND gpr_pot_test
+                 ENVIRONMENT ${_rgpot_gpridge_env})
+endif()
+
 # Each frontend's C ABI against its no-op stub.
 set(_rgpot_abi_stubs mopac:MOPACPot)
 if(RGPOT_WITH_RPC)
@@ -914,6 +953,13 @@ foreach(engine cpmdc_fake_engine cpmdc_gradient_engine)
   target_include_directories(${engine} PRIVATE CppCore include CppCore/rgpot/CPMDPot)
 endforeach()
 set(_rgpot_cpmdc_env "RGPOT_CPMD_ENGINE=$<TARGET_FILE:cpmdc_fake_engine>")
+rgpot_test_executable(frontend_consumer_test
+                      CppCore/tests/FrontendConsumerTest.cc)
+# Meson passes the contraction flag through rgpot_dep. This file is not
+# a library source, so CMake has to set the same flag on the executable.
+target_compile_options(frontend_consumer_test PRIVATE ${_rgpot_fp_contract_off})
+rgpot_add_test(FrontendConsumerTest COMMAND frontend_consumer_test
+               ENVIRONMENT ${_rgpot_nwchemc_env} ${_rgpot_cpmdc_env})
 rgpot_test_executable(cpmd_pot_gradient_stress_test
                       CppCore/tests/CPMDPotGradientStressTest.cc)
 rgpot_add_test(CPMDPotGradientStressTest COMMAND cpmd_pot_gradient_stress_test
@@ -926,6 +972,31 @@ rgpot_test_executable(cpmd_pot_message_abi_test
                       CppCore/tests/CPMDPotMessageAbiTest.cc)
 rgpot_add_test(CPMDPotMessageAbiTest COMMAND cpmd_pot_message_abi_test
                ENVIRONMENT ${_rgpot_cpmdc_env})
+
+# MATCH, MISMATCH, ABSENT: the generation the fake reports.
+set(_rgpot_cpmdc_gate_env)
+set(_rgpot_nwchemc_gate_env)
+foreach(_mode IN ITEMS MATCH MISMATCH ABSENT)
+  string(TOLOWER "cpmdc_gate_${_mode}" _cpmd_gate)
+  add_library(${_cpmd_gate} SHARED CppCore/tests/cpmdc_abi_gate_engine.c)
+  target_include_directories(${_cpmd_gate} PRIVATE CppCore/rgpot/CPMDPot)
+  target_compile_definitions(${_cpmd_gate} PRIVATE GATE_ABI_${_mode})
+  list(APPEND _rgpot_cpmdc_gate_env
+       "RGPOT_CPMDC_GATE_${_mode}=$<TARGET_FILE:${_cpmd_gate}>")
+  string(TOLOWER "nwchemc_gate_${_mode}" _nwchem_gate)
+  add_library(${_nwchem_gate} SHARED CppCore/tests/nwchemc_abi_gate_engine.c)
+  target_include_directories(${_nwchem_gate} PRIVATE CppCore/rgpot/NWChemPot)
+  target_compile_definitions(${_nwchem_gate} PRIVATE GATE_ABI_${_mode})
+  list(APPEND _rgpot_nwchemc_gate_env
+       "RGPOT_NWCHEMC_GATE_${_mode}=$<TARGET_FILE:${_nwchem_gate}>")
+endforeach()
+rgpot_test_executable(cpmd_abi_gate_test CppCore/tests/CPMDAbiGateTest.cc)
+rgpot_add_test(CPMDAbiGateTest COMMAND cpmd_abi_gate_test
+               ENVIRONMENT ${_rgpot_cpmdc_gate_env})
+rgpot_test_executable(nwchem_abi_gate_test CppCore/tests/NWChemAbiGateTest.cc)
+rgpot_add_test(NWChemAbiGateTest COMMAND nwchem_abi_gate_test
+               ENVIRONMENT ${_rgpot_nwchemc_gate_env})
+
 if(NOT WIN32)
   add_library(qmcpackc_fake_engine SHARED CppCore/tests/qmcpackc_fake_engine.cc)
   target_compile_definitions(qmcpackc_fake_engine
@@ -935,13 +1006,42 @@ if(NOT WIN32)
   rgpot_test_executable(qmc_pot_test CppCore/tests/QMCPotTest.cc)
   rgpot_add_test(QMCPotTest COMMAND qmc_pot_test
     ENVIRONMENT "RGPOT_QMCPACKC_ENGINE=$<TARGET_FILE:qmcpackc_fake_engine>")
+
+  # The gpr arm of a PotentialConfig over the stand-in of GPRPotTest.
+  rgpot_test_executable(gpr_arm_test CppCore/tests/GprArmTest.cc)
+  rgpot_add_test(GprArmTest COMMAND gpr_arm_test
+                 ENVIRONMENT ${_rgpot_gpridge_env})
+  # The same arm through the RPC server.
+  rgpot_test_executable(potserv_gpr_test CppCore/tests/PotservGprTest.cc)
+  add_dependencies(potserv_gpr_test potserv)
+  rgpot_add_test(PotservGprTest COMMAND potserv_gpr_test
+                 ENVIRONMENT ${_rgpot_gpridge_env}
+                             "RGPOT_POTSERV=$<TARGET_FILE:potserv>")
+  # The message of an engine at a client of potserv.
+  rgpot_test_executable(potserv_engine_message_test
+                        CppCore/tests/PotservEngineMessageTest.cc)
+  target_link_libraries(potserv_engine_message_test PRIVATE rgpot_client_bridge)
+  add_dependencies(potserv_engine_message_test potserv)
+  rgpot_add_test(PotservEngineMessageTest COMMAND potserv_engine_message_test
+                 ENVIRONMENT ${_rgpot_nwchemc_env}
+                             "RGPOT_POTSERV=$<TARGET_FILE:potserv>")
 endif()
 rgpot_test_executable(profile_loader_test CppCore/tests/ProfileLoaderTest.cc)
 rgpot_add_test(ProfileLoaderTest COMMAND profile_loader_test
                ENVIRONMENT ${_rgpot_cpmdc_env})
 
+# EnginePot over an engine that learns from its calls.
+if(NOT WIN32)
+  add_library(learning_engine_fake SHARED CppCore/tests/learning_engine_fake.c)
+  target_include_directories(learning_engine_fake PRIVATE CppCore)
+  target_compile_definitions(learning_engine_fake PRIVATE RGPOT_ENGINE_BUILD)
+  rgpot_test_executable(learning_engine_test CppCore/tests/LearningEngineTest.cc)
+  rgpot_add_test(LearningEngineTest COMMAND learning_engine_test
+    ENVIRONMENT "RGPOT_LEARNING_ENGINE=$<TARGET_FILE:learning_engine_fake>")
+endif()
+
 foreach(engine lammpc_fake_engine lammpc_fake_engine_nostress
-               lammpc_fake_engine_abi2)
+               lammpc_fake_engine_protocol2)
   add_library(${engine} SHARED CppCore/tests/lammpc_fake_engine.cc)
   target_compile_definitions(${engine} PRIVATE ${_rgpot_build_identity})
   target_link_libraries(${engine} PRIVATE ptlrpc)
@@ -949,8 +1049,22 @@ foreach(engine lammpc_fake_engine lammpc_fake_engine_nostress
 endforeach()
 target_compile_definitions(lammpc_fake_engine_nostress
                            PRIVATE LAMMPC_FAKE_NO_STRESS)
-target_compile_definitions(lammpc_fake_engine_abi2
-                           PRIVATE LAMMPC_FAKE_BRIDGE_ABI_MAJOR=2)
+target_compile_definitions(lammpc_fake_engine_protocol2
+                           PRIVATE LAMMPC_FAKE_PROTOCOL_MAJOR=2)
+# What every frontend does with a message on a successful result.
+if(NOT WIN32)
+  add_library(orcac_fake_engine SHARED CppCore/tests/orcac_fake_engine.c)
+  target_include_directories(orcac_fake_engine PRIVATE CppCore)
+  rgpot_test_executable(engine_note_test CppCore/tests/EngineNoteTest.cc)
+  rgpot_add_test(EngineNoteTest COMMAND engine_note_test ENVIRONMENT
+    "RGPOT_NOTE_MOPACC=$<TARGET_FILE:mopacc_fake_engine>"
+    "RGPOT_NWCHEM_ENGINE=$<TARGET_FILE:nwchemc_fake_engine>"
+    "RGPOT_NOTE_CPMDC=$<TARGET_FILE:cpmdc_fake_engine>"
+    "RGPOT_NOTE_CPMDC_GRADIENT=$<TARGET_FILE:cpmdc_gradient_engine>"
+    "RGPOT_ORCAC_ENGINE=$<TARGET_FILE:orcac_fake_engine>"
+    "RGPOT_LAMMPC_ENGINE=$<TARGET_FILE:lammpc_fake_engine>"
+    "RGPOT_QMCPACKC_ENGINE=$<TARGET_FILE:qmcpackc_fake_engine>")
+endif()
 foreach(engine lammps_legacy_engine_a lammps_legacy_engine_b)
   add_library(${engine} SHARED CppCore/tests/external_refcount_engine.c)
   target_include_directories(${engine} PRIVATE "${RGPOT_TEST_ROOT}/CppCore")
@@ -970,7 +1084,7 @@ rgpot_add_test(LammpcPotTest COMMAND lammpc_pot_test
     "RGPOT_LAMMPS_LEGACY_ENGINE_B=$<TARGET_FILE:lammps_legacy_engine_b>"
     "RGPOT_LAMMPC_ENGINE=$<TARGET_FILE:lammpc_fake_engine>"
     "RGPOT_LAMMPC_NOSTRESS_ENGINE=$<TARGET_FILE:lammpc_fake_engine_nostress>"
-    "RGPOT_LAMMPC_ABI2_ENGINE=$<TARGET_FILE:lammpc_fake_engine_abi2>")
+    "RGPOT_LAMMPC_PROTOCOL2_ENGINE=$<TARGET_FILE:lammpc_fake_engine_protocol2>")
 
 # CP2K over a fake engine, and over libcp2k through the shim.
 if(RGPOT_WITH_CP2K)

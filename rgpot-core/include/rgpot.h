@@ -22,9 +22,9 @@ typedef struct DLManagedTensorVersioned DLManagedTensorVersioned;
 #endif
 
 /* [[[cog import rgpot_version as v; cog.outl(v.header_macros())]]] */
-#define RGPOT_VERSION "3.9.0"
-#define RGPOT_VERSION_MAJOR 3
-#define RGPOT_VERSION_MINOR 9
+#define RGPOT_VERSION "4.1.0"
+#define RGPOT_VERSION_MAJOR 4
+#define RGPOT_VERSION_MINOR 1
 #define RGPOT_VERSION_PATCH 0
 /* [[[end]]] */
 
@@ -63,12 +63,16 @@ typedef struct DLManagedTensorVersioned DLManagedTensorVersioned;
 /**
  * ABI minor of this build.
  */
-#define RGPOT_ABI_VERSION_MINOR 11
+#define RGPOT_ABI_VERSION_MINOR 14
 
 /**
  * Layout revision of this build.
+ *
+ * Revision 2 is the eindir-core 0.8.1 objective. `eindir_objective_t` appends
+ * `descriptor`, so `rgpot_potential_t` is larger and every field after `base`
+ * moved.
  */
-#define RGPOT_ABI_LAYOUT_REVISION 1
+#define RGPOT_ABI_LAYOUT_REVISION 2
 
 #if defined(RGPOT_HAS_SCHEMA)
 /**
@@ -110,7 +114,7 @@ typedef struct DLManagedTensorVersioned DLManagedTensorVersioned;
 /**
  * The ABI minor this loader advertises, `RGPOT_ENGINE_ABI_MINOR` of the header.
  */
-#define ENGINE_ABI_MINOR 11
+#define ENGINE_ABI_MINOR 14
 
 /**
  * The struct layout revision this loader expects,
@@ -143,6 +147,29 @@ typedef struct DLManagedTensorVersioned DLManagedTensorVersioned;
  * The first ABI minor that defines `rgpot_engine_unload_policy`.
  */
 #define ENGINE_UNLOAD_POLICY_MINOR 7
+
+/**
+ * The first ABI minor that defines `rgpot_engine_last_eval_flags`,
+ * `rgpot_engine_set_scc_rescue` and `rgpot_engine_source_revision`.
+ */
+#define ENGINE_EVAL_FLAGS_MINOR 14
+
+/**
+ * `RGPOT_ENGINE_EVAL_SCC_RESCUED`: the SCC converged only after the
+ * engine's smeared-occupation rescue.
+ */
+#define ENGINE_EVAL_SCC_RESCUED 1
+
+/**
+ * `RGPOT_ENGINE_EVAL_SCC_RETRIED`: the first SCC attempt failed and a
+ * second one from the engine's own guess converged.
+ */
+#define ENGINE_EVAL_SCC_RETRIED 2
+
+/**
+ * `RGPOT_ENGINE_EVAL_CACHED`: the attached result cache served the answer.
+ */
+#define ENGINE_EVAL_CACHED 4
 
 /**
  * Magic number of `RgpotCoupledWellConfigV1` and `RgpotCoupledWellConfigV2`.
@@ -349,7 +376,15 @@ typedef enum rgpot_status_t {
 
 #if defined(RGPOT_HAS_RPC)
 /**
- * RPC client that connects to a remote rgpot server.
+ * RPC client of a remote rgpot server.
+ *
+ * A connection is opened by the first call and serves the calls after it. A
+ * call that finds the connection closed, as after a restart of the server,
+ * opens a new one. A connection that breaks during a call fails that call.
+ *
+ * The server's capabilities are checked once on each connection.
+ *
+ * Threads may share a client: calls that overlap use separate connections.
  */
 typedef struct RpcClient RpcClient;
 #endif
@@ -775,10 +810,10 @@ typedef struct rgpot_interval_t {
  *   `RGPOT_EAM_TABLE_SETFL` (`eam/alloy`), `RGPOT_EAM_TABLE_FINNIS_SINCLAIR`
  *   (`eam/fs`), or `RGPOT_EAM_TABLE_AUTO` to choose from the suffix of the
  *   file name (`.eam`, `.eam.alloy` or `.setfl`, `.eam.fs`).
- * - `periodic`: keep the nearest image of each partner. A calculation then
- *   needs a box whose face spacings all exceed twice the cutoff of the file,
- *   and is refused with `RGPOT_INVALID_PARAMETER` for a smaller one. With
- *   `false` the box is ignored and the atoms are a free cluster.
+ * - `periodic`: sum every image inside the cutoff, including an atom and a
+ *   lattice image of itself. A cell with no volume is refused with
+ *   `RGPOT_INVALID_PARAMETER`. With `false` the box is ignored and the atoms
+ *   are a free cluster.
  *
  * Returns a heap-allocated `rgpot_potential_t*`, or `NULL` on failure with
  * the reason in `rgpot_last_error`: a NULL or empty `path`, an unknown
@@ -1192,6 +1227,23 @@ enum rgpot_status_t rgpot_potential_set_stress_callback(
 int32_t rgpot_potential_supports_stress(const struct rgpot_potential_t *pot);
 
 /**
+ * Declare with a nonzero `neutral` that the potential of `pot` has no charge
+ * or spin setting, or take that back with zero.
+ *
+ * The RPC server then answers a request that names charge 0 or multiplicity 1.
+ * Without the declaration it refuses every request that names a charge or
+ * a multiplicity, because the callback never sees either.
+ *
+ * # Safety
+ *
+ * `pot` must be NULL or a live handle. A NULL `pot` returns
+ * `RGPOT_INVALID_PARAMETER`.
+ */
+enum rgpot_status_t
+rgpot_potential_set_neutral(const struct rgpot_potential_t *pot,
+                            int32_t neutral);
+
+/**
  * Build a zeroed stress block with `struct_size` set for this build.
  */
 struct rgpot_stress_out_t rgpot_stress_out_create(void);
@@ -1289,9 +1341,10 @@ struct rgpot_force_out_t rgpot_force_out_create(void);
 
 #if (defined(RGPOT_HAS_RPC) && defined(RGPOT_HAS_RPC))
 /**
- * Create a new RPC client connected to `host:port`.
+ * Create a new RPC client of the server at `host:port`.
  *
- * Returns a heap-allocated handle, or `NULL` on failure.
+ * Returns a heap-allocated handle, or `NULL` on failure. The first
+ * calculation opens the connection.
  * The caller must eventually call `rgpot_rpc_client_free`.
  *
  * # Safety
@@ -1305,6 +1358,8 @@ rgpot_rpc_client_t *rgpot_rpc_client_new(const char *host, uint16_t port);
 #if (defined(RGPOT_HAS_RPC) && defined(RGPOT_HAS_RPC))
 /**
  * Perform a remote force/energy calculation.
+ *
+ * Several threads may use one client at the same time.
  *
  * Returns `RGPOT_SUCCESS` on success, or an error status code.
  *
@@ -1359,6 +1414,71 @@ enum rgpot_status_t
 rgpot_rpc_calculate_hvp(rgpot_rpc_client_t *client,
                         const struct rgpot_force_input_t *input,
                         const double *direction, double *product);
+#endif
+
+#if (defined(RGPOT_HAS_RPC) && defined(RGPOT_HAS_RPC))
+/**
+ * Calculate `n` geometries in one call.
+ *
+ * `outputs[i]` receives what `rgpot_rpc_calculate` returns for `inputs[i]`,
+ * and the geometries may differ in size. The requests go to the server
+ * without waiting for the replies before them, so many cheap calculations
+ * pay for one round trip. Any server that serves `rgpot_rpc_calculate`
+ * serves a batch.
+ *
+ * The batch succeeds as a whole: after an error, which names the first
+ * geometry that failed, counted from 0, no output is written. `n` may be 0.
+ *
+ * # Safety
+ *
+ * `client` must be null or a pointer from `rgpot_rpc_client_new`. `inputs`
+ * and `outputs` must be null or point at arrays of `n` structs, and the
+ * tensors of the inputs must stay valid for the call.
+ */
+enum rgpot_status_t
+rgpot_rpc_calculate_batch(rgpot_rpc_client_t *client,
+                          const struct rgpot_force_input_t *inputs,
+                          struct rgpot_force_out_t *outputs, uintptr_t n);
+#endif
+
+#if (defined(RGPOT_HAS_RPC) && defined(RGPOT_HAS_RPC))
+/**
+ * Compute `n` analytic Hessian-vector products in one call.
+ *
+ * `directions` holds one direction for each input, one after the other, and
+ * `products` receives the products in the same order. Give the same input
+ * several times for several directions at one geometry. The requests and the
+ * errors are those of `rgpot_rpc_calculate_batch`.
+ *
+ * # Safety
+ *
+ * `client` must be null or a pointer from `rgpot_rpc_client_new`. `inputs`
+ * must be null or point at `n` structs whose tensors stay valid for the
+ * call. `directions` and `products` must each be null or point to three
+ * doubles for every atom of all inputs together.
+ */
+enum rgpot_status_t rgpot_rpc_calculate_hvp_batch(
+    rgpot_rpc_client_t *client, const struct rgpot_force_input_t *inputs,
+    const double *directions, double *products, uintptr_t n);
+#endif
+
+#if (defined(RGPOT_HAS_RPC) && defined(RGPOT_HAS_RPC))
+/**
+ * What an engine library said with a result of the last `rgpot_rpc_*`
+ * calculation of this thread, such as that the result may belong to a
+ * higher state than the ground state.
+ *
+ * `geometry` counts the inputs of a batch from 0, and is 0 for a single
+ * calculation. The text has one line `<engine>: <message>` for each message.
+ * It is empty, never NULL, when the engine said nothing, when the server is
+ * too old to tell, after a calculation that failed and for a `geometry` out
+ * of range. The first time that a process gets a line it also goes to
+ * standard error.
+ *
+ * The pointer is valid until the next `rgpot_rpc_*` calculation of this
+ * thread. Never free it.
+ */
+const char *rgpot_rpc_engine_message(uintptr_t geometry);
 #endif
 
 #if (defined(RGPOT_HAS_RPC) && defined(RGPOT_HAS_RPC))
@@ -1560,7 +1680,8 @@ rgpot_potential_fused_error_kind(const struct rgpot_potential_t *pot);
  * - `user_data` / `free_fn`: opaque context for the rgpot callback.
  * - `n_atoms`, `atomic_numbers`, `box_matrix`: molecular context.
  * - `bounds_low`, `bounds_high`: f64 arrays of length `n_atoms * 3`
- *   (may be NULL; defaults to [-50, 50] per dimension).
+ *   (may be NULL; defaults to [-50, 50] per dimension). A value that is
+ *   not finite makes the function return null.
  *
  * The caller must eventually pass the returned pointer to
  * [`rgpot_potential_free`](crate::c_api::potential::rgpot_potential_free).
@@ -1766,6 +1887,11 @@ int32_t rgpot_abi_compatible(const struct rgpot_abi_stamp_t *stamp);
  * or whose `box` does not hold 9 values, fails without calling the
  * callback.  A successful callback whose forces tensor is not 3 doubles
  * per atom on the CPU also fails the request.
+ *
+ * The callback computes in Angstrom and eV.  A request that names other
+ * units in `lengthUnit` or `energyUnit` is converted on the way in and its
+ * answer on the way out; a unit the server cannot convert fails the request
+ * without calling the callback.
  *
  * # Safety
  * `pot` must be a valid pointer obtained from `rgpot_potential_new`.

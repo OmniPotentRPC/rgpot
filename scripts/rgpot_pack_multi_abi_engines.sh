@@ -96,7 +96,7 @@ build_one() {
     ln -sfn librgpot_metatomic_engine.so "$engdir/libmetatomic_engine.so"
     # RPATH for multi-ABI layout under rgpot/lib/torch-X.Y/
     peer='$ORIGIN/../../../'
-    rpath="\$ORIGIN:${peer}torch/lib:${peer}metatensor/lib:${peer}vesin/lib"
+    rpath="\$ORIGIN:${peer}torch/lib:${peer}metatensor/lib"
     rpath+=":${peer}metatensor_torch/torch-${maj}/lib"
     rpath+=":${peer}metatomic/torch/torch-${maj}/lib"
     rpath+=":${peer}metatensor/torch/torch-${maj}/lib"
@@ -123,7 +123,7 @@ if [[ -n "$PRIMARY" ]]; then
     ln -sfn librgpot_metatomic_engine.so \
       "$WORK/rgpot/lib/torch-$pmaj/libmetatomic_engine.so"
     peer='$ORIGIN/../../../'
-    rpath="\$ORIGIN:${peer}torch/lib:${peer}metatensor/lib:${peer}vesin/lib"
+    rpath="\$ORIGIN:${peer}torch/lib:${peer}metatensor/lib"
     rpath+=":${peer}metatensor_torch/torch-${pmaj}/lib"
     rpath+=":${peer}metatomic/torch/torch-${pmaj}/lib"
     rpath+=":${peer}metatensor/torch/torch-${pmaj}/lib"

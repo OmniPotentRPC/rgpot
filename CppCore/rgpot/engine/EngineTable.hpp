@@ -22,30 +22,34 @@
  *   handle is safe from any thread and calls on it are serialized.
  * - @c ProcessSerial: the adapter admits one call at a time in the process
  *   across all handles of the library.
- * Setting calls (threads, charge and spin) and destroy must not run
- * concurrently with a call on the same handle.
+ * Setting calls (threads, charge and spin, periodic axes, SCC rescue) and
+ * destroy must not run concurrently with a call on the same handle.
  */
 
+#include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "rgpot/Potential.hpp"
+#include "rgpot/engine/EngineError.hpp"
 #include "rgpot/SumPot/SumPot.hpp"
 
 namespace rgpot::engine {
 
-/// Thrown by a setting hook for a value the backend cannot take; the adapter
-/// returns 3 with the reason in last_error.
-struct Unsupported : std::runtime_error {
-  using std::runtime_error::runtime_error;
-};
-
 /// What a backend hands the adapter at create.
 struct Backend {
   std::unique_ptr<PotentialBase> pot;
+  /// Distance beyond which two atoms do not interact, in Angstrom. The adapter
+  /// sizes the cell along an open direction by it. 0 for a kernel that keeps
+  /// the nearest image and has no cutoff.
+  /// Empty when the range is not known, and open directions are then refused.
+  std::optional<double> range;
+  /// The kernel reflects the atoms in a plane through the origin.
+  bool mirror = false;
   /// File whose SHA-256 identifies the loaded model; empty when the backend
   /// has no model file.
   std::string model_path;
@@ -62,6 +66,12 @@ struct Backend {
   /// Empty when the backend is not a sum; otherwise the per-term record of
   /// its last force call (rgpot::SumPot::lastComponents).
   std::function<const std::vector<SumComponent> &()> components;
+  /// Empty when the backend has no SCC rescue to switch.
+  std::function<void(bool enabled)> set_scc_rescue;
+  /// Empty when the backend records no evaluation flags; otherwise the
+  /// rgpot::eval_flags bits of its last successful force. With the hook
+  /// set, force_batch evaluates one system at a time to read each one.
+  std::function<std::uint64_t()> last_eval_flags;
 };
 
 struct Created {
@@ -75,5 +85,9 @@ Created create(const void *config, std::size_t config_len);
 
 /// Defined by the engine library: short name of the backend ("uma", "lj").
 const char *backend_name();
+
+/// Defined by an engine library built with RGPOT_ENGINE_PROBES_RUNTIME, whose
+/// rgpot_engine_available returns this; every other library returns 1.
+bool available();
 
 } // namespace rgpot::engine

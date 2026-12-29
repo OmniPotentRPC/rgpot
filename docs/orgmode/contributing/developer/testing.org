@@ -70,9 +70,8 @@ It then passes both =compile_commands.json= files to =tools/check_fp_parity.py=,
 which fails when a source both build systems compile gets different contraction
 or fast-math flags from each.
 It also runs =tools/check_halfshell_fp_contract.py= on each file.
-That fails unless every halfshell source, including =NeighbourList.cc=,
-=Neighbours.cc= and =HalfShell.cc=, is compiled with the contraction-off flag
-exactly once.
+That fails unless every source of the =rgpot_halfshell= archive, =Neighbours.cc=
+among them, is compiled with the contraction-off flag exactly once.
 The contraction-off flag is =-ffp-contract=off=, or
 =/clang:-ffp-contract=off= on clang-cl. cl.exe takes =/fp:precise= or
 =/fp:strict= instead.
@@ -179,6 +178,12 @@ OMP_THREAD_LIMIT=1 meson test -C bbdir --print-errorlogs
 OMP_THREAD_LIMIT=2 meson test -C bbdir --print-errorlogs
 #+end_src
 
+=NeighbourLayerTest= folds every pair of a large skewed cell on four threads.
+On MSVC that fold is the software fused multiply-add, and the walk needs the
+cores those threads ask for.
+The registry gives the test =serial=, so it does not run beside the other long
+OpenMP tests.
+
 =BatchSpreadTest= requires the one-thread bits from a batch of 16 configurations
 of 4 atoms, for =StillingerWeberSi=, =TersoffSiC= and =LJPot=, at 1, 2 and 4
 threads.
@@ -234,6 +239,17 @@ Or directly:
 #+begin_src bash
 cargo nextest run --manifest-path rgpot-core/Cargo.toml
 cargo test --doc --manifest-path rgpot-core/Cargo.toml  # doc tests
+#+end_src
+
+The MDI round trip needs an MDI Library and the Python =mdi= package, so it is
+ignored by default.
+The =rust_tests= job runs it on Linux:
+
+#+attr_rgpot: syntax compiles the Rust crate
+#+begin_src bash
+uv run --no-project --python 3.12 --with pymdi==1.4.40 \
+  cargo nextest run -p rgpot-core --all-features \
+  --run-ignored only -E 'test(=mdi_tcp_round_trip)'
 #+end_src
 
 ** RPC Integration Tests
@@ -296,3 +312,31 @@ pixi run -e rpctest python tests/rpc_integ.py --server-bin ./bbdir/CppCore/potse
 See
 =CppCore/rgpot/CPMDPot/README.md=; the engine (=libcpmdc=) is built by the split [[https://github.com/OmniPotentRPC/cpmdc][cpmdc]]
 project, not by rgpot.
+
+** Link and runtime checks
+
+=.lychee.toml= skips the ORCA DOIs =10.1002/wcms.1606=, =10.1002/wcms.70019=,
+=10.1002/wcms.81= and =10.1063/5.0004608=.
+=doi.org= redirects each one to a Wiley or AIP page, and that page answers a
+non-browser client with 403.
+The Wine leftover check in =ci/gha/test_wine_wrapper.py= matches program names.
+A harness command that merely contains the letters =ping= is not a leftover.
+The suite runs once, on the first signal prologue.
+=tests/python/test_ase_contract.py= and =tests/python/test_qsc.py= ask the
+per-atom call for stress.
+On CPython 3.14 the parallel run can abort on a data race inside
+=clear_gen_frame= at =Python/ceval.c= line 1953, the write
+=frame->previous = NULL=, against =PyFrame_GetBack=, which reads that pointer.
+Both sides are CPython.
+=.github/workflows/py-tsan.yml= appends =race_top:clear_gen_frame= when the
+interpreter is 3.14.
+=race_top= matches a race whose top frame is that function.
+The suppression names =clear_gen_frame= only, so a race whose top frame is in
+rgpot is still reported.
+=tests/python/test_ase_orca_box.py= expects the padded open-box side.
+The ThreadSanitizer pytest step in =.github/workflows/py-tsan.yml= runs the exit
+trap that was already set after it removes its temporary directory.
+=ci/gha/wine_wrapper.sh= unloads =winedbg=, so a Wine page fault ends the test
+instead of holding it until the timeout.
+The lazy-connection check in =CppCore/tests/BridgeStressTest.cc= uses a closed
+loopback port.

@@ -4,6 +4,15 @@
 
 #include "../cpu_features.h"
 
+/* A crate build already links the Rust core. A native-only consumer
+ * gets the matching inline implementation from the pinned header. */
+#ifdef RGPOT_PAIR_CRATE
+RGPOT_HIDDEN double rgpot_pair_morse_exp(double);
+#else
+#include <rgsafemath_exp.h>
+#define rgpot_pair_morse_exp rgsafemath_exp_scalar
+#endif
+
 // The AVX2 clones and their CPU probe are x86 only. Other targets build the
 // scalar kernels alone.
 // The clones stay static and reached only behind rgpot_have_avx2_fma(): the ISA

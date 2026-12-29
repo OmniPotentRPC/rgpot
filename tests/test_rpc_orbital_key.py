@@ -14,25 +14,10 @@ from ase.calculators.calculator import Calculator, all_changes
 import numpy as np
 import pytest
 
+capnp = pytest.importorskip("capnp")
+
 ROOT = Path(__file__).parents[1]
-
-
-class ForceInputMessage:
-    hasOrbitalKey = False
-    orbitalKey = 0
-
-
-class ForceInputFactory:
-    @staticmethod
-    def new_message() -> ForceInputMessage:
-        return ForceInputMessage()
-
-
-class Schema:
-    ForceInput = ForceInputFactory
-
-
-SCHEMA = Schema()
+SCHEMA = capnp.load(str(ROOT / "CppCore/rgpot/rpc/Potentials.capnp"))
 
 
 def _rpc_calculator_class(current_minor: int | None = None):

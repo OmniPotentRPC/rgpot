@@ -19,6 +19,7 @@
 #if defined(__MINGW32__)
 #include "rgpot/ThreadLocal.hpp"
 #endif
+#include "released_peers.hpp"
 #include "rgpot/abi/Compat.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
 
@@ -30,6 +31,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -286,6 +288,9 @@ FAKE_EXPORT Result qmcpackc_session_calculate_result(void *handle,
     Result r{};
     r.ok = 1;
     r.energy_h = energy_h;
+    if (const char *note = std::getenv("RGPOT_FAKE_ENGINE_NOTE")) {
+      std::snprintf(r.message, sizeof(r.message), "%s", note);
+    }
     return r;
   } catch (const kj::Exception &error) {
     return failure(std::string("qmcpackc: ") + error.getDescription().cStr());
@@ -324,10 +329,10 @@ FAKE_EXPORT int qmcpackc_capabilities_result(void *out, size_t capacity,
     kinds.set(0, "qmcpack");
     caps.setSchemaVersion("fake");
     rgpot::abi::fill_compatibility(caps);
+    rgpot::tests::stateReleasedBridge(caps);
     // As libqmcpackc reports them: the schema minor with the stochastic
-    // members, no eindir bridge features, a sampled energy.
+    // members and a sampled energy.
     caps.setProtocolMinor(5);
-    caps.setBridgeFeatures(0);
     caps.setEnergyStochastic(true);
     const auto words = ::capnp::messageToFlatArray(message);
     const auto bytes = words.asBytes();

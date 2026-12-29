@@ -62,7 +62,7 @@ _incdirs += include_directories('.')
 ptlrpc = static_library(
     'ptlrpc',
     gen_rpc,
-    dependencies: _deps + capnp_rpc_dep + [vesin_dep],
+    dependencies: _deps + capnp_rpc_dep,
     cpp_args: _args,
     include_directories: _incdirs,
     pic: true,

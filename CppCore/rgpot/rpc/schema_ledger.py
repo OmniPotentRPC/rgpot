@@ -25,7 +25,9 @@ the next pin.
 
 check fails when
 
-* a ledger line changes or disappears relative to --base (append only),
+* a ledger line changes or disappears relative to --base, or a new one
+  stands before its lines (append only). A new local line may stand there
+  if an upstream line after all of them retires it,
 * a local entry has no later upstream line retiring it,
 * a vendored copy declares an entry the ledger lacks, or differs from the
   ledger in any entry,
@@ -351,7 +353,10 @@ def read_pin(root: Path) -> Pin:
     return Pin(section["url"], section["revision"], section["schema"], section["common"])
 
 
-def _git(*args: str, cwd: Path | None = None) -> str:
+FETCH_TIMEOUT = 20
+
+
+def _git(*args: str, cwd: Path | None = None, timeout: float | None = None) -> str:
     # The schema is UTF-8; the locale's code page (cp1252 on Windows) would
     # turn its non-ASCII comments into different text.
     return subprocess.run(
@@ -361,6 +366,7 @@ def _git(*args: str, cwd: Path | None = None) -> str:
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         encoding="utf-8",
+        timeout=timeout,
     ).stdout
 
 
@@ -368,7 +374,9 @@ def fetch_pinned(pin: Pin) -> tuple[str, str]:
     """The pinned potential.capnp and common.capnp, fetched from the pin url."""
     with tempfile.TemporaryDirectory() as tmp:
         _git("init", "-q", cwd=Path(tmp))
-        _git("fetch", "-q", "--depth", "1", pin.url, pin.revision, cwd=Path(tmp))
+        _git(
+            "fetch", "-q", "--depth", "1", pin.url, pin.revision, cwd=Path(tmp), timeout=FETCH_TIMEOUT
+        )
         head = _git("rev-parse", "FETCH_HEAD", cwd=Path(tmp)).strip()
         if head != pin.revision:
             raise LedgerError(f"fetched {head}, {PIN} pins {pin.revision}")
@@ -460,7 +468,12 @@ def check_append_only(base: list[Entry], current: list[Entry]) -> list[str]:
             errors.append(f"ledger entry moved: {old.line()}")
         else:
             last = at
+    # A merge can place a branch's local line among base's lines. That is only
+    # history when an upstream line after all of them retires it.
+    adopted = {e.key for e in current[last + 1 :] if e.origin == "upstream"}
     for entry in current[: last + 1]:
+        if entry.origin == "local" and entry.key in adopted:
+            continue
         if ident(entry) not in old_keys:
             errors.append(f"ledger entry inserted before existing ones: {entry.line()} (append at the end)")
     return errors
@@ -585,7 +598,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return {"check": run_check, "append": run_append}[args.command](args)
-    except (LedgerError, OSError, subprocess.CalledProcessError, KeyError) as exc:
+    except (
+        LedgerError,
+        OSError,
+        subprocess.CalledProcessError,
+        subprocess.TimeoutExpired,
+        KeyError,
+    ) as exc:
         detail = getattr(exc, "stderr", None)
         print(f"error: {exc}{': ' + detail.strip() if detail else ''}", file=sys.stderr)
         return 1

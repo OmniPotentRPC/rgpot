@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from ase.calculators.calculator import PropertyNotImplementedError
+from ase.calculators.calculator import CalculatorError, PropertyNotImplementedError
 from ase.filters import FrechetCellFilter
 from ase.optimize import BFGS
 from rgpot.ase import RgpotCalculator, RgpotRpcCalculator
@@ -133,10 +133,7 @@ def test_rpc_stress_reflects_server_capability() -> None:
             "stress",
         ]
         atoms.calc = rpc
-        with pytest.raises(
-            PropertyNotImplementedError,
-            match="does not apply periodic boundaries",
-        ):
+        with pytest.raises(CalculatorError, match="has no periodic boundaries"):
             atoms.get_stress()
 
 

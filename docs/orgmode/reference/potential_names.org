@@ -15,12 +15,13 @@ Options come as =key value= pairs separated by spaces.
 
 | Name              | Options                                                                  | Stress |
 |-------------------+--------------------------------------------------------------------------+--------|
-| =LJ=              | =u0=, =psi=, =cutoff=, =switch_width=                                    | yes    |
+| =LJ=              | =u0=, =psi=, =cutoff=, =switch_width=, =tail_correction=                            | yes    |
 | =Morse=           | =de=, =a=, =re=, =cutoff=, =switch_width=                                | yes    |
 | =Buckingham=      | =a=, =rho=, =c=, =cutoff=, =shift=, =table=                              | yes    |
 | =Born=            | =A=, =rho=, =sigma=, =C=, =D=, =cutoff=, =shift=, =table=                | yes    |
 | =Mie=             | =epsilon=, =sigma=, =n=, =m=, =cutoff=, =shift=, =table=                 | yes    |
 | =SuttonChen=      | =preset= (=platinum= or =gold=), =epsilon=, =c=, =a=, =n=, =m=, =cutoff= | yes    |
+| =QSC=             | =cutoff=, =verlet_skin=                                                  | yes    |
 | =MEAM=            | =library=, =parameters=, =elements=, =periodic=, =stress=                | yes    |
 | =EAMTable=        | =file=, =format= (=funcfl=, =setfl= or =fs=), =skin=                     | yes    |
 | =SWSi1985=        | none                                                                     | yes    |
@@ -32,7 +33,7 @@ Options come as =key value= pairs separated by spaces.
 | =potlibc=         | =id=, =atoms= (0 for a fixed-size surface)                               | no     |
 
 A build with the Fortran potentials also accepts =SWSi=, =LenoskySi=, =CuH2=,
-=EAMAl= and =FeHe= (with a stress), and =EDIP= (without one).
+=EAMAl=, =FeHe= and =EDIP= (with a stress).
 =SWSi1985= is =StillingerWeberSi= and =SWSi= is the Fortran =SWPot=.
 =TersoffSi= is =TersoffSiC=, which runs the 1989 kernel on every call, including
 an all-silicon one.
@@ -72,6 +73,7 @@ Without =format=, the suffix decides: =.eam.alloy= or =.setfl= is =setfl=,
 The host asks for the stress because =caps().stress= is true.
 Their config stress flag stays off, so a force-only call skips the virial.
 =MEAM= is built periodic and with stress on.
+=QSC= is built periodic and with stress on.
 =MEAM= needs =library=, a LAMMPS meam library file.
 =parameters= is the optional parameter file.
 =elements= is a comma-separated list of library entries.
@@ -95,7 +97,8 @@ See :doc:`meam`.
 =cutoff= defaults to the host's cutoff: the =pair_style= cutoff in LAMMPS.
 PLUMED and =rgpot-eval= have none, so there the potential's own default is used
 (15 Angstrom for =LJ=, 9.5 for =Morse=, 10 for =Born=, 10 for =Mie=, 40 for
-=SuttonChen=, and the default of =BuckinghamConfig= for =Buckingham=).
+=SuttonChen=, 8.0 for =QSC=, and the default of =BuckinghamConfig= for
+=Buckingham=).
 =Buckingham= reads =a=, =rho= and =c= as the uniform exponential prefactor,
 range and attraction.
 =shift= is =0= or =1=.

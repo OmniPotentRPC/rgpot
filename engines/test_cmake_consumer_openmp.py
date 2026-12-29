@@ -6,6 +6,8 @@ consumer with find_package(rgpot) and links rgpot::rgpot. The consumer's
 compile and link lines carry no OpenMP flag, and the program fails to
 compile if _OPENMP is defined. It runs and reads OMP_NUM_THREADS back
 through librgpot, which only an OpenMP librgpot does.
+The consumer names neither a C++ standard nor Highway, which rgpot is built
+with: the installed package brings both.
 Exit 77 (skip) when CMake finds no OpenMP for rgpot. CMake records a miss as
 the value NOTFOUND, or as <variable>-NOTFOUND, in the cache, so those values
 do not count as a flag.
@@ -26,7 +28,6 @@ from pathlib import Path
 
 CONSUMER_CMAKE = """cmake_minimum_required(VERSION 3.20)
 project(rgpot_cmake_consumer CXX)
-set(CMAKE_CXX_STANDARD 20)
 find_package(rgpot REQUIRED)
 add_executable(consumer consumer.cc)
 target_link_libraries(consumer PRIVATE rgpot::rgpot)
@@ -131,7 +132,7 @@ def main() -> int:
                 "-DRGPOT_BUILD_EXAMPLES=OFF",
                 "-DRGPOT_WITH_CACHE=OFF",
                 "-DRGPOT_WITH_RPC=OFF",
-                "-DRGPOT_WITH_HIGHWAY=OFF",
+                "-DRGPOT_WITH_HIGHWAY=ON",
                 f"-DCMAKE_INSTALL_PREFIX={prefix}",
             ]
         )

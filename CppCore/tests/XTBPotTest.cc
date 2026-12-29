@@ -12,10 +12,12 @@
 // Tags: [xtb][capi] [xtb][linked] [xtb][dlopen]
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <exception>
@@ -30,7 +32,13 @@
 #include "rgpot/XTBPot/XTBPot.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 
+#include "CoincidentAtoms.hpp"
 #include "XtbHotClusters.hpp"
+
+#ifdef RGPOT_HAS_CACHE
+#include "TestTempDir.hpp"
+#include "rgpot/PotentialCache.hpp"
+#endif
 
 using rgpot::types::AtomMatrix;
 using Catch::Matchers::WithinAbs;
@@ -270,8 +278,12 @@ TEST_CASE("XTBDlopen matches linked GFN2 water", "[xtb][dlopen][capi]") {
   fill_water(positions, atmtypes, box);
 
   // Parity: evaluate linked to completion (destroy handles), then dlopen engine.
+  // The first call of each starts from xtb's guess and the second from the
+  // first one's wavefunction. At accuracy 1 the two differ by the residual
+  // of the SCC, so each is compared with its counterpart.
   double e_l = 0.0;
   AtomMatrix f_l(3, 3);
+  AtomMatrix f_l_again(3, 3);
   {
     rgpot::XTBPot linked(cfg);
     auto [e, f, v] = linked(positions, atmtypes, box);
@@ -281,8 +293,8 @@ TEST_CASE("XTBDlopen matches linked GFN2 water", "[xtb][dlopen][capi]") {
       for (size_t j = 0; j < 3; ++j)
         f_l(i, j) = f(i, j);
     auto [e2, f2, v2] = linked(positions, atmtypes, box);
-    (void)f2;
     (void)v2;
+    f_l_again = f2;
     REQUIRE_THAT(e2, WithinAbs(e_l, 1e-8));
   } // linked Fortran env destroyed
 
@@ -321,9 +333,12 @@ TEST_CASE("XTBDlopen matches linked GFN2 water", "[xtb][dlopen][capi]") {
   REQUIRE(std::isfinite(e_d));
   REQUIRE_THAT(e_d, WithinAbs(e_l, 1e-8));
   require_finite_forces(f_d, 3);
-  for (size_t i = 0; i < 3; ++i)
-    for (size_t j = 0; j < 3; ++j)
-      REQUIRE_THAT(f_d(i, j), WithinAbs(f_l(i, j), 1e-6));
+  for (size_t i = 0; i < 3; ++i) {
+    for (size_t j = 0; j < 3; ++j) {
+      REQUIRE_THAT(direct_forces[3 * i + j], WithinAbs(f_l(i, j), 1e-6));
+      REQUIRE_THAT(f_d(i, j), WithinAbs(f_l_again(i, j), 1e-6));
+    }
+  }
 
   // Warm update path inside the engine (xtb_updateMolecule)
   AtomMatrix moved(3, 3);
@@ -373,8 +388,10 @@ TEST_CASE("XTBDlopen serial multi-instance via recreate",
 // at accuracy 0.01 are compared in eV/Angstrom; accuracy 1 stops earlier
 // and is checked against its own residual below.
 static constexpr double kWarmEnergyTol = 1e-8 * 27.211386245988;
-// Measured warm-versus-cold gap on this water is 6.5e-8 eV/Angstrom.
-static constexpr double kWarmForceTol = 1e-7;
+// Measured warm-versus-cold gap on this water: 6.5e-8 eV/Angstrom with xtb
+// 6.7.1 and 6e-7 with 6.8.0, which ends at the first converged iteration
+// instead of adding one more.
+static constexpr double kWarmForceTol = 2e-6;
 
 static void shift_all(AtomMatrix &positions, size_t axis, double delta) {
   for (size_t i = 0; i < positions.rows(); ++i)
@@ -547,10 +564,15 @@ TEST_CASE("XTBDlopen reuses the GFN2 wavefunction inside the move guard",
 }
 
 // A dissociated ammonia tetramer. One nitrogen has no hydrogen inside
-// 1.3 Å. GFN2 at 300 K does not converge the SCC; the gap is 0.29 eV.
-// The rescue smears the occupation and returns the cooled 300 K energy.
-TEST_CASE("XTBPot cools a nonconverged SCC back to the configured temperature",
-          "[xtb][linked][scc]") {
+// 1.3 Å. GFN2 at 300 K needs about 110 iterations to converge the SCC,
+// so a budget of 48 leaves it unconverged and the rescue has to finish it.
+struct AmmoniaTetramer {
+  AtomMatrix positions{16, 3};
+  std::vector<int> atmtypes;
+  std::array<std::array<double, 3>, 3> box{};
+};
+
+static AmmoniaTetramer ammonia_tetramer() {
   const int z[16] = {7, 1, 1, 1, 7, 1, 1, 1, 7, 1, 1, 1, 7, 1, 1, 1};
   const double xyz[16][3] = {
       {-1.66532428, 0.54889027, -2.03940010},
@@ -570,25 +592,305 @@ TEST_CASE("XTBPot cools a nonconverged SCC back to the configured temperature",
       {-1.69113306, -6.08127583, -0.32892162},
       {-2.20633610, -6.61433582, 0.61469530},
   };
+  AmmoniaTetramer out;
+  out.atmtypes.assign(z, z + 16);
+  for (int i = 0; i < 16; ++i)
+    for (int j = 0; j < 3; ++j)
+      out.positions(i, j) = xyz[i][j];
+  out.box[0][0] = out.box[1][1] = out.box[2][2] = 60.0;
+  return out;
+}
+
+static rgpot::XTBConfig ammonia_cfg() {
   rgpot::XTBConfig cfg;
   cfg.method = rgpot::GFNMethod::GFN2xTB;
   cfg.accuracy = 0.01;
   cfg.electronic_temperature = 300.0;
-  cfg.max_iterations = 500;
-  rgpot::XTBPot pot(cfg);
-  AtomMatrix positions(16, 3);
-  std::vector<int> atmtypes(z, z + 16);
-  for (int i = 0; i < 16; ++i)
-    for (int j = 0; j < 3; ++j)
-      positions(i, j) = xyz[i][j];
-  std::array<std::array<double, 3>, 3> box{};
-  box[0][0] = box[1][1] = box[2][2] = 60.0;
+  cfg.max_iterations = 48;
+  return cfg;
+}
 
-  auto [energy, forces, variance] = pot(positions, atmtypes, box);
+// Cooled 300 K result, not the 1000 K single point (−448.36 eV).
+static constexpr double kAmmoniaRescued = -447.8814;
+
+// The rescue smears the occupation and returns the cooled 300 K energy.
+TEST_CASE("XTBPot cools a nonconverged SCC back to the configured temperature",
+          "[xtb][linked][scc]") {
+  const auto system = ammonia_tetramer();
+  rgpot::XTBPot pot(ammonia_cfg());
+  auto [energy, forces, variance] =
+      pot(system.positions, system.atmtypes, system.box);
   (void)variance;
-  // Cooled 300 K result, not the 1000 K single point (−448.36 eV).
-  REQUIRE_THAT(energy, WithinAbs(-447.8814, 1.0e-3));
+  REQUIRE_THAT(energy, WithinAbs(kAmmoniaRescued, 1.0e-3));
   require_finite_forces(forces, 16);
+}
+
+// Each evaluation says whether the rescue produced it, and with the
+// rescue off the same geometry is a typed SCC failure.
+template <typename Factory> static void check_scc_rescue_flag(Factory make) {
+  const auto system = ammonia_tetramer();
+  AtomMatrix water(3, 3);
+  std::vector<int> water_z;
+  std::array<std::array<double, 3>, 3> water_box{};
+  fill_water(water, water_z, water_box);
+
+  auto pot = make(ammonia_cfg());
+  REQUIRE(pot->sccRescue());
+  REQUIRE(pot->lastEvalFlags() == 0);
+  auto [energy, forces, variance] =
+      (*pot)(system.positions, system.atmtypes, system.box);
+  (void)variance;
+  REQUIRE_THAT(energy, WithinAbs(kAmmoniaRescued, 1.0e-3));
+  require_finite_forces(forces, 16);
+  REQUIRE(pot->lastEvalFlags() == rgpot::eval_flags::SccRescued);
+
+  auto [e_water, f_water, v_water] = (*pot)(water, water_z, water_box);
+  (void)f_water;
+  (void)v_water;
+  REQUIRE(std::isfinite(e_water));
+  REQUIRE(pot->lastEvalFlags() == 0);
+
+  pot->setSccRescue(false);
+  REQUIRE_FALSE(pot->sccRescue());
+  REQUIRE_THROWS_AS((*pot)(system.positions, system.atmtypes, system.box),
+                    rgpot::SccNotConverged);
+  // A converging geometry is unaffected by the switch.
+  auto [e_again, f_again, v_again] = (*pot)(water, water_z, water_box);
+  (void)f_again;
+  (void)v_again;
+  REQUIRE_THAT(e_again, WithinAbs(e_water, 1.0e-8));
+  REQUIRE(pot->lastEvalFlags() == 0);
+
+  pot->setSccRescue(true);
+  auto [e_back, f_back, v_back] =
+      (*pot)(system.positions, system.atmtypes, system.box);
+  (void)f_back;
+  (void)v_back;
+  REQUIRE_THAT(e_back, WithinAbs(kAmmoniaRescued, 1.0e-3));
+  REQUIRE(pot->lastEvalFlags() == rgpot::eval_flags::SccRescued);
+  pot->reset();
+  REQUIRE(pot->lastEvalFlags() == 0);
+
+  rgpot::XTBConfig off = ammonia_cfg();
+  off.scc_rescue = false;
+  auto strict = make(off);
+  REQUIRE_FALSE(strict->sccRescue());
+  REQUIRE(strict->fusedSettings().engineBuild.ends_with("-scc-rescue-off"));
+  REQUIRE_FALSE(pot->fusedSettings().engineBuild.ends_with("-scc-rescue-off"));
+  try {
+    (void)(*strict)(system.positions, system.atmtypes, system.box);
+    FAIL("a nonconverged SCC with the rescue off must throw");
+  } catch (const rgpot::SccNotConverged &ex) {
+    UNSCOPED_INFO(ex.what());
+    REQUIRE(std::string(ex.what()).find("SCC") != std::string::npos);
+  }
+  REQUIRE(strict->lastEvalFlags() == 0);
+}
+
+TEST_CASE("XTBPot flags a rescued SCC and fails it with the rescue off",
+          "[xtb][linked][scc]") {
+  check_scc_rescue_flag([](const rgpot::XTBConfig &cfg) {
+    return std::make_unique<rgpot::XTBPot>(cfg);
+  });
+  rgpot::XTBConfig off = ammonia_cfg();
+  off.scc_rescue = false;
+  rgpot::XTBPot strict(off);
+  const auto system = ammonia_tetramer();
+  try {
+    (void)strict(system.positions, system.atmtypes, system.box);
+    FAIL("a nonconverged SCC with the rescue off must throw");
+  } catch (const rgpot::SccNotConverged &ex) {
+    REQUIRE(std::string(ex.what()).find("SCC rescue disabled; 48 iterations "
+                                        "at 300 K") != std::string::npos);
+  }
+}
+
+// A result cached with one setting must not answer for another, so each
+// setter that changes the answer changes the cache key.
+TEST_CASE("XTBPot settings change the result-cache key",
+          "[xtb][linked][scc][cache]") {
+  rgpot::XTBPot pot(ammonia_cfg());
+  const uint64_t key = pot.paramsKey();
+  REQUIRE(key == rgpot::XTBPot(ammonia_cfg()).paramsKey());
+  pot.setSccRescue(false);
+  REQUIRE(pot.paramsKey() != key);
+  pot.setSccRescue(true);
+  REQUIRE(pot.paramsKey() == key);
+  pot.setAccuracy(1.0);
+  REQUIRE(pot.paramsKey() != key);
+  pot.setAccuracy(0.01);
+  pot.setElectronicTemperature(600.0);
+  REQUIRE(pot.paramsKey() != key);
+  pot.setElectronicTemperature(300.0);
+  pot.setMaxIterations(250);
+  REQUIRE(pot.paramsKey() != key);
+  pot.setMaxIterations(48);
+  REQUIRE(pot.paramsKey() == key);
+}
+
+// Compiled only with the cache. The cache-on xTB CI job selects [cache-db],
+// and Catch2 fails a filter that matches no case.
+#ifdef RGPOT_HAS_CACHE
+TEST_CASE("XTBPot result cache never serves across an SCC rescue switch",
+          "[xtb][linked][scc][cache][cache-db]") {
+  rgpot::XTBPot pot(ammonia_cfg());
+  const auto system = ammonia_tetramer();
+  rgpot::tests::TestTempDir directory("rgpot-xtb-rescue-cache");
+  {
+    rgpot::cache::PotentialCache cache((directory.path() / "results").string());
+    pot.setCache(&cache);
+    auto [rescued, f_rescued, v_rescued] =
+        pot(system.positions, system.atmtypes, system.box);
+    (void)f_rescued;
+    (void)v_rescued;
+    REQUIRE_THAT(rescued, WithinAbs(kAmmoniaRescued, 1.0e-3));
+    (void)pot(system.positions, system.atmtypes, system.box);
+    REQUIRE(cache.counts().computed == 1);
+    REQUIRE(cache.counts().served == 1);
+
+    // A stale hit would answer the rescued energy here.
+    pot.setSccRescue(false);
+    REQUIRE_THROWS_AS(pot(system.positions, system.atmtypes, system.box),
+                      rgpot::SccNotConverged);
+    REQUIRE(cache.counts().served == 1);
+
+    pot.setSccRescue(true);
+    (void)pot(system.positions, system.atmtypes, system.box);
+    REQUIRE(cache.counts().computed == 1);
+    REQUIRE(cache.counts().served == 2);
+    pot.setCache(nullptr);
+  }
+}
+#endif
+
+TEST_CASE("XTBPot clears the flags when xtb_newMolecule fails",
+          "[xtb][linked][scc]") {
+  const auto system = ammonia_tetramer();
+  rgpot::XTBPot pot(ammonia_cfg());
+  (void)pot(system.positions, system.atmtypes, system.box);
+  REQUIRE(pot.lastEvalFlags() == rgpot::eval_flags::SccRescued);
+
+  // xtb has no parameters for element 200, so the molecule is refused.
+  AtomMatrix positions(1, 3);
+  positions(0, 0) = positions(0, 1) = positions(0, 2) = 0.0;
+  const std::vector<int> atmtypes = {200};
+  try {
+    (void)pot(positions, atmtypes, system.box);
+    FAIL("an unknown element must throw");
+  } catch (const std::runtime_error &ex) {
+    REQUIRE(std::string(ex.what()).find("xtb_newMolecule") !=
+            std::string::npos);
+  }
+  REQUIRE(pot.lastEvalFlags() == 0);
+}
+
+// A refused molecule leaves no molecule behind, so the next call must
+// build one even when its composition matches the call before the failure.
+template <class Make>
+static void check_recreate_after_failed_molecule(Make make) {
+  auto pot = make(rgpot::XTBConfig{});
+  AtomMatrix positions(3, 3);
+  std::vector<int> atmtypes;
+  std::array<std::array<double, 3>, 3> box{};
+  fill_water(positions, atmtypes, box);
+  auto [before, f_before, v_before] = (*pot)(positions, atmtypes, box);
+  (void)v_before;
+
+  AtomMatrix unknown(1, 3);
+  unknown(0, 0) = unknown(0, 1) = unknown(0, 2) = 0.0;
+  const std::vector<int> refused = {200};
+  REQUIRE_THROWS_AS((*pot)(unknown, refused, box), std::runtime_error);
+
+  auto [after, f_after, v_after] = (*pot)(positions, atmtypes, box);
+  (void)v_after;
+  REQUIRE(std::isfinite(after));
+  REQUIRE_THAT(after, WithinAbs(before, 1.0e-9));
+  for (size_t i = 0; i < 3; ++i)
+    for (size_t j = 0; j < 3; ++j)
+      REQUIRE_THAT(f_after(i, j), WithinAbs(f_before(i, j), 1.0e-9));
+}
+
+TEST_CASE("XTBPot builds a new molecule after xtb_newMolecule fails",
+          "[xtb][linked][capi]") {
+  check_recreate_after_failed_molecule([](const rgpot::XTBConfig &cfg) {
+    return std::make_unique<rgpot::XTBPot>(cfg);
+  });
+}
+
+TEST_CASE("XTBDlopen builds a new molecule after xtb_newMolecule fails",
+          "[xtb][dlopen][capi]") {
+  check_recreate_after_failed_molecule([](const rgpot::XTBConfig &cfg) {
+    return std::make_unique<rgpot::XTBDlopen>(dlopen_cfg(cfg));
+  });
+}
+
+TEST_CASE("XTBDlopen flags a rescued SCC and fails it with the rescue off",
+          "[xtb][dlopen][scc]") {
+  check_scc_rescue_flag([](const rgpot::XTBConfig &cfg) {
+    return std::make_unique<rgpot::XTBDlopen>(dlopen_cfg(cfg));
+  });
+  rgpot::XTBDlopen pot(dlopen_cfg(rgpot::XTBConfig{}));
+  REQUIRE(pot.reportsEvalFlags());
+  const std::string revision = pot.engineRevision();
+  UNSCOPED_INFO("engine revision " << revision);
+  for (char c : revision)
+    REQUIRE(std::isalnum(static_cast<unsigned char>(c)));
+}
+
+// The wavefunction of equilibrium water is a worse guess for water with
+// both bonds doubled than xtb's own guess: GFN2 at accuracy 1 converges
+// from xtb's guess within 10 iterations but not from the carried-over one
+// (the window is 8 to 11 with xtb 6.7.1). The fresh retry converges, so
+// the call succeeds with SccRetried and the energy of a fresh start.
+template <typename Factory> static void check_scc_retry_flag(Factory make) {
+  AtomMatrix water(3, 3);
+  std::vector<int> water_z;
+  std::array<std::array<double, 3>, 3> box{};
+  fill_water(water, water_z, box);
+  AtomMatrix stretched = water;
+  for (size_t i = 1; i < 3; ++i)
+    for (size_t j = 0; j < 3; ++j)
+      stretched(i, j) = water(0, j) + 2.0 * (water(i, j) - water(0, j));
+
+  rgpot::XTBConfig cfg;
+  cfg.accuracy = 1.0;
+  cfg.electronic_temperature = 300.0;
+  cfg.max_iterations = 10;
+  cfg.warm_move = 100.0;
+  cfg.warm_min_gap = 0.0;
+
+  auto fresh = make(cfg);
+  auto [e_fresh, f_fresh, v_fresh] = (*fresh)(stretched, water_z, box);
+  (void)v_fresh;
+  REQUIRE(fresh->lastEvalFlags() == 0);
+
+  auto pot = make(cfg);
+  (void)(*pot)(water, water_z, box);
+  REQUIRE(pot->lastEvalFlags() == 0);
+  auto [energy, forces, variance] = (*pot)(stretched, water_z, box);
+  (void)variance;
+  REQUIRE(pot->lastEvalFlags() == rgpot::eval_flags::SccRetried);
+  REQUIRE_FALSE(pot->reusedWavefunction());
+  REQUIRE_THAT(energy, WithinAbs(e_fresh, 1.0e-9));
+  require_close_forces(forces, f_fresh, 1.0e-9);
+
+  // The flag belongs to that call only.
+  (void)(*pot)(stretched, water_z, box);
+  REQUIRE(pot->lastEvalFlags() == 0);
+}
+
+TEST_CASE("XTBPot flags an SCC that converged only from a fresh guess",
+          "[xtb][linked][scc][warm]") {
+  check_scc_retry_flag([](const rgpot::XTBConfig &cfg) {
+    return std::make_unique<rgpot::XTBPot>(cfg);
+  });
+}
+
+TEST_CASE("XTBDlopen flags an SCC that converged only from a fresh guess",
+          "[xtb][dlopen][scc][warm]") {
+  check_scc_retry_flag([](const rgpot::XTBConfig &cfg) {
+    return std::make_unique<rgpot::XTBDlopen>(dlopen_cfg(cfg));
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -630,13 +932,14 @@ static HotOutcome evaluate_frame(PotPtr &pot, const double (&frame)[N][3],
 // a new instance. Both must agree on success and on the energy, and the
 // new instance must reproduce standalone xtb where its SCC converges.
 // Returns how many frames the session evaluated from the previous
-// wavefunction.
+// wavefunction. No frame may come out below floor, in eV.
 template <typename Factory, int F, int N>
 static int check_session_matches_fresh(Factory make,
                                        const rgpot::XTBConfig &cfg,
                                        const double (&frames)[F][N][3], int z,
                                        const double (&xtb)[F],
-                                       double energy_tol, double force_tol) {
+                                       double energy_tol, double force_tol,
+                                       double floor = -1e300) {
   auto session = make(cfg);
   int reused = 0;
   for (int f = 0; f < F; ++f) {
@@ -647,6 +950,7 @@ static int check_session_matches_fresh(Factory make,
                   << " xtb " << xtb[f]);
     REQUIRE(warm.ok == cold.ok);
     if (warm.ok) {
+      REQUIRE(cold.energy > floor);
       REQUIRE_THAT(warm.energy, WithinAbs(cold.energy, energy_tol));
       require_close_forces(warm.forces, cold.forces, force_tol);
       reused += warm.reused ? 1 : 0;
@@ -672,12 +976,16 @@ static auto make_dlopen = [](const rgpot::XTBConfig &cfg) {
 // of several electrons per atom. Seeded from it, the session used to land
 // on a self-consistent state 25 to 40 eV below xtb (-627.44 eV against
 // -584.39 eV on frame 5). From a converged frame, the session's guess can
-// also reach a second physical solution about 5 eV below xtb's.
+// also reach a second physical solution about 5 eV below xtb's. The
+// physical states of these frames lie between -591 and -584 eV, and the
+// false ones start 40 eV below them.
+static constexpr double kSi13Floor = -595.0;
 template <typename Factory> static void check_hot_si13(Factory make) {
   using namespace rgpot_test_hot;
   const rgpot::XTBConfig cfg;
   const int reused = check_session_matches_fresh(make, cfg, kSi13Pos, kSi13Z,
-                                                 kSi13Xtb, 1e-6, 1e-5);
+                                                 kSi13Xtb, 1e-6, 1e-5,
+                                                 kSi13Floor);
   REQUIRE(reused == 0);
 }
 
@@ -689,6 +997,165 @@ TEST_CASE("XTBPot session matches a fresh start on hot Si13",
 TEST_CASE("XTBDlopen session matches a fresh start on hot Si13",
           "[xtb][dlopen][warm][hot]") {
   check_hot_si13(make_dlopen);
+}
+
+// The charge iterator of xtb 6.8.0 gives the atomic quadrupoles another weight
+// than that of 6.7.1. From its own guess it then stops at -631.8 eV, with
+// -2.6 e on the central atom, for most copies of the Si13 minimum that are
+// displaced by a thousandth of an Angstrom. The energy of the minimum is
+// -587.054 eV.
+TEST_CASE("XTBPot refuses the false state of displaced Si13",
+          "[xtb][linked][scc][hot]") {
+  using namespace rgpot_test_hot;
+  for (int copy = 0; copy < 8; ++copy) {
+    double frame[kSi13Atoms][3];
+    for (int i = 0; i < kSi13Atoms; ++i) {
+      for (int j = 0; j < 3; ++j) {
+        frame[i][j] = kSi13Pos[0][i][j] +
+                      1e-3 * std::sin(1.0 + 37.0 * copy + 5.0 * i + 2.0 * j);
+      }
+    }
+    auto pot = make_linked(rgpot::XTBConfig{});
+    const auto got = evaluate_frame(pot, frame, kSi13Z);
+    INFO("copy " << copy << " energy " << got.energy);
+    REQUIRE(got.ok);
+    REQUIRE(got.energy > kSi13Floor);
+    CHECK_THAT(got.energy, WithinAbs(-587.054, 1.0));
+  }
+}
+
+// Magnesium atoms on the corners and in the centre of a cube, turned so that
+// no bond lies along an axis. The false state puts 6.3 extra electrons on the
+// central atom, 640 eV below the physical one, and has a gap of 2.7 eV.
+TEST_CASE("XTBPot refuses a false state with a wide gap",
+          "[xtb][linked][scc]") {
+  const double c = std::cos(0.4), s = std::sin(0.4), h = 1.8;
+  AtomMatrix positions(9, 3);
+  for (int i = 0; i < 9; ++i) {
+    const double x = i == 8 ? 0.0 : (i & 1 ? h : -h);
+    const double y = i == 8 ? 0.0 : (i & 2 ? h : -h);
+    const double z = i == 8 ? 0.0 : (i & 4 ? h : -h);
+    const double y1 = c * y - s * z, z1 = s * y + c * z;
+    const size_t row = static_cast<size_t>(i);
+    positions(row, 0) = c * x - s * y1;
+    positions(row, 1) = s * x + c * y1;
+    positions(row, 2) = z1;
+  }
+  const std::vector<int> atmtypes(9, 12);
+  std::array<std::array<double, 3>, 3> box{};
+  box[0][0] = box[1][1] = box[2][2] = 60.0;
+  rgpot::XTBPot pot;
+  for (double turn : {0.0, 0.3}) {
+    AtomMatrix turned = positions;
+    for (size_t i = 0; i < 9; ++i) {
+      turned(i, 0) = std::cos(turn) * positions(i, 0) -
+                     std::sin(turn) * positions(i, 2);
+      turned(i, 2) = std::sin(turn) * positions(i, 0) +
+                     std::cos(turn) * positions(i, 2);
+    }
+    pot.reset();
+    auto [energy, forces, variance] = pot(turned, atmtypes, box);
+    (void)variance;
+    INFO("turned by " << turn);
+    CHECK_THAT(energy, WithinAbs(-120.093, 0.01));
+    require_finite_forces(forces, 9);
+  }
+}
+
+// GFN1 has no other state for this molecule than one with 15 extra electrons
+// on lanthanum.
+TEST_CASE("XTBPot gives no energy for impossible charges",
+          "[xtb][linked][scc]") {
+  const double r = 2.2, half = 0.5 * r, y = 0.75 * r;
+  AtomMatrix positions(4, 3);
+  const double frame[4][3] = {
+      {0, 0, 0}, {r, 0, 0.1}, {-half, y, 0.1}, {-half, -y, 0.1}};
+  for (int i = 0; i < 4; ++i)
+    for (int j = 0; j < 3; ++j)
+      positions(static_cast<size_t>(i), static_cast<size_t>(j)) = frame[i][j];
+  const std::vector<int> atmtypes = {57, 9, 9, 9};
+  std::array<std::array<double, 3>, 3> box{};
+  box[0][0] = box[1][1] = box[2][2] = 60.0;
+  rgpot::XTBConfig cfg;
+  cfg.method = rgpot::GFNMethod::GFN1xTB;
+  rgpot::XTBPot pot(cfg);
+  REQUIRE_THROWS_AS(pot(positions, atmtypes, box), rgpot::SccNotConverged);
+}
+
+// The charge check must leave compounds with highly charged atoms alone.
+// GFN2 puts 2.5 e on the sulfur of SF6.
+TEST_CASE("XTBPot keeps the charges of SF6", "[xtb][linked][scc]") {
+  const double r = 1.56;
+  const double frame[7][3] = {{0, 0, 0},  {r, 0.1, 0},  {-r, -0.1, 0},
+                              {-0.1, r, 0}, {0.1, -r, 0}, {0, 0, r},
+                              {0, 0, -r}};
+  AtomMatrix positions(7, 3);
+  for (int i = 0; i < 7; ++i)
+    for (int j = 0; j < 3; ++j)
+      positions(static_cast<size_t>(i), static_cast<size_t>(j)) = frame[i][j];
+  const std::vector<int> atmtypes = {16, 9, 9, 9, 9, 9, 9};
+  std::array<std::array<double, 3>, 3> box{};
+  box[0][0] = box[1][1] = box[2][2] = 60.0;
+  rgpot::XTBPot pot;
+  auto [energy, forces, variance] = pot(positions, atmtypes, box);
+  (void)variance;
+  REQUIRE_THAT(energy, WithinAbs(-864.0, 0.5));
+  require_finite_forces(forces, 7);
+}
+
+// xtb 6.7.1 and older give a wrong GFN1 and GFN2 gradient when a bond lies
+// along an axis. The energy is right, so its slope is the reference.
+TEST_CASE("XTBPot forces are the slope of the energy for bonds on an axis",
+          "[xtb][linked][axis]") {
+  // Methanol with C-O along y, and a planar Si-O ring with d functions.
+  struct Molecule {
+    std::vector<int> z;
+    std::vector<double> x;
+  };
+  const Molecule molecules[] = {
+      {{6, 8, 1, 1, 1, 1},
+       {-0.0465, 0.6625,  0.0,    -0.0465, -0.7573, 0.0,
+        -1.0861, 0.9753,  0.0,    0.4389,  1.0712,  0.89,
+        0.4389,  1.0712,  -0.89,  0.8654,  -1.0579, 0.0}},
+      {{14, 8, 14, 8, 1, 1, 1},
+       {0.0,  0.0,  0.0, 1.6, 0.0, 0.0, 1.6, 1.7,  0.0, 0.0, 1.7,
+        0.0,  -0.9, -0.9, 0.7, 2.6, 2.4, 0.7, 2.4, -0.3, 0.1}},
+  };
+  // GFN0 has no such fault, and it stays out of this process: with an xtb
+  // before 6.8.0 no GFN2 can be loaded after it. XTBAfterGfn0Test covers that.
+  const auto method =
+      GENERATE(rgpot::GFNMethod::GFN1xTB, rgpot::GFNMethod::GFN2xTB);
+  // The molecule is wider than the small cell, which must not matter.
+  const double edge = GENERATE(60.0, 2.0);
+  rgpot::XTBConfig cfg;
+  cfg.method = method;
+  cfg.accuracy = 0.01;
+  const double cell[9] = {edge, 0.0, 0.0, 0.0, edge, 0.0, 0.0, 0.0, edge};
+  for (const Molecule &m : molecules) {
+    rgpot::XTBPot pot(cfg);
+    std::vector<double> x = m.x;
+    std::vector<double> forces(x.size());
+    std::vector<double> unused(x.size());
+    const auto energy = [&](double *f) {
+      rgpot::ForceOut out{};
+      out.F = f;
+      pot.forceImpl({m.z.size(), x.data(), m.z.data(), cell}, &out);
+      return out.energy;
+    };
+    energy(forces.data());
+    const double h = 1e-3;
+    for (size_t i = 0; i < x.size(); ++i) {
+      const double at = x[i];
+      x[i] = at + h;
+      const double up = energy(unused.data());
+      x[i] = at - h;
+      const double down = energy(unused.data());
+      x[i] = at;
+      INFO("method " << static_cast<int>(method) << " cell " << edge
+                     << " atoms " << m.z.size() << " component " << i);
+      CHECK_THAT(forces[i], WithinAbs(-(up - down) / (2.0 * h), 1e-3));
+    }
+  }
 }
 
 TEST_CASE("XTBPot hot Si10 and C10 agree with a fresh start",
@@ -727,4 +1194,49 @@ TEST_CASE("XTBPot gap guard is adjustable on a live handle",
   REQUIRE(dl->warmMinGap() == 0.5);
   dl->setWarmMinGap(2.0);
   REQUIRE(dl->warmMinGap() == 2.0);
+}
+
+TEST_CASE("XTBPot keys its results by every setting", "[xtb][linked][cache]") {
+  const rgpot::XTBConfig base;
+  const auto key = [](const rgpot::XTBConfig &config) {
+    return rgpot::XTBPot(config).paramsKey();
+  };
+  REQUIRE(key(base) == key(base));
+  REQUIRE(key(base) != 0);
+  auto other = base;
+  other.method = rgpot::GFNMethod::GFN1xTB;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.charge = 1.0;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.uhf = 2;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.accuracy = 0.1;
+  CHECK(key(other) != key(base));
+
+  rgpot::XTBPot pot(base);
+  const auto before = pot.paramsKey();
+  pot.setElectronicTemperature(5000.0);
+  const auto hot = pot.paramsKey();
+  CHECK(hot != before);
+  pot.setMaxIterations(100);
+  CHECK(pot.paramsKey() != hot);
+  pot.setElectronicTemperature(base.electronic_temperature);
+  pot.setMaxIterations(base.max_iterations);
+  CHECK(pot.paramsKey() == before);
+}
+
+TEST_CASE("XTBPot refuses two atoms on one point", "[xtb][linked][coincident]") {
+  coincident::System water;
+  water.positions = {0.0, 0.0, 0.0, 0.96, 0.0, 0.0, -0.24, 0.93, 0.0};
+  water.numbers = {8, 1, 1};
+  water.box = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
+  coincident::System together = water;
+  together.positions[3] = 0.0;
+  rgpot::XTBPot pot(rgpot::XTBConfig{});
+  coincident::requireRefused(pot, together, 0, 1);
+  REQUIRE(std::isfinite(coincident::evaluate(pot, water).energy));
+  coincident::requireRefused(pot, together, 0, 1);
 }

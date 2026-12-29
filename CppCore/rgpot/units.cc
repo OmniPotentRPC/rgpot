@@ -8,185 +8,78 @@
 // using std::invalid_argument instead of C10_THROW_ERROR.
 
 #include "rgpot/units.hpp"
+#include "rgpot/units_table.hpp"
 
-#include <algorithm>
-#include <array>
-#include <cctype>
 #include <cmath>
+#include <locale>
 #include <memory>
+#include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <variant>
 #include <vector>
 
 namespace rgpot::units {
 
-// ---- Dimensional analysis types ----
+using namespace detail;
 
-enum class DimIndex {
-  LENGTH = 0,
-  TIME = 1,
-  MASS = 2,
-  CHARGE = 3,
-  TEMPERATURE = 4,
-  COUNT = 5
-};
+// ---- Lookup of a spelling ----
 
-struct Dimension {
-  std::array<double, 5> exponents = {};
-
-  Dimension operator*(const Dimension &other) const {
-    Dimension result;
-    for (size_t i = 0; i < static_cast<size_t>(DimIndex::COUNT); ++i) {
-      result.exponents[i] = exponents[i] + other.exponents[i];
-    }
-    return result;
+// Only ASCII letters change, so the bytes of a UTF-8 sequence stay as they are
+// in every locale.
+static std::string to_lower(std::string_view text) {
+  std::string lower(text);
+  for (char &ch : lower) {
+    if (ch >= 'A' && ch <= 'Z')
+      ch = static_cast<char>(ch - 'A' + 'a');
   }
-
-  Dimension operator/(const Dimension &other) const {
-    Dimension result;
-    for (size_t i = 0; i < static_cast<size_t>(DimIndex::COUNT); ++i) {
-      result.exponents[i] = exponents[i] - other.exponents[i];
-    }
-    return result;
-  }
-
-  Dimension pow(double p) const {
-    Dimension result;
-    for (size_t i = 0; i < static_cast<size_t>(DimIndex::COUNT); ++i) {
-      result.exponents[i] = exponents[i] * p;
-    }
-    return result;
-  }
-
-  bool operator==(const Dimension &other) const {
-    for (size_t i = 0; i < static_cast<size_t>(DimIndex::COUNT); ++i) {
-      if (std::fabs(exponents[i] - other.exponents[i]) > 1e-10) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  bool operator!=(const Dimension &other) const { return !(*this == other); }
-
-  std::string to_string() const {
-    static const char *NAMES[] = {"L", "T", "M", "Q", "Th"};
-    std::string result;
-    bool first = true;
-    for (size_t i = 0; i < static_cast<size_t>(DimIndex::COUNT); ++i) {
-      double v = exponents[i];
-      if (std::fabs(v) < 1e-10)
-        continue;
-      if (!first)
-        result += " ";
-      first = false;
-      result += NAMES[i];
-      if (std::fabs(v - 1.0) >= 1e-10 && std::fabs(v + 1.0) >= 1e-10) {
-        if (std::fabs(v - std::round(v)) < 1e-10) {
-          result += "^" + std::to_string(static_cast<int>(std::round(v)));
-        } else {
-          result += "^" + std::to_string(v);
-        }
-      }
-      if (std::fabs(v + 1.0) < 1e-10) {
-        result += "^-1";
-      }
-    }
-    if (result.empty())
-      result = "dimensionless";
-    return result;
-  }
-};
-
-struct UnitValue {
-  double factor;
-  Dimension dim;
-};
-
-//                                       L   T   M   Q   Th
-static const Dimension DIM_LENGTH = {{1, 0, 0, 0, 0}};
-static const Dimension DIM_TIME = {{0, 1, 0, 0, 0}};
-static const Dimension DIM_MASS = {{0, 0, 1, 0, 0}};
-static const Dimension DIM_CHARGE = {{0, 0, 0, 1, 0}};
-static const Dimension DIM_ENERGY = {{2, -2, 1, 0, 0}};
-static const Dimension DIM_NONE = {{0, 0, 0, 0, 0}};
-
-static std::string to_lower(std::string s) {
-  std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
-    return c < 128 ? static_cast<char>(std::tolower(c)) : static_cast<char>(c);
-  });
-  return s;
+  return lower;
 }
 
-// ---- Base unit table (SI factors) ----
-// Derived from metatomic-torch units.cpp (metatensor/metatomic PR #173)
+static const UnitSpelling *find_spelling(const std::string &token) {
+  const std::string lower = to_lower(token);
+  for (const UnitSpelling &row : UNIT_SPELLINGS) {
+    if (row.text == (row.letter_case == LetterCase::Any ? lower : token))
+      return &row;
+  }
+  return nullptr;
+}
 
-static const auto BASE_UNITS = std::unordered_map<std::string, UnitValue>{
-    // Length
-    {"angstrom", {1e-10, DIM_LENGTH}},
-    {"a", {1e-10, DIM_LENGTH}},
-    {"bohr", {5.2917721054482e-11, DIM_LENGTH}},
-    {"nm", {1e-9, DIM_LENGTH}},
-    {"nanometer", {1e-9, DIM_LENGTH}},
-    {"meter", {1.0, DIM_LENGTH}},
-    {"m", {1.0, DIM_LENGTH}},
-    {"cm", {1e-2, DIM_LENGTH}},
-    {"centimeter", {1e-2, DIM_LENGTH}},
-    {"mm", {1e-3, DIM_LENGTH}},
-    {"millimeter", {1e-3, DIM_LENGTH}},
-    {"um", {1e-6, DIM_LENGTH}},
-    {"\xc2\xb5m", {1e-6, DIM_LENGTH}}, // UTF-8 micro sign
-    {"micrometer", {1e-6, DIM_LENGTH}},
+/// Throws for a token without a row, and names the rows that differ from it in
+/// the letter case only.
+[[noreturn]] static void refuse_unit(const std::string &token) {
+  const std::string lower = to_lower(token);
+  std::string accepted;
+  for (const UnitSpelling &row : UNIT_SPELLINGS) {
+    if (to_lower(row.text) != lower)
+      continue;
+    accepted += accepted.empty() ? "'" : ", '";
+    accepted += row.text;
+    accepted += "'";
+  }
+  std::string message = "unknown unit '" + token + "'";
+  if (!accepted.empty())
+    message += "; the letter case matters, accepted: " + accepted;
+  throw std::invalid_argument(message);
+}
 
-    // Energy
-    {"ev", {1.602176634e-19, DIM_ENERGY}},
-    {"mev", {1.602176634e-19 * 1e-3, DIM_ENERGY}},
-    {"hartree", {4.359744722206048e-18, DIM_ENERGY}},
-    {"ry", {2.179872361103024e-18, DIM_ENERGY}},
-    {"rydberg", {2.179872361103024e-18, DIM_ENERGY}},
-    {"joule", {1.0, DIM_ENERGY}},
-    {"j", {1.0, DIM_ENERGY}},
-    {"kcal", {4184.0, DIM_ENERGY}},
-    {"kj", {1000.0, DIM_ENERGY}},
-
-    // Time
-    {"s", {1.0, DIM_TIME}},
-    {"second", {1.0, DIM_TIME}},
-    {"ms", {1e-3, DIM_TIME}},
-    {"millisecond", {1e-3, DIM_TIME}},
-    {"us", {1e-6, DIM_TIME}},
-    {"\xc2\xb5s", {1e-6, DIM_TIME}}, // UTF-8 micro sign
-    {"microsecond", {1e-6, DIM_TIME}},
-    {"ns", {1e-9, DIM_TIME}},
-    {"nanosecond", {1e-9, DIM_TIME}},
-    {"ps", {1e-12, DIM_TIME}},
-    {"picosecond", {1e-12, DIM_TIME}},
-    {"fs", {1e-15, DIM_TIME}},
-    {"femtosecond", {1e-15, DIM_TIME}},
-
-    // Mass
-    {"u", {1.6605390689252e-27, DIM_MASS}},
-    {"dalton", {1.6605390689252e-27, DIM_MASS}},
-    {"kg", {1.0, DIM_MASS}},
-    {"kilogram", {1.0, DIM_MASS}},
-    {"g", {1e-3, DIM_MASS}},
-    {"gram", {1e-3, DIM_MASS}},
-    {"electron_mass", {9.109383713928e-31, DIM_MASS}},
-    {"m_e", {9.109383713928e-31, DIM_MASS}},
-
-    // Charge
-    {"e", {1.602176634e-19, DIM_CHARGE}},
-    {"coulomb", {1.0, DIM_CHARGE}},
-    {"c", {1.0, DIM_CHARGE}},
-
-    // Dimensionless
-    {"mol", {6.02214076e23, DIM_NONE}},
-
-    // Derived
-    {"hbar", {1.0545718176462e-34, {{2, -1, 1, 0, 0}}}},
-};
+/// The value of @p token when all of it is a finite decimal number, such as
+/// `2`, `-0.5` or `1e-10`. `2angstrom`, `0x10`, `inf` and `nan` are none. The
+/// decimal sign is a point in every locale.
+static std::optional<double> read_number(const std::string &token) {
+  if (token.find_first_not_of("0123456789.+-eE") != std::string::npos)
+    return std::nullopt;
+  std::istringstream in(token);
+  in.imbue(std::locale::classic());
+  double value = 0.0;
+  if (!(in >> value) || !std::isfinite(value) ||
+      in.peek() != std::istringstream::traits_type::eof())
+    return std::nullopt;
+  return value;
+}
 
 // ---- Tokenizer ----
 
@@ -230,54 +123,52 @@ struct Token {
   }
 };
 
+/// Splits at operators and at ASCII whitespace. Whitespace ends a token, so
+/// `m s` is two units without an operator and no millisecond.
 static std::vector<Token> tokenize(const std::string &unit) {
   std::vector<Token> tokens;
   std::string current;
-  for (size_t i = 0; i < unit.size(); ++i) {
-    auto byte = static_cast<unsigned char>(unit[i]);
-    // Handle UTF-8 micro sign (U+00B5): 0xC2 0xB5
-    if (byte == 0xC2 && i + 1 < unit.size() &&
-        static_cast<unsigned char>(unit[i + 1]) == 0xB5) {
-      current += unit[i];
-      current += unit[i + 1];
-      ++i;
-      continue;
+  const auto finish = [&] {
+    if (!current.empty()) {
+      tokens.push_back({TokenType::Value, current});
+      current.clear();
     }
-    char ch = unit[i];
-    if (ch == '*' || ch == '/' || ch == '^' || ch == '(' || ch == ')') {
-      if (!current.empty()) {
-        tokens.push_back({TokenType::Value, current});
-        current.clear();
-      }
-      TokenType t;
-      switch (ch) {
-      case '*':
-        t = TokenType::Mul;
-        break;
-      case '/':
-        t = TokenType::Div;
-        break;
-      case '^':
-        t = TokenType::Pow;
-        break;
-      case '(':
-        t = TokenType::LParen;
-        break;
-      case ')':
-        t = TokenType::RParen;
-        break;
-      default:
-        t = TokenType::Value;
-        break;
-      }
-      tokens.push_back({t, std::string(1, ch)});
-    } else if (std::isspace(byte) == 0) {
+  };
+  for (const char ch : unit) {
+    switch (ch) {
+    case '*':
+      finish();
+      tokens.push_back({TokenType::Mul, "*"});
+      break;
+    case '/':
+      finish();
+      tokens.push_back({TokenType::Div, "/"});
+      break;
+    case '^':
+      finish();
+      tokens.push_back({TokenType::Pow, "^"});
+      break;
+    case '(':
+      finish();
+      tokens.push_back({TokenType::LParen, "("});
+      break;
+    case ')':
+      finish();
+      tokens.push_back({TokenType::RParen, ")"});
+      break;
+    case ' ':
+    case '\t':
+    case '\n':
+    case '\r':
+    case '\f':
+    case '\v':
+      finish();
+      break;
+    default:
       current += ch;
     }
   }
-  if (!current.empty()) {
-    tokens.push_back({TokenType::Value, current});
-  }
+  finish();
   return tokens;
 }
 
@@ -432,21 +323,14 @@ static UnitExprPtr read_expr(std::vector<Token> &stream) {
   stream.pop_back();
   switch (token.type) {
   case TokenType::Value: {
-    auto lower = to_lower(token.value);
-    auto it = BASE_UNITS.find(lower);
-    if (it != BASE_UNITS.end()) {
-      auto expr = std::make_unique<UnitExpr>();
-      expr->data = UnitExpr::Val{it->second, token.value};
-      return expr;
-    }
-    try {
-      double val = std::stod(token.value);
-      auto expr = std::make_unique<UnitExpr>();
-      expr->data = UnitExpr::Val{{val, DIM_NONE}, token.value};
-      return expr;
-    } catch (...) {
-      throw std::invalid_argument("unknown unit '" + token.value + "'");
-    }
+    auto expr = std::make_unique<UnitExpr>();
+    if (const UnitSpelling *row = find_spelling(token.value))
+      expr->data = UnitExpr::Val{row->value, token.value};
+    else if (const auto number = read_number(token.value))
+      expr->data = UnitExpr::Val{{*number, DIM_NONE}, token.value};
+    else
+      refuse_unit(token.value);
+    return expr;
   }
   case TokenType::Mul: {
     auto rhs = read_expr(stream);
@@ -519,7 +403,12 @@ double unit_conversion_factor(const std::string &from_unit,
                                 " but '" + to_unit + "' has dimension " +
                                 to.dim.to_string());
   }
-  return from.factor / to.factor;
+  const double factor = from.factor / to.factor;
+  if (!std::isfinite(factor) || factor == 0.0) {
+    throw std::invalid_argument("no finite conversion factor from '" +
+                                from_unit + "' to '" + to_unit + "'");
+  }
+  return factor;
 }
 
 void validate_unit(const std::string &quantity, const std::string &unit) {

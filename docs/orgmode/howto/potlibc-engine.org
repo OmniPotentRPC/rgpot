@@ -13,17 +13,19 @@ There is no potlibc potential type or potlibc feature in =librgpot= or
 
 ** Install potlibc
 
-Build and install potlibc first, at the revision the plugin tests run against.
-The reference energies in =engines/test_potlibc_engine.c= can change between
-potlibc revisions, so do not build the branch tip.
-Its [[https://omnipotentrpc.github.io/potlibc/][surface catalog]] lists the
+Build and install potlibc first, at the release the tests run against, 0.3.0.
+The reference values of the tests can change between potlibc versions, so do not
+build the branch tip.
+=EngineTableTest= of a =-Dwith_cbe=enabled= build needs 0.3.0: the =ch52008=
+forces of older versions are smaller by a factor of 1 + 2.06e-6.
+Its [[https://potlibc.rgoswami.me/surfaces.html][surface catalog]] lists the
 canonical surface ids and says which surfaces need an atom count. potlibc needs
 a Fortran compiler and a =lapack= pkg-config module.
 
 #+attr_rgpot: syntax
 #+begin_src bash
 git clone https://github.com/OmniPotentRPC/potlibc.git
-git -C potlibc checkout 85e9896be0da2b7f95d9a281a6f30c2c8ca76d8c
+git -C potlibc checkout v0.3.0
 meson setup potlibc/build potlibc --prefix="$HOME/.local" --libdir=lib
 meson compile -C potlibc/build
 meson install -C potlibc/build
@@ -190,7 +192,7 @@ Enable the generic loader, not a potlibc-specific feature.
 #+attr_rgpot: syntax
 #+begin_src toml
 [dependencies]
-rgpot-core = { version = "3.9.0", features = ["engine"] }
+rgpot-core = { version = "4.1.0", features = ["engine"] }
 #+end_src
 # [[[end]]]
 

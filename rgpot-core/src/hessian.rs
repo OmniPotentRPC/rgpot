@@ -143,28 +143,49 @@ pub(crate) struct HessianState {
     force_calls: AtomicU64,
 }
 
-/// The scheme a request runs: `EXACT` resolved against the registered
-/// callbacks, and the callback schemes refused without theirs.
-fn resolve(
-    scheme: rgpot_hessian_scheme_t,
-    analytic: bool,
-    ad: bool,
-) -> Result<rgpot_hessian_scheme_t, HvpError> {
-    use rgpot_hessian_scheme_t::*;
-    match scheme {
-        RGPOT_HESSIAN_ANALYTIC if !analytic => Err(invalid(
-            "RGPOT_HESSIAN_ANALYTIC: no Hessian callback is registered",
-        )),
-        RGPOT_HESSIAN_AD if !ad => Err(invalid(
-            "RGPOT_HESSIAN_AD: no dual-number Hessian callback is registered",
-        )),
-        RGPOT_HESSIAN_EXACT if analytic => Ok(RGPOT_HESSIAN_ANALYTIC),
-        RGPOT_HESSIAN_EXACT if ad => Ok(RGPOT_HESSIAN_AD),
-        RGPOT_HESSIAN_EXACT => Err(invalid(
-            "RGPOT_HESSIAN_EXACT: neither an analytic nor a dual-number Hessian \
-             callback is registered",
-        )),
-        other => Ok(other),
+/// What computes a Hessian. A callback scheme holds its callback.
+#[derive(Clone, Copy)]
+enum Source {
+    Central,
+    Analytic(HessianCallback),
+    Ad(HessianCallback),
+}
+
+impl Source {
+    /// The source of `scheme`: `EXACT` resolved against the registered
+    /// callbacks, and the callback schemes refused without theirs.
+    fn resolve(
+        scheme: rgpot_hessian_scheme_t,
+        analytic: Option<HessianCallback>,
+        ad: Option<HessianCallback>,
+    ) -> Result<Self, HvpError> {
+        use rgpot_hessian_scheme_t::*;
+        let analytic = analytic.map(Self::Analytic);
+        let ad = ad.map(Self::Ad);
+        match scheme {
+            RGPOT_HESSIAN_CENTRAL => Ok(Self::Central),
+            RGPOT_HESSIAN_ANALYTIC => analytic.ok_or_else(|| {
+                invalid("RGPOT_HESSIAN_ANALYTIC: no Hessian callback is registered")
+            }),
+            RGPOT_HESSIAN_AD => ad.ok_or_else(|| {
+                invalid("RGPOT_HESSIAN_AD: no dual-number Hessian callback is registered")
+            }),
+            RGPOT_HESSIAN_EXACT => analytic.or(ad).ok_or_else(|| {
+                invalid(
+                    "RGPOT_HESSIAN_EXACT: neither an analytic nor a dual-number Hessian \
+                     callback is registered",
+                )
+            }),
+        }
+    }
+
+    /// The scheme that ran, as the caller sees it.
+    fn scheme(self) -> rgpot_hessian_scheme_t {
+        match self {
+            Self::Central => rgpot_hessian_scheme_t::RGPOT_HESSIAN_CENTRAL,
+            Self::Analytic(_) => rgpot_hessian_scheme_t::RGPOT_HESSIAN_ANALYTIC,
+            Self::Ad(_) => rgpot_hessian_scheme_t::RGPOT_HESSIAN_AD,
+        }
     }
 }
 
@@ -270,20 +291,18 @@ impl rgpot_potential_t {
         let state = self.hessian_state();
         let analytic = *lock(&state.analytic);
         let ad = *lock(&state.ad);
-        let scheme = resolve(scheme, analytic.is_some(), ad.is_some())?;
+        let source = Source::resolve(scheme, analytic, ad)?;
         let call = |callback: HessianCallback, out: *mut f64| unsafe {
             callback(self.pot_user_data, input, out)
         };
-        match scheme {
-            rgpot_hessian_scheme_t::RGPOT_HESSIAN_ANALYTIC => {
-                let callback = analytic.expect("resolved against it");
+        match source {
+            Source::Analytic(callback) => {
                 run_callback("Hessian callback", "Hessian callback", hessian_out, |out| {
                     call(callback, out)
                 })?;
                 state.by_analytic.fetch_add(1, Ordering::Relaxed);
             }
-            rgpot_hessian_scheme_t::RGPOT_HESSIAN_AD => {
-                let callback = ad.expect("resolved against it");
+            Source::Ad(callback) => {
                 run_callback(
                     "dual-number Hessian callback",
                     "dual-number Hessian callback",
@@ -292,7 +311,7 @@ impl rgpot_potential_t {
                 )?;
                 state.by_ad.fetch_add(1, Ordering::Relaxed);
             }
-            rgpot_hessian_scheme_t::RGPOT_HESSIAN_CENTRAL => {
+            Source::Central => {
                 let scale = 1.0 / (2.0 * h);
                 let mut x = geometry.positions.clone();
                 for c in 0..dim {
@@ -323,9 +342,8 @@ impl rgpot_potential_t {
                 }
                 state.by_central.fetch_add(1, Ordering::Relaxed);
             }
-            rgpot_hessian_scheme_t::RGPOT_HESSIAN_EXACT => unreachable!("resolved above"),
         }
-        Ok(scheme)
+        Ok(source.scheme())
     }
 }
 

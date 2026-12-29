@@ -174,22 +174,25 @@ inline constexpr std::uint32_t kCxxLayoutRevision = 2;
 /// did not increase.
 ///
 /// This is not `RGPOT_ABI_LAYOUT_REVISION`. The C ABI stamp in `rgpot.h`
-/// is major 1, minor 11, layout revision 1. Minor 1 added
+/// is major 1, minor 13, layout revision 2. Layout revision 2 is the
+/// eindir-core 0.8.1 objective: `eindir_objective_t` appends `descriptor`,
+/// so `rgpot_potential_t` is larger and every field after `base` moved.
+/// Minor 1 added
 /// `rgpot_eindir_abi_compatible`, minor 2 the Hessian-vector functions,
 /// minor 3 the fused-cache settings and error kind, minor 4 the Taylor
 /// jet functions, minor 5 the engine and RPC Hessian-vector exports,
 /// minor 6 `rgpot_potential_new_eam_table` and minor 8 the dense Hessian,
 /// the dual-number callbacks and the derivative capabilities and counts.
 /// Minor 9 added `rgpot_mdi_server_start`, minor 10
-/// `rgpot_rpc_client_select_orbitals`, and minor 11 the opt-in stress
-/// entry points. The molecular-dynamics session, including its optional
-/// neighbour-exchange callbacks, is a C++ session vtable on librgpot
-/// (not exports of librgpot_core). It did not move the soversion.
-/// `kCxxLayoutRevision` stays 2. No exported C struct of that header
-/// changed layout. The neighbour query is `RGPOT_NLIST_ABI` 4.
-/// The C API is exported from librgpot, so it has no shared library of
-/// its own and rides this SONAME. `librgpot_mpi` stays at soversion 3
-/// (`RGPOT_MPI_ABI_VERSION` 1, unchanged).
+/// `rgpot_rpc_client_select_orbitals`, minor 11 the opt-in stress
+/// entry points and minor 13 `rgpot_potential_set_neutral`. The
+/// molecular-dynamics session, including its optional neighbour-exchange
+/// callbacks, is a C++ session vtable on librgpot (not exports of
+/// librgpot_core). It did not move the soversion. `kCxxLayoutRevision` stays 2.
+/// That session changed no exported C struct of that header. The neighbour
+/// query is `RGPOT_NLIST_ABI` 4. The C API is exported from librgpot, so it
+/// has no shared library of its own and rides this SONAME. `librgpot_mpi`
+/// stays at soversion 3 (`RGPOT_MPI_ABI_VERSION` 1, unchanged).
 ///
 /// 5 records LJPot and MorsePot gaining a Neighbours and a CachedPairs.
 /// Soversion 4 hashed those classes at 120 and 136 bytes. They are 1016
@@ -222,7 +225,14 @@ inline constexpr std::uint32_t kCxxLayoutRevision = 2;
 /// 10 stamps `ForceInput::compute_stress`. The field grows `ForceInput`.
 /// 11 stamps `PotCaps::energyOnly` and `PotCaps::stochasticEnergy`, which
 /// `QMCPot` sets. The two fields grow `PotCaps`.
-inline constexpr std::uint32_t kCxxSoversion = 11;
+/// 12 changes no stamped type, so the hash is that of 11. `ORCACConfig`
+/// has `keep_files` in the padding after `restart`. The exported `ORCACPot`
+/// constructor takes the struct by value, and a caller compiled for 11
+/// leaves that byte unset. `nlist::NeighborList` has no pair columns, so
+/// it and `TersoffSiC`, which holds one, are smaller.
+/// 13 stamps `LJConfig::tail_correction`. `LJConfig` grows, and `LJPot`,
+/// which holds one, grows with it.
+inline constexpr std::uint32_t kCxxSoversion = 13;
 
 /// One recorded no-cache layout hash. `tag` is `kCxxPlatformTag`.
 struct CxxSoversionEntry {
@@ -237,7 +247,7 @@ struct CxxSoversionEntry {
 /// The linux row is the stamp the cxx-layout-stamp workflow printed on
 /// ubuntu-latest, the same value as a conda GCC 14 build outside CI.
 inline constexpr std::array<CxxSoversionEntry, 1> kCxxSoversionTable{{
-    {"linux-x86_64-libstdc++-lp64", 0xd33080eff0cb6e42ull},
+    {"linux-x86_64-libstdc++-lp64", 0xcfb57ec5c2db81a2ull},
 }};
 
 /// This translation unit's platform tag (`os-arch-stdlib-datamodel`).
@@ -365,6 +375,7 @@ constexpr std::uint64_t compute_hash() {
   f.add(offsetof(LJConfig, cutoff));
   f.add(offsetof(LJConfig, psi));
   f.add(offsetof(LJConfig, switch_width));
+  f.add(offsetof(LJConfig, tail_correction));
   f.type<LJClusterConfig>();
   f.add(offsetof(LJClusterConfig, u0));
   f.add(offsetof(LJClusterConfig, cutoff));

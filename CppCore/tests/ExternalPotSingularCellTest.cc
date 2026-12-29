@@ -1,7 +1,8 @@
 // MIT License
 // Copyright 2023--present rgpot developers
 //
-// GromacsPot and OpenMMPot reject a non-finite cell before the
+// GromacsPot and OpenMMPot take a zero cell vector as an open direction
+// and reject a non-finite cell before the
 // orthorhombic branch. A singular skew cell is rejected after that
 // branch, before the neighbour list and before a native engine.
 
@@ -22,6 +23,9 @@
 #include "rgpot/nlist/Neighbours.hpp"
 
 namespace {
+
+constexpr const char *kRefused = "rgpot_md_native_force failed: native "
+                                 "Lennard-Jones rejected the geometry";
 
 std::array<double, 9> diagonal(double x, double y, double z) {
   return {x, 0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, z};
@@ -148,13 +152,9 @@ template <typename Pot> void require_rejection(Pot &pot) {
 
   const std::array<double, 9> zero_row = {
       1e200, 1e200, 1e200, 1e200, -1e200, 1e200, 0.0, 0.0, 0.0};
-  // The stored determinant is zero and the roundoff limit is not finite,
-  // so that comparison does not reject this cell. The row-normalized
-  // determinant is not finite and the infinity norm is finite. The
-  // zero-row check rejects it. MinimumImage throws the same message
-  // for these rows, so the in-process call still throws periodic cell
-  // must be nonsingular when the check is absent. The native assertion
-  // is the one that discriminates the check.
+  // A zero row is an open direction, so the other two are the cell. Their
+  // squared lengths overflow, and the call is refused for them before the
+  // gate and before a native engine.
   REQUIRE(row_is_zero(zero_row));
   REQUIRE(std::isfinite(stored_det(zero_row)));
   REQUIRE(stored_det(zero_row) == 0.0);
@@ -163,7 +163,7 @@ template <typename Pot> void require_rejection(Pot &pot) {
   REQUIRE(!std::isfinite(normalized_det(zero_row)));
   REQUIRE(std::isfinite(inf_norm(zero_row)));
   REQUIRE_THROWS_WITH(evaluate(pot, 2, zero_row, forces),
-                      "periodic cell must be nonsingular");
+                      "a periodic cell vector is zero or not finite");
   const std::array<double, 9> scaled_zero = {1e200, 0.0, 0.0, 2e200, 0.0,
                                              0.0,   0.0, 0.0, 0.0};
   REQUIRE(row_is_zero(scaled_zero));
@@ -174,7 +174,7 @@ template <typename Pot> void require_rejection(Pot &pot) {
   REQUIRE(!std::isfinite(normalized_det(scaled_zero)));
   REQUIRE(std::isfinite(inf_norm(scaled_zero)));
   REQUIRE_THROWS_WITH(evaluate(pot, 2, scaled_zero, forces),
-                      "periodic cell must be nonsingular");
+                      "a periodic cell vector is zero or not finite");
   // No row is zero. The stored determinant is infinite and the roundoff
   // limit is finite. The row-normalized determinant is finite and larger
   // than the bound, and the infinity norm is finite, so the gate accepts
@@ -215,17 +215,25 @@ template <typename Pot> void require_rejection(Pot &pot) {
   REQUIRE(!(std::abs(stored_det(huge)) <= roundoff_limit(huge)));
   REQUIRE_THROWS_WITH(evaluate(pot, 2, huge, forces),
                       "periodic cell must be nonsingular");
-  REQUIRE_THROWS_WITH(evaluate(pot, 2, diagonal(-5.0, 0.0, 5.0), forces),
-                      "periodic cell must be nonsingular");
+  const auto turned = evaluate(pot, 2, diagonal(-5.0, 0.0, 5.0), forces);
+  const auto turned_wide =
+      evaluate(pot, 2, diagonal(-5.0, 60.0, 5.0), forces);
+  REQUIRE_THAT(turned.energy,
+               Catch::Matchers::WithinAbs(turned_wide.energy, 1e-13));
+  REQUIRE(turned.has_stress == 0);
 
   const auto zero = evaluate(pot, 2, diagonal(0.0, 0.0, 0.0), forces);
   REQUIRE(zero.has_stress == 0);
   const auto edge = evaluate(pot, 2, diagonal(0.0, 5.0, 5.0), forces);
-  const auto good = evaluate(pot, 2, diagonal(10.0, 11.0, 12.0), forces, true);
-  // An orthorhombic zero row is not singular. The kernel runs and
-  // returns the ordinary energy, and the volume is not positive so
-  // there is no stress.
-  REQUIRE(edge.energy == good.energy);
+  // Twice the cutoff of 8 is 16. A 10 Angstrom cell also contains the
+  // image at 7.3 Angstrom, so this comparison uses a cell wider than that.
+  const auto good = evaluate(pot, 2, diagonal(20.0, 22.0, 24.0), forces, true);
+  // An orthorhombic zero row is not singular. It is an open direction, so
+  // the energy is that of a cell too long there for an image, and the
+  // volume is not positive so there is no stress.
+  const auto open = evaluate(pot, 2, diagonal(60.0, 5.0, 5.0), forces);
+  REQUIRE_THAT(edge.energy, Catch::Matchers::WithinAbs(open.energy, 1e-13));
+  REQUIRE(edge.energy < good.energy);
   REQUIRE(edge.has_stress == 0);
   REQUIRE(good.has_stress == 1);
   REQUIRE(std::isfinite(good.energy));
@@ -442,11 +450,15 @@ void require_native_clauses(Pot &pot, double reference, const char *message) {
   const std::array<double, 9> mixed = {1e-200, 0.0, 0.0, 0.0, 0.0,
                                       1e200,  0.0, 1e200, 0.0};
   REQUIRE_THROWS_WITH(evaluate(pot, 2, zero_row, forces),
-                      "periodic cell must be nonsingular");
+                      "a periodic cell vector is zero or not finite");
   REQUIRE_THROWS_WITH(evaluate(pot, 2, scaled_zero, forces),
-                      "periodic cell must be nonsingular");
-  REQUIRE_THROWS_WITH(evaluate(pot, 2, finite_zero, forces),
-                      "periodic cell must be nonsingular");
+                      "a periodic cell vector is zero or not finite");
+  const std::array<double, 9> finite_wide = {0.0, 0.0, 60.0, 1.0, 0.0,
+                                             0.0, 0.0, 1.0,  0.0};
+  const auto slab = evaluate(pot, 2, finite_zero, forces);
+  const auto slab_wide = evaluate(pot, 2, finite_wide, forces);
+  REQUIRE_THAT(slab.energy, Catch::Matchers::WithinRel(slab_wide.energy, 1e-13));
+  REQUIRE(slab.has_stress == 0);
   REQUIRE(std::abs(normalized_det(extreme)) > bound);
   REQUIRE(!std::isfinite(inf_norm(extreme)));
   REQUIRE_THROWS_WITH(evaluate(pot, 2, extreme, forces),
@@ -455,7 +467,7 @@ void require_native_clauses(Pot &pot, double reference, const char *message) {
   REQUIRE(std::abs(normalized_det(mixed)) > bound);
   REQUIRE(std::isfinite(inf_norm(mixed)));
   REQUIRE_THROWS_WITH(evaluate(pot, 2, mixed, forces),
-                      "rgpot_md_native_force failed");
+                      kRefused);
   REQUIRE_THROWS_AS(evaluate(pot, 2, mixed, forces), std::runtime_error);
   const double row_shape[9] = {1.0, 0.1, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0};
   const double off_shape[9] = {1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0};
@@ -476,7 +488,7 @@ void require_native_clauses(Pot &pot, double reference, const char *message) {
   REQUIRE(std::isfinite(inf_norm(tiny)));
   REQUIRE(std::abs(normalized_det(tiny)) > bound);
   REQUIRE_THROWS_WITH(evaluate(pot, 2, tiny, forces),
-                      "rgpot_md_native_force failed");
+                      kRefused);
   const auto alone = evaluate(pot, 1, zero_row, forces);
   REQUIRE(alone.has_stress == 0);
   const auto tri_large = scaled_unit_tri(1e20);
@@ -486,7 +498,9 @@ void require_native_clauses(Pot &pot, double reference, const char *message) {
   REQUIRE(large_scale.has_stress == 0);
   const auto ortho_zero = diagonal(0.0, 5.0, 5.0);
   const auto native_zero = evaluate(pot, 2, ortho_zero, forces);
-  REQUIRE(native_zero.energy == reference);
+  const auto native_open = evaluate(pot, 2, diagonal(60.0, 5.0, 5.0), forces);
+  REQUIRE_THAT(native_zero.energy,
+               Catch::Matchers::WithinAbs(native_open.energy, 1e-13));
   REQUIRE(native_zero.has_stress == 0);
   const auto wide = diagonal(1e8, 1e8, 1e8);
   const auto native_wide = evaluate(pot, 2, wide, forces);
@@ -513,6 +527,10 @@ TEST_CASE("Gromacs and OpenMM reject a non-finite or singular skew cell",
   const auto openmm_reference =
       evaluate(openmm, 2, diagonal(10.0, 11.0, 12.0), forces);
   REQUIRE(openmm_reference.energy == reference.energy);
+  // The native clauses compare cells wider than twice the cutoff.
+  // That energy is one image, so the reference is a cell of that width.
+  const auto wide_reference =
+      evaluate(gromacs, 2, diagonal(20.0, 22.0, 24.0), forces, true);
 
   require_overflowing_scales(gromacs,
                              "linkcell: singular or non-positive cell");
@@ -554,8 +572,9 @@ TEST_CASE("Gromacs and OpenMM reject a non-finite or singular skew cell",
   rgpot::LJPot lj;
   std::array<double, 9> equal_rows{};
   equal_rows.fill(1e200);
-  REQUIRE_THROWS_WITH(evaluate(lj, 2, equal_rows, forces),
-                      "linkcell: singular or non-positive cell");
+  REQUIRE_THROWS_WITH(
+      evaluate(lj, 2, equal_rows, forces),
+      Catch::Matchers::ContainsSubstring("the periodic cell has no volume"));
   const double rank_row0[3] = {1.0, -0.4, 0.2};
   const double rank_row1[3] = {0.3, 1.1, -0.7};
   std::array<double, 9> rank2{};
@@ -604,9 +623,30 @@ TEST_CASE("Gromacs and OpenMM reject a non-finite or singular skew cell",
     rgpot::OpenMMPot native_openmm(native_config);
     REQUIRE(native_gromacs.caps().stress == false);
     REQUIRE(native_openmm.caps().stress == false);
-    require_native_clauses(native_gromacs, reference.energy,
-                           "rgpot_md_native_force failed");
-    require_native_clauses(native_openmm, reference.energy,
-                           "rgpot_md_native_force failed");
+    require_native_clauses(native_gromacs, wide_reference.energy,
+                           kRefused);
+    require_native_clauses(native_openmm, wide_reference.energy,
+                           kRefused);
+  }
+}
+
+TEST_CASE("Gromacs and OpenMM key their results by the LJ parameters",
+          "[external][cache]") {
+  const rgpot::ExternalLjConfig base;
+  auto deep = base;
+  deep.u0 = 2.0;
+  auto wide = base;
+  wide.cutoff = 9.0;
+  auto large = base;
+  large.psi = 1.1;
+  const rgpot::GromacsPot gromacs(base);
+  const rgpot::OpenMMPot openmm(base);
+  CHECK(gromacs.paramsKey() != 0);
+  CHECK(openmm.paramsKey() != 0);
+  CHECK(gromacs.paramsKey() == rgpot::GromacsPot(base).paramsKey());
+  CHECK(openmm.paramsKey() == rgpot::OpenMMPot(base).paramsKey());
+  for (const auto &other : {deep, wide, large}) {
+    CHECK(gromacs.paramsKey() != rgpot::GromacsPot(other).paramsKey());
+    CHECK(openmm.paramsKey() != rgpot::OpenMMPot(other).paramsKey());
   }
 }

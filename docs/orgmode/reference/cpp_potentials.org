@@ -6,8 +6,8 @@
 
 Every potential derives from =rgpot::Potential<Derived>=, which derives from
 =rgpot::PotentialBase=.
-Energies are eV, lengths are Angstrom and forces are eV/Angstrom unless an entry
-says otherwise.
+Energies are eV.
+Lengths are Angstrom and forces are eV/Angstrom unless an entry says otherwise.
 This page lists the constructors, their configuration structs and the members
 each class adds.
 The members every potential inherits (=forceImpl=, =forceBatch=, =caps=,
@@ -31,6 +31,21 @@ exact Hessian-vector product.
 - Outputs :: a built-in potential with energy, force and analytic HVP calls.
 - Errors :: model-specific invalid parameters and nondifferentiable LEPS
   geometries throw.
+
+*** =rgpot::AnalyticModelPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the constructor parameters.
+  The LEPS surfaces that take no parameters return 0: each has its own potential
+  type, which the result-cache key also holds.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
 
 *** =rgpot::MullerBrownConfig=
 
@@ -403,6 +418,35 @@ int main() {
 }
 #+end_src
 
+** Two atoms on one point
+
+A pair at zero separation has no direction, so no force is defined for it.
+Every potential made of pairs or of a neighbour list refuses such a geometry
+with =std::domain_error=, and so do the machine-learned potentials and the
+frontends of the electronic-structure codes.
+Python reports it as =rgpot.NumericalError=.
+The message ends with both atoms, counted from zero:
+
+#+attr_rgpot: fragment
+#+begin_example
+MorsePot force is undefined for coincident atoms (0 and 1)
+#+end_example
+
+In a periodic cell an atom on a lattice image of another counts as well.
+Rounding keeps those two from a separation of zero, so two atoms closer than
+1e-10 Angstrom count as coincident.
+A separation below 1e-20 Angstrom that is not zero is no rounding error, and it
+is evaluated.
+An image of the atom itself is a full lattice vector away and is an ordinary
+pair.
+
+The frontends of the electronic-structure codes compare the positions alone and
+leave the images to the code.
+The analytic models, =rgpot::GPRPot= and the engine adapters add no check of
+their own.
+The kernels of the Gupta, cluster Lennard-Jones and Cambridge Morse C functions
+have no error channel for a pair and keep the outputs that their pages give.
+
 ** Configuration structs
 
 Each struct is a plain aggregate with inline defaults.
@@ -412,18 +456,20 @@ class.
 *** =rgpot::LJConfig=
 
 - Inputs :: =u0= (well depth, default 1.0), =cutoff= (truncation distance,
-  default 15.0), =psi= (zero-crossing distance, default 1.0), =switch_width=
-  (width of the quintic switch that ends at =cutoff=, default 0.0, which keeps
-  the shifted truncation).
+  default 15.0), =psi= (zero-crossing distance, default 1.0),
+  =switch_width= (quintic switch width, default 0.0) and =tail_correction=
+  (default =false=, =LennardJonesParams.tailCorrection= on the wire).
 - Units :: =u0= in eV; =cutoff=, =psi= and =switch_width= in Angstrom.
 - Outputs :: the parameters of =rgpot::LJPot=.
 - Errors :: the constructor throws =std::invalid_argument= when =switch_width=
-  is non-zero and not in (0, cutoff]. No other field is checked.
+  is non-zero and not in (0, cutoff], or when
+  =tail_correction= is enabled and a non-zero =switch_width= is not below
+  =cutoff=. No other field is checked.
 
 *** =rgpot::LJClusterConfig=
 
-- Inputs :: the fields of =rgpot::LJConfig= with the same defaults: =u0= 1.0,
-  =cutoff= 15.0, =psi= 1.0, =switch_width= 0.0.
+- Inputs :: =u0= 1.0, =cutoff= 15.0, =psi= 1.0, =switch_width= 0.0, with the
+  same defaults as =rgpot::LJConfig=.
 - Units :: =u0= in eV; =cutoff=, =psi= and =switch_width= in Angstrom.
 - Outputs :: the parameters of =rgpot::LJClusterPot=.
 - Errors :: the constructor throws =std::invalid_argument= when =switch_width=
@@ -528,6 +574,20 @@ class.
   below 1, when =a= is not positive, when =epsilon=, =c= or =cutoff= is not
   finite, and when =periodic= is set with a =cutoff= that is not positive.
 
+*** =rgpot::QSCConfig=
+
+- Inputs :: =cutoff= (truncation distance, default 8.0; 0 or less keeps every
+  pair), =verlet_skin= (Verlet neighbour-list skin, default 0.5), =periodic=
+  (sum periodic images inside the cutoff, default true), =stress= (write the
+  Cauchy stress, default false).
+- Units :: =cutoff= and =verlet_skin= in Angstrom; =periodic= and =stress= are
+  boolean flags.
+- Outputs :: the parameters of =rgpot::QSCPot=.
+- Errors :: the constructor throws
+  =std::invalid_argument= when =cutoff= or =verlet_skin= is not finite, when
+  =verlet_skin= is negative, and when =periodic= is set with a =cutoff= that is
+  not positive.
+
 *** =rgpot::EAMCellConfig=
 
 - Inputs :: none; the struct has no fields.
@@ -588,7 +648,10 @@ class.
 - Units :: Angstrom.
 - Outputs :: the parameters of =rgpot::TIP4PPot=, =rgpot::SPCEPot= and
   =rgpot::TIP4PPtPot=.
-- Errors :: none; the constructors do not check the fields.
+  A width of zero cuts the interaction off without a switch.
+- Errors :: the constructors of the three classes throw =std::invalid_argument=
+  unless the cutoff is finite and above zero and the width is between zero and
+  the cutoff.
 
 *** =rgpot::D3Config=
 
@@ -673,6 +736,8 @@ class.
   =std::invalid_argument= when =cutoff= or =alpha= is not positive, when =kmax= is below 1 with =Ewald=, and when =spline_order=
   is outside 3 to 16 with =SPME=.
   SPME raises a =grid= entry below 4 to 4.
+  A cell with slanted vectors is summed in shorter vectors of the same lattice,
+  and the =grid= counts go to them in the order of their lengths.
 
 *** =rgpot::lr::DispersionConfig=
 
@@ -721,10 +786,14 @@ A sentence after the fields names a class whose behaviour differs in detail.
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::D2CpmdPot,
   rgpot::D2Pot, rgpot::EAMPot, rgpot::EAMTablePot, rgpot::EMTPot,
   rgpot::ExprPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MEAMPot,
-  rgpot::MiePot, rgpot::MorsePot, rgpot::SPCEPot, rgpot::StillingerWeberPot,
-  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TIP4PPot,
-  rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot, rgpot::lr::CoulombPot,
-  rgpot::lr::DispersionPot, rgpot::lr::NlhPot
+  rgpot::MiePot, rgpot::MorsePot, rgpot::QSCPot, rgpot::SPCEPot,
+  rgpot::StillingerWeberPot, rgpot::StillingerWeberSi, rgpot::SuttonChenPot,
+  rgpot::TIP4PPot, rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot,
+  rgpot::fortranpots::CuH2Pot, rgpot::fortranpots::EAMAlPot,
+  rgpot::fortranpots::EDIPPot, rgpot::fortranpots::FeHePot,
+  rgpot::fortranpots::LenoskyPot, rgpot::fortranpots::SWPot,
+  rgpot::fortranpots::TersoffPot, rgpot::fortranpots::WaterHPot,
+  rgpot::lr::CoulombPot, rgpot::lr::DispersionPot, rgpot::lr::NlhPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the parameters and a kernel version,
@@ -732,6 +801,8 @@ A sentence after the fields names a class whose behaviour differs in detail.
   The result cache mixes it into its key.
 - Errors :: none.
 
+The classes of =rgpot::fortranpots= have no parameters and return their kernel
+version.
 =rgpot::ExprPot= hashes the expression, each term name and each child's
 =paramsKey=.
 =rgpot::lr::CoulombPot= does not hash =stress= or =short_cutoff=.
@@ -749,7 +820,7 @@ void setNeighbourMode(nlist::Mode mode) noexcept;
 #+end_src
 
 - Applies to :: rgpot::EAMPot, rgpot::EAMTablePot, rgpot::LJClusterPot,
-  rgpot::LJPot, rgpot::MorsePot, rgpot::StillingerWeberPot,
+  rgpot::LJPot, rgpot::MorsePot, rgpot::QSCPot, rgpot::StillingerWeberPot,
   rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TersoffSiC,
   rgpot::ZBLPot
 - Inputs :: =mode=: =nlist::Mode::Stored= keeps a Verlet list of candidate
@@ -764,6 +835,9 @@ In =Auto=, =rgpot::MorsePot= stores from 20000 atoms up.
 =rgpot::ZBLPot=, =rgpot::BuckinghamPot=, =rgpot::BornPot= and =rgpot::MiePot=
 request a stored list below two million atoms and fall back to streaming when
 the pair-index bound or memory does not fit.
+On a cell narrower than twice the cutoff, =rgpot::LJPot=, =rgpot::MorsePot=,
+=rgpot::BuckinghamPot=, =rgpot::BornPot= and =rgpot::MiePot= stream in =Auto=
+from 4096 atoms up, because the image sum does not read the stored pairs.
 
 *** =.forcePerAtom=
 
@@ -774,8 +848,8 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
   rgpot::EMTPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MiePot,
-  rgpot::MorsePot, rgpot::StillingerWeberPot, rgpot::SuttonChenPot,
-  rgpot::ZBLPot
+  rgpot::MorsePot, rgpot::QSCPot, rgpot::StillingerWeberPot,
+  rgpot::SuttonChenPot, rgpot::ZBLPot
 - Inputs :: =in= and =out= as for =forceImpl=; =atoms.energy= (nAtoms doubles or
   null) and =atoms.virial= (6 * nAtoms doubles or null).
 - Units :: per-atom energy and per-atom virial in eV.
@@ -811,8 +885,9 @@ thirds.
 #+end_src
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
-  rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::StillingerWeberPot,
-  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TersoffSiC
+  rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::QSCPot,
+  rgpot::StillingerWeberPot, rgpot::StillingerWeberSi, rgpot::SuttonChenPot,
+  rgpot::TersoffSiC, rgpot::ZBLPot
 - Inputs :: none.
 - Units :: =cutoff= in the length unit of the potential: Angstrom for
   =rgpot::BornPot=, =rgpot::BuckinghamPot=, =rgpot::LJPot=, =rgpot::MiePot=,
@@ -842,11 +917,12 @@ thirds.
 
 =rgpot::BornPot= returns its cutoff with =pairwise= set.
 =rgpot::BuckinghamPot= returns its cutoff with =pairwise= set.
-=rgpot::LJPot= and =rgpot::MorsePot= return their cutoff with =pairwise= set,
-and 0 when the cutoff is 0 or less.
+=rgpot::LJPot=, =rgpot::MorsePot= and =rgpot::ZBLPot= return their cutoff with
+=pairwise= set, and 0 when the cutoff is 0 or less.
+=rgpot::LJPot= also returns 0 when =tail_correction= is enabled.
 =rgpot::MiePot= returns its cutoff with =pairwise= set.
-=rgpot::SuttonChenPot= and =rgpot::EAMTablePot= return their cutoff as a
-many-body range with =densities= 1.
+=rgpot::SuttonChenPot=, =rgpot::QSCPot= and =rgpot::EAMTablePot= return their
+cutoff as a many-body range with =densities= 1.
 =rgpot::SuttonChenPot= returns 0 when its cutoff is 0 or less, since it then
 keeps every pair.
 =rgpot::StillingerWeberSi= returns =kCut * kSigma= with =full= set and =reach= 2.
@@ -869,7 +945,7 @@ equals the cutoff.
 void densityStage(const HalfList &list, double *densities) const;
 #+end_src
 
-- Applies to :: rgpot::EAMTablePot, rgpot::SuttonChenPot
+- Applies to :: rgpot::EAMTablePot, rgpot::QSCPot, rgpot::SuttonChenPot
 - Inputs :: =list=, a =rgpot::HalfList= from =CppCore/rgpot/Staged.hpp=.
   It holds the positions and atomic numbers of the host's =nOwned= atoms
   followed by their copies, =nAtoms= in all, and a half neighbour list over the
@@ -877,8 +953,9 @@ void densityStage(const HalfList &list, double *densities) const;
   =densities= holds =locality().densities= values per atom for all =nAtoms=
   atoms, zeroed by the caller.
 - Units :: positions in the length unit of the potential.
-  The densities are those of the table for =rgpot::EAMTablePot= and sums of
-  \((a/r)^m\) for =rgpot::SuttonChenPot=.
+  The densities are those of the table for =rgpot::EAMTablePot=, sums of
+  \((a_{ab}/r)^{m_{ab}}\) for =rgpot::QSCPot= and sums of \((a/r)^m\) for
+  =rgpot::SuttonChenPot=.
 - Outputs :: adds the density of each listed pair to its row atom, and to the
   other atom when that one is owned or =list.newton= is set.
   Pairs beyond the cutoff are skipped, so a list built with a skin works.
@@ -887,10 +964,13 @@ void densityStage(const HalfList &list, double *densities) const;
   its copies.
 - Errors :: =rgpot::EAMTablePot= throws =std::invalid_argument= when a pair
   within the cutoff has an atomic number in no element line.
+  =rgpot::QSCPot= throws =std::invalid_argument= when =list.atmnrs= is null and
+  =list.nAtoms > 0=, or when a pair within the cutoff has an atomic number not
+  in the element table.
   =rgpot::SuttonChenPot= throws nothing.
 
-=rgpot::LJPot= and =rgpot::MorsePot= have no densities; their =densityStage= is
-listed with each class.
+=rgpot::LJPot=, =rgpot::MorsePot= and =rgpot::ZBLPot= have no densities; their
+=densityStage= is listed with each class.
 
 *** =.forceStage=
 
@@ -901,7 +981,7 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
 #+end_src
 
 - Applies to :: rgpot::EAMTablePot, rgpot::LJPot, rgpot::MorsePot,
-  rgpot::SuttonChenPot
+  rgpot::QSCPot, rgpot::SuttonChenPot, rgpot::ZBLPot
 - Inputs :: =list= as for =.densityStage=, and =densities= after the host
   completed them; the pair potentials do not read =densities=.
   =forces= holds 3 * nAtoms doubles, and =tally= is a =rgpot::StageTally= or
@@ -921,9 +1001,14 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
 - Errors :: =rgpot::EAMTablePot= throws =std::invalid_argument= when a pair
   within the cutoff, or with a tally an owned atom, has an atomic number in no
   element line.
+  Every class with a staged evaluation throws =std::domain_error= for two listed
+  atoms on one point, the many-body potentials from =densityStage=.
+  =rgpot::QSCPot= throws =std::invalid_argument= when =list.atmnrs= is null and
+  =list.nAtoms > 0=, or when a pair within the cutoff or with a tally an owned
+  atom has an atomic number not in the element table.
+  =rgpot::LJPot= throws =std::invalid_argument= when =tail_correction= is
+  enabled.
   The other classes throw nothing.
-
-=rgpot::LJPot= sets =tally->energy= to NaN when two listed atoms coincide.
 
 *** =.listReused=
 
@@ -933,12 +1018,14 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
 #+end_src
 
 - Applies to :: rgpot::EAMPot, rgpot::EAMTablePot, rgpot::LJClusterPot,
-  rgpot::LJPot, rgpot::MorsePot, rgpot::SuttonChenPot, rgpot::TersoffSiC,
-  rgpot::ZBLPot
+  rgpot::LJPot, rgpot::MorsePot, rgpot::QSCPot, rgpot::SuttonChenPot,
+  rgpot::TersoffSiC, rgpot::ZBLPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: true when the last force call kept the Verlet list, because no atom
   had moved by more than half the skin.
+  A cell that =rgpot::EAMPot=, =rgpot::SuttonChenPot= or =rgpot::TersoffSiC=
+  sums over its images has no list, and the result is false.
 - Errors :: none.
 
 *** =.retainedPairs=
@@ -987,7 +1074,8 @@ void setHeldSkin(double skin);
 - Outputs :: a positive skin keeps one list until an atom has moved by more than
   skin/2, or the cell or the atom count changes. 0, the default, rebuilds the
   pairs on every call.
-  Each call drops the list held before.
+  Each call drops the list held before, and so does a force call on a cell that
+  is summed over its images.
 - Errors :: throws =std::invalid_argument= when =skin= is negative or not
   finite.
 
@@ -1033,17 +1121,22 @@ void energyAndGradient(const double *positions, const int *atomic_numbers,
 - Outputs :: =*energy= and =gradient= (3 * n_atoms doubles), the derivative
   dE/dx.
   The force is the negative of the gradient.
-  A null =neighbors= rebuilds the pairs on every call; a list is reused while
-  each atom has moved by at most half its skin and the cell is unchanged.
-  That list is an =nlist::NeighborList=, which rebuilds on any cell change,
-  unlike the variable-cell rule of =nlist::Builder=.
+  The instance holds the pairs and reuses them while each atom has moved by at
+  most half the skin.
+  Any change of the cell rebuilds them, unlike the variable-cell rule of
+  =nlist::Builder=.
+  The skin is =neighbors->skin= when that is positive.
+  Otherwise it is one fifth of the cutoff, or 0 under
+  =setNeighbourMode(nlist::Mode::Stream)=.
+  A cell with a face spacing of at most twice the cutoff is summed over every
+  image in range, and =neighbors= is cleared.
 - Errors :: throws
   =std::invalid_argument= for a null =energy=, or for a null =positions=, =box= or =gradient= when =n_atoms=
   > 0.
 
-=rgpot::StillingerWeberSi= does not read
-=atomic_numbers= and also throws =std::invalid_argument= for a non-finite
-position.
+=rgpot::StillingerWeberSi= also throws =std::invalid_argument= for a non-finite
+position and for an atomic number other than 14.
+A null =atomic_numbers= names no element, and the atoms count as silicon.
 =rgpot::TersoffSiC= also throws
 =std::invalid_argument= for a null =atomic_numbers= and for an atomic number
 other than 14 or 6.
@@ -1116,7 +1209,11 @@ explicit LJPot(const LJConfig &c);
   A non-zero
   =switch_width= drops the shift and multiplies each pair term by a C^2 quintic switch over [cutoff - switch_width,
   cutoff].
-  Pairs use the minimum image in every direction, so the call needs a cell.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
+  The call needs a cell.
   Atomic numbers are not read.
   A cutoff of 0 or less gives zero energy and forces.
   A call writes the stress when =ForceInput::compute_stress= is true.
@@ -1147,7 +1244,7 @@ With the default cutoff of 15 the shifted dimer is -0.999999648834 eV.
 
 #+attr_rgpot: signature
 #+begin_src cpp
-void densityStage(const HalfList &, double *) const;
+void densityStage(const HalfList &list, double *densities) const;
 #+end_src
 
 - Inputs :: a =rgpot::HalfList= and a density array, as for =.densityStage=.
@@ -1155,7 +1252,7 @@ void densityStage(const HalfList &, double *) const;
 - Outputs :: none.
   A pair potential has no densities: =locality().densities= is 0, and the call
   writes nothing.
-- Errors :: none.
+- Errors :: throws =std::invalid_argument= when =tail_correction= is enabled.
 
 *** =rgpot::LJClusterPot=
 
@@ -1179,6 +1276,7 @@ explicit LJClusterPot(const LJClusterConfig &c);
   the energy shift infinite.
   Atomic numbers are not read.
 - Errors :: the errors of =rgpot::LJClusterConfig=.
+  The force call throws =std::invalid_argument= when a position is not finite.
   The direct all-pairs kernel throws =std::bad_alloc= when its scratch
   allocation fails.
 
@@ -1208,14 +1306,15 @@ explicit MorsePot(const MorseConfig &c);
   at =cutoff=.
   A non-zero =switch_width= replaces the shift by the quintic switch, as in
   =rgpot::LJPot=.
-  Pairs use the minimum image in every direction on an orthogonal or sheared
-  cell: a diagonal cell wraps each axis whose diagonal entry (=box[0]=,
-  =box[4]=, =box[8]=) is positive and leaves non-positive axes free, while any
-  non-zero off-diagonal entry uses =nlist::MinimumImage= across the 3x3 cell.
-  Each distinct atom pair contributes at most one minimum image.
-  That is every image inside the cutoff only while the smallest perpendicular
-  face height is at least twice the cutoff.
-  A narrower cell lists every image through =nlist::build=.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image on an orthogonal or sheared cell.
+  A diagonal cell wraps each axis whose diagonal entry (=box[0]=, =box[4]=,
+  =box[8]=) is not zero and leaves the others free.
+  A negative entry wraps like its positive length.
+  Any non-zero off-diagonal entry uses =nlist::MinimumImage= across the 3x3
+  cell.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
   A cutoff of 0 or less gives zero energy and forces.
   Atomic numbers are not read.
   A call writes the stress when =ForceInput::compute_stress= is true.
@@ -1285,13 +1384,15 @@ explicit ZBLPot(const ZBLConfig &c);
 - Outputs :: the universal screened nuclear repulsion.
   A polynomial between =cut_inner= and =cut_global= takes energy and force to
   zero at =cut_global=.
-  Coefficients come from the atomic numbers of the call, so any atomic number is
-  accepted.
-  Boundaries are free: =caps().periodic= is false and the cell is not used to
-  fold pairs.
+  Coefficients come from the atomic numbers of the call, so any positive atomic
+  number is accepted.
+  Pairs use the minimum image through the shared neighbour layer on an
+  orthogonal or sheared cell when a non-zero cell is given, and free boundaries
+  when the cell is null or all zero.
   A call writes the stress when =ForceInput::compute_stress= is true and the
   cell volume is positive.
 - Errors :: the errors of =rgpot::ZBLConfig=.
+  The force call throws =std::invalid_argument= when an atomic number is below 1.
 
 Parameter source: Ziegler, Biersack and Littmark, The Stopping and Range of Ions
 in Matter, Pergamon (1985).
@@ -1318,6 +1419,10 @@ explicit BuckinghamPot(const BuckinghamConfig &c);
   A call writes the stress when =ForceInput::compute_stress= is true and the
   cell volume is positive.
   =caps().stress= is true and =caps().periodic= is true.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
 - Errors :: the errors of =rgpot::BuckinghamConfig=.
   =forceImpl= throws =std::invalid_argument= when a species list is set and an
   atom, or a pair inside the cutoff, has no coefficients.
@@ -1331,6 +1436,8 @@ A non-empty species list does not mix coefficients: each unordered pair is given
 explicitly.
 Below two million atoms =Auto= is relabelled to =Stored=.
 At two million atoms and above =Auto= is passed through.
+On a cell narrower than twice the cutoff, =Auto= is relabelled to =Stream= from
+4096 atoms up.
 The skin is one fifth of the cutoff.
 A pair index is stored only when it fits a signed 32-bit bound and the reported
 available memory.
@@ -1361,6 +1468,20 @@ that bound.
 - Outputs :: the =rgpot::ZBLConfig= the instance was built with.
 - Errors :: none.
 
+*** =rgpot::ZBLPot::densityStage=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+void densityStage(const HalfList &, double *) const;
+#+end_src
+
+- Inputs :: a =rgpot::HalfList= and a density array, as for =.densityStage=.
+- Units :: none.
+- Outputs :: none.
+  A pair potential has no densities: =locality().densities= is 0, and the call
+  writes nothing.
+- Errors :: none.
+
 *** =rgpot::BornPot=
 
 #+attr_rgpot: signature
@@ -1378,7 +1499,10 @@ explicit BornPot(const BornConfig &c);
   An empty species list uses the uniform coefficients and does not read atomic
   numbers.
   A non-empty list selects one coefficient set for each unordered species pair.
-  Pairs use the minimum image in every direction.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image in every direction.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
   With fewer than two million atoms the neighbour list is stored, and its skin
   is one fifth of the cutoff.
   A call writes the stress when =ForceInput::compute_stress= is true and the
@@ -1389,8 +1513,8 @@ explicit BornPot(const BornConfig &c);
   an atomic number is absent from that list.
   A pair with no coefficients throws only when that pair lies inside the cutoff.
   A pair outside the cutoff contributes nothing.
-  It throws =std::domain_error= when the energy, the force or the stress is not
-  finite, including a pair of coincident atoms.
+  It throws =std::domain_error= for coincident atoms, and when the energy, the
+  force or the stress is not finite.
 
 *** =rgpot::BornPot::config=
 
@@ -1420,11 +1544,16 @@ explicit MiePot(const MieConfig &c);
   With =shift= set, the energy subtracts the unshifted pair energy at the
   cutoff, and the force is the derivative of the unshifted pair.
   =caps().periodic= is true and =caps().stress= is true.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
   The call writes the stress when =ForceInput::compute_stress= is true and the
   cell volume is positive.
   A return from that request carries the tensor.
   Below 2000000 atoms the kernel requests a stored list and falls back to
   streaming when the pair-index bound or memory does not fit.
+  On a face narrower than twice the cutoff it streams from 4096 atoms up.
   A stored list keeps a skin of one fifth of the cutoff.
 - Errors :: the errors of =rgpot::MieConfig=.
   =forceImpl=, =operator()= and =forcePerAtom= share one publish path.
@@ -1469,18 +1598,18 @@ explicit EAMPot(const EAMCellConfig &);
 - Outputs :: the cell-list EAM kernel from eOn for aluminium (13), palladium
   (46) and gold (79).
   The element cutoffs are 5.555, 5.412 and 5.5155 Angstrom.
-  The cell is periodic in every direction and only its diagonal (=box[0]=,
-  =box[4]=, =box[8]=) is used.
+  The cell is periodic in every direction and can have any shape and size.
+  A cell at right angles with every edge beyond 11.11 Angstrom, twice the widest
+  cutoff, uses the neighbour list.
+  Any other cell sums every image within the cutoff on one thread and keeps no
+  list.
   A stored list adds a skin of one fifth of the widest cutoff.
-  A force-only call gives the same bits as before stress existed, on every cell.
-  A stress request is answered for an orthorhombic cell (every off-diagonal
-  entry of the box zero): the stress is the strain derivative of that model, and
-  =has_stress= is 1.
-  For any other cell the kernel does not model the tilt, so =has_stress= stays 0
-  and the tensor is zero.
-- Errors :: the force call throws =std::invalid_argument= when a diagonal entry
-  of the box is not positive.
-  An atomic number outside the table throws =std::invalid_argument=.
+  A stress request is answered for every cell: the stress is the strain
+  derivative of the energy, and =has_stress= is 1.
+- Errors :: the force call throws =std::invalid_argument= for a cell without a
+  volume and for an atomic number outside the table.
+  A cell that keeps no list throws =std::domain_error= when two atoms are at one
+  position.
 
 Parameter source: the embedded-atom form is Daw and Baskes, Phys.
 Rev. B 29, 6443 (1984), doi:10.1103/PhysRevB.29.6443.
@@ -1631,8 +1760,9 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
   The constructors throw it in the cases of =rgpot::MEAMConfig=, and for a
   negative atomic number.
   The force call throws it for an atomic number that no element has, for a null
-  input buffer, for a periodic cell that is singular, and for a cell so thin
-  that the image count of the reach is too large.
+  input buffer, for a position that is not finite, for a periodic cell that is
+  singular, and for a cell so thin that the image count of the reach is too
+  large.
 
 *** =rgpot::MEAMPot::cutoff=
 
@@ -1748,6 +1878,109 @@ void setPairTermLimit(std::size_t pairs) noexcept;
   three-phase path and keeps no two-pass terms.
 - Errors :: none.
 
+*** =rgpot::QSCPot=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+QSCPot();
+explicit QSCPot(const QSCConfig &c);
+#+end_src
+
+- Inputs :: a =rgpot::QSCConfig=.
+- Units :: energy in eV, lengths in Angstrom, forces in
+  eV/Angstrom, stress in eV/Angstrom^3.
+- Outputs :: the multi-element Quantum Sutton-Chen energy, analytic forces,
+  optional Cauchy stress and exact analytic Hessian-vector product, with no
+  energy shift at the cutoff.
+  The default element table covers Ni (28), Cu (29), Rh (45), Pd (46), Ag (47),
+  Ir (77), Pt (78) and Au (79).
+  A periodic call sums every image inside the cutoff, including self-images; it
+  is not limited to one minimum image when the cutoff exceeds half the cell.
+  With =periodic= false the cell is not used to fold pairs.
+  With =stress= set the force call writes the stress when the cell volume is
+  positive.
+  Mixtures follow the published equations and do not reproduce eOn; pure
+  elements do.
+  See [[file:qsc.org][Quantum Sutton-Chen potential]].
+- Errors :: the errors of =rgpot::QSCConfig=.
+  The force call throws =std::invalid_argument= for a null =ForceOut=, for a
+  null position, atomic-number or force buffer when =nAtoms > 0=, for a
+  non-finite coordinate, for an atomic number not in the element table, and when
+  =periodic= is set and the cell has no positive volume.
+  Coincident atoms within the cutoff throw =std::domain_error=.
+
+Parameter source: Qi, Cagin, Kimura and Goddard, Phys.
+Rev. B 59, 3527 (1999),
+doi:10.1103/PhysRevB.59.3527, and the fcc alloy mixing rules of Rafii-Tabar and Sutton, Philos. Mag. Lett. 63, 217 (1991), doi:10.1080/09500839108205994.
+Reference value: a copper dimer at =r = 3.6030= Angstrom is -0.9770461806 eV,
+and the copper fcc crystal at the =2 a= cutoff is -3.519583146896 eV/atom.
+
+*** =rgpot::QSCPot::config=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const QSCConfig &config() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: as in =rgpot::QSCConfig=.
+- Outputs :: the =rgpot::QSCConfig= the instance was built with.
+- Errors :: none.
+
+*** =rgpot::QSCPot::setElementParameter=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+void setElementParameter(int z, double n, double m, double epsilon, double c,
+                         double a);
+#+end_src
+
+- Inputs :: =z= (atomic number), =n= (repulsive exponent), =m= (density
+  exponent), =epsilon= (energy scale), =c= (embedding coefficient) and =a=
+  (lattice length scale).
+- Units :: =epsilon= in eV, =a= in Angstrom; =z=, =n=, =m= and =c= are
+  dimensionless.
+- Outputs :: adds or replaces the element row of =z= and updates =paramsKey()=.
+- Errors :: throws =std::invalid_argument= when =z < 1=, when =n < 1= or
+  =m < 1=, when =epsilon=, =c= or =a= is not positive, or when any parameter is
+  not finite.
+  The change reaches this instance and the replicas made by =sharedReplica=, and
+  no copy made by the copy constructor or copy assignment.
+
+*** =rgpot::QSCPot= copy and move
+
+#+attr_rgpot: signature
+#+begin_src cpp
+QSCPot(const QSCPot &other);
+QSCPot &operator=(const QSCPot &other);
+QSCPot(QSCPot &&other) = default;
+QSCPot &operator=(QSCPot &&other) = default;
+#+end_src
+
+- Inputs :: the potential to copy or move from.
+- Units :: none.
+- Outputs :: a copy has its own parameter table, holding the elements of the
+  original at the time of the copy, so =setElementParameter= on either one does
+  not change the other.
+  A move takes the table along, and the moved-from object can be destroyed,
+  assigned to, or copied.
+- Errors :: none.
+
+*** =rgpot::QSCPot::sharedReplica=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] QSCPot sharedReplica();
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a potential backed by the same parameter table, for a host that
+  keeps one instance per thread: =setElementParameter= on any of them reaches
+  all of them, and =paramsKey()= agrees.
+  Each replica has its own neighbour list and counters.
+- Errors :: none.
+
 *** =rgpot::EMTPot=
 
 #+attr_rgpot: signature
@@ -1790,9 +2023,9 @@ explicit EMTPot(const EMTConfig &config);
   runs, and keep a kernel cached by an earlier successful call.
   Zero atoms throw =std::invalid_argument=
   (=invalid parameter: nAtoms must be positive=) and keep that kernel too.
-  An energy, a force, a stress, a per-atom energy or a per-atom virial that is
-  not finite, which two atoms at one point cause, throws =std::domain_error= and
-  keeps the cached kernel.
+  Two atoms on one point, and an energy, a force, a stress, a per-atom energy or
+  a per-atom virial that is not finite, throw =std::domain_error= and keep the
+  cached kernel.
   Any other exception from the kernel drops the cached kernel and propagates.
   A stress request follows the same rules as a force-only call.
   =forcePerAtom= calls =guardForceCall= before the evaluation.
@@ -1837,16 +2070,16 @@ StillingerWeberSi();
   Energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: Stillinger-Weber silicon with the 1985 published parameters.
   The cutoff is =kCut * kSigma=.
-  Atomic numbers are not read.
-  The cell is periodic in every direction.
+  A null species pointer names no element, and the atoms count as silicon.
+  The cell is periodic in every direction and can have any shape and size.
   A call writes the stress when =ForceInput::compute_stress= is true.
   =locality=, =densityStage= and =forceStage= evaluate one host's owned atoms on
   a full neighbour list; see those entries.
   This is not the kernel behind =PotType::SWSi=; see =rgpot::fortranpots::SWPot=
   and [[file:sw_si.org][Stillinger-Weber silicon (1985)]].
 - Errors :: the force call throws =std::invalid_argument= for a null =ForceOut=,
-  for a null position, cell or force buffer when =nAtoms= > 0, and for a
-  non-finite position.
+  for a null position, cell or force buffer when =nAtoms= > 0, for an atomic
+  number other than 14, and for a non-finite position.
 
 *** =rgpot::StillingerWeberSi::densityStage=
 
@@ -1892,7 +2125,8 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
   =forceImpl= to a relative tolerance of 1e-10.
 - Errors :: throws =std::invalid_argument= when the list is not full, when
   =newton= is off, when a buffer or a neighbour row is null and the host has
-  atoms, and when a position is not finite.
+  atoms, when a position is not finite, and when a centre or an atom in its
+  range has an atomic number other than 14.
   An empty host returns without reading the buffers.
 
 *** =rgpot::TersoffSiC=
@@ -1909,7 +2143,7 @@ TersoffSiC();
   carbide.
   The taper runs from 2.7 to 3.0 Angstrom for silicon and from 1.8 to 2.1
   Angstrom for carbon; a mixed pair takes the geometric mean of each.
-  The cell is periodic in every direction.
+  The cell is periodic in every direction and can have any shape and size.
   A call writes the stress when =ForceInput::compute_stress= is true.
   =locality=, =densityStage= and =forceStage= evaluate one host's owned atoms on
   a full neighbour list; see those entries.
@@ -1927,9 +2161,10 @@ TersoffSiC();
 
 - Inputs :: none.
 - Units :: the list's cutoff and skin are in Angstrom.
-- Outputs :: the Verlet list =forceImpl= keeps after =setHeldSkin= with a
-  positive skin.
-  It is not built until such a call.
+- Outputs :: the record of the Verlet list =forceImpl= keeps after =setHeldSkin=
+  with a positive skin: its positions, cell and atom count.
+  =built= is false until such a call, and after a call on a cell that is summed
+  over its images.
 - Errors :: none.
 
 *** =rgpot::TersoffSiC::densityStage=
@@ -1993,9 +2228,13 @@ The cutoff 8.5 Angstrom and the switching width 1.0 Angstrom are what the eOn
 wrappers pass.
 Reference value: =WaterPotTest= pins one distorted TIP4P molecule at
 0.141344038570 eV.
+=WaterMultiImageTest= compares the energy and the forces of each class in cubic,
+primitive, sheared and hexagonal cells with a sum over a list of lattice
+vectors.
 
 The three water classes take a =rgpot::WaterConfig=.
-The cell is periodic and only its diagonal is used.
+Each sums every periodic image within the cutoff, in a cell of any shape.
+A cell vector of length zero is an open direction.
 Energy is eV and forces are eV/Angstrom; no class writes a stress.
 
 *** =rgpot::TIP4PPot=
@@ -2011,10 +2250,13 @@ explicit TIP4PPot(const WaterConfig &config);
 - Outputs :: flexible TIP4P water.
   For N molecules the first 2N atoms are the hydrogens, two per molecule in
   molecule order, and the last N atoms are the oxygens.
-  Atomic numbers are not read.
+  A null species pointer names no element, and only the count is checked.
   Zero atoms give zero energy.
 - Errors :: the force call throws =std::invalid_argument= when the atom count is
-  not a multiple of 3.
+  not a multiple of 3, when an atomic number does not follow that order, for a
+  singular cell, for a coordinate that is not finite and when the cutoff reaches
+  past 1024 images along an axis or 262144 in all.
+  It throws =std::domain_error= when two atoms coincide.
 
 *** =rgpot::SPCEPot=
 
@@ -2028,9 +2270,7 @@ explicit SPCEPot(const WaterConfig &config);
 - Units :: energy in eV, forces in eV/Angstrom.
 - Outputs :: flexible SPC/E water with the CCL intramolecular term, in the atom
   order of =rgpot::TIP4PPot=.
-  Atomic numbers are not read.
-- Errors :: the force call throws =std::invalid_argument= when the atom count is
-  not a multiple of 3.
+- Errors :: those of =rgpot::TIP4PPot=.
 
 *** =rgpot::TIP4PPtPot=
 
@@ -2045,11 +2285,17 @@ explicit TIP4PPtPot(const WaterConfig &config);
 - Outputs :: flexible SPC/E water on platinum (Zhu-Philpott).
   The hydrogens come first in pairs, then one oxygen per pair, then the platinum
   atoms.
-  The leading run of atomic number 1, read two atoms at a time, sets the number
-  of molecules.
+  The leading run of atomic number 1, two atoms per molecule, sets the number of
+  molecules.
+  The metal is a mirror in the plane =z = 0=.
 - Errors :: the force call throws =std::invalid_argument= for null atomic
-  numbers, when the hydrogen pairs run past the last atom, and when the atom
-  count is smaller than the water atoms.
+  numbers, for an odd number of leading hydrogens, when the atom count is
+  smaller than the water atoms, when an atomic number does not follow the order,
+  and for a cell that the mirror does not map onto itself.
+  It throws =std::domain_error= when an oxygen lies in the mirror plane or on
+  the mirror image of another oxygen.
+  The errors of the cell, the coordinates and coinciding atoms are those of
+  =rgpot::TIP4PPot=.
 
 ** Grimme D2
 
@@ -2151,6 +2397,7 @@ It exists to subtract that term from a CPMD BLYP-D2 run, for example to put
 - One image per pair, the one =pbc3= picks: per axis in an orthorhombic cell
   (off-diagonal box entries exactly zero), the nearest integer fractional shift
   otherwise, none for an all-zero box.
+  A cell vector of length zero is an open direction, with no image across it.
   This is CPMD's default single cell
   (=VAN DER WAALS SUM IN REAL SPACE OVER 1* 1* 1 CELLS=).
 - A pair is dropped when
@@ -2184,7 +2431,8 @@ explicit D2CpmdPot(D2CpmdConfig cfg = {});
 - Outputs :: CPMD's empirical D2 energy, forces and stress.
 - Errors :: the errors of =rgpot::D2CpmdConfig=.
   The force call throws =std::invalid_argument= when the atomic numbers are
-  missing or one is outside 1 to 99, and when a non-zero cell is singular.
+  missing or one is outside 1 to 99, when a position is not finite, and when a
+  non-zero cell is singular.
 
 *** =rgpot::D2CpmdPot::config=
 
@@ -2216,6 +2464,8 @@ come with a null box and dftd4 then receives no lattice.
 A periodic config passes that box to dftd4 as a 3D lattice.
 A null box, or a box whose volume is not positive, throws
 =std::invalid_argument=.
+A cell vector of length zero is refused too, because the charges come from an
+Ewald sum, which has no open direction.
 =D4Pot= publishes the Cauchy stress from the dftd4 virial only when =periodic=
 is set and =ForceInput::compute_stress= is set, and divides that virial by the
 cell volume. dftd4 cuts the pair, three-body and coordination sums off at 60, 40
@@ -2254,6 +2504,20 @@ explicit D3Pot(const D3Config &config);
 - Inputs :: none.
 - Units :: none.
 - Outputs :: the =rgpot::D3Config= the instance was built with.
+- Errors :: none.
+
+*** =rgpot::D3Pot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the damping, the functional and the
+  three-body flag.
+  Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
 
 *** =rgpot::D4Pot=
@@ -2355,6 +2619,31 @@ This class is built with =-Dwith_expr=true=.
 - Inputs :: none.
 - Units :: none.
 - Outputs :: the expression string given to the constructor.
+- Errors :: none.
+
+*** =rgpot::ExprPot::size=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] std::size_t size() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the number of named child potentials.
+- Errors :: none.
+
+*** =rgpot::ExprPot::child=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const PotentialBase *child(std::size_t i) const noexcept;
+#+end_src
+
+- Inputs :: =index=, a child index.
+- Units :: none.
+- Outputs :: the child potential owned by the expression, or null when =index=
+  is out of range.
 - Errors :: none.
 
 *** =rgpot::ExprPot::dEnergyDTerm=
@@ -2711,11 +3000,12 @@ CuH2PotTest requires -2.7114096242662238 eV within 1e-6 for its four-atom cell.
 - Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the double-exponential EAM for aluminium from eOn, with a cutoff of
   7.1 Angstrom stored as a single-precision literal.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as aluminium.
   =forceImpl= writes the Cauchy stress when =ForceInput::compute_stress= is set.
   A force-only call leaves =has_stress= at 0.
-- Errors :: =std::runtime_error= when the kernel or the neighbour table reports
-  a failure.
+- Errors ::
+  =std::invalid_argument= for an atomic number other than 13, and =std::runtime_error=
+  when the kernel or the neighbour table reports a failure.
 
 The form is Daw and Baskes, Physical Review B 29, 6443 (1984),
 doi:10.1103/PhysRevB.29.6443.
@@ -2726,19 +3016,22 @@ energy -5.217864006173226 eV within 1e-12.
 *** =rgpot::fortranpots::EDIPPot=
 
 - Inputs :: none.
-- Units :: energy in eV, forces in eV/Angstrom.
+- Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the environment-dependent interatomic potential for silicon, with a
   cutoff of 3.1213820 Angstrom.
-  Atomic numbers are not read.
-  The force call stores =has_stress= 0 and a zero tensor.
-- Errors :: =std::runtime_error= when the cell is thinner than the cutoff, and
+  A null species pointer names no element, and the atoms count as silicon.
+  =forceImpl= writes the Cauchy stress when =ForceInput::compute_stress= is set.
+  A force-only call leaves =has_stress= at 0.
+- Errors ::
+  =std::invalid_argument= for an atomic number other than 14, and =std::runtime_error=
   when the neighbour table reports a failure.
 
 The potential is Bazant, Kaxiras and Justo, Physical Review B 56, 8542-8552
 (1997),
 doi:10.1103/PhysRevB.56.8542, with the parameters from Table I of Justo, Bazant, Kaxiras, Bulatov and Yip, Physical Review B 58, 2539-2550 (1998), doi:10.1103/PhysRevB.58.2539.
-Eight silicon atoms in a 20 Angstrom cube give -18.838135 eV within a relative
-1e-4.
+Eight silicon atoms in a 20 Angstrom cube give -18.838135390353 eV.
+The sum in =scripts/validation/image_sums.py=, written from the published form,
+gives the same value.
 
 *** =rgpot::fortranpots::FeHePot=
 
@@ -2757,8 +3050,9 @@ S2629-S2642 (2004), doi:10.1088/0953-8984/16/27/003.
 A pure helium configuration reduces to an HFD-B dimer: the form is Aziz, McCourt
 and Wong, Molecular Physics 61, 1487-1511 (1987),
 doi:10.1080/00268978700101941, and the constants are those of Aziz, Janzen and Moldover, Physical Review Letters 74, 1586-1589 (1995), doi:10.1103/PhysRevLett.74.1586.
-Sixteen iron atoms in a 20 Angstrom cube give -43.959774 eV within a relative
-1e-4.
+Sixteen iron atoms in a 20 Angstrom cube give -43.959747952943 eV.
+The sum in =scripts/validation/image_sums.py=, written from the published form,
+gives the same value.
 
 *** =rgpot::fortranpots::LenoskyPot=
 
@@ -2766,16 +3060,19 @@ Sixteen iron atoms in a 20 Angstrom cube give -43.959774 eV within a relative
 - Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the Lenosky silicon potential from eOn, with a cutoff of 4.5
   Angstrom.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   =forceImpl= and =forceBatch= write the Cauchy stress when
   =ForceInput::compute_stress= is set.
   A force-only call leaves =has_stress= at 0.
-- Errors :: =std::runtime_error= when the neighbour table reports a failure.
+- Errors ::
+  =std::invalid_argument= for an atomic number other than 14, and =std::runtime_error=
+  when the neighbour table reports a failure.
 
 The potential is Lenosky and coauthors, Modelling and Simulation in Materials
 Science and Engineering 8, 825-841 (2000), doi:10.1088/0965-0393/8/6/305.
-Eight silicon atoms in a 20 Angstrom cube give -17.284558 eV within a relative
-1e-4.
+Eight silicon atoms in a 20 Angstrom cube give -17.284557780254 eV.
+The sum in =scripts/validation/image_sums.py=, written from the published form,
+gives the same value.
 
 *** =rgpot::fortranpots::SWPot=
 
@@ -2785,17 +3082,19 @@ Eight silicon atoms in a 20 Angstrom cube give -17.284558 eV within a relative
   eV, and sigma 2.0951 Angstrom; the cutoff is 1.8 sigma.
   This is =PotType::SWSi=; =rgpot::StillingerWeberSi= carries the published
   epsilon.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   =forceImpl= and the batch call write the stress when
   =ForceInput::compute_stress= is set.
-- Errors :: =std::runtime_error= when the kernel or the neighbour table reports
-  a failure.
+- Errors ::
+  =std::invalid_argument= for an atomic number other than 14, and =std::runtime_error=
+  when the kernel or the neighbour table reports a failure.
 
 The published potential is Stillinger and Weber, Physical Review B 31, 5262
 (1985), doi:10.1103/PhysRevB.31.5262.
 This class uses eOn's rescaled epsilon.
-Eight silicon atoms in a 20 Angstrom cube give -16.204955 eV within a relative
-1e-4.
+Eight silicon atoms in a 20 Angstrom cube give -16.204954992709 eV.
+The sum in =scripts/validation/image_sums.py=, written from the published form,
+gives the same value.
 
 *** =rgpot::fortranpots::TersoffPot=
 
@@ -2812,12 +3111,12 @@ Eight silicon atoms in a 20 Angstrom cube give -16.204955 eV within a relative
   A call with no atoms does the same for any box.
 - Errors :: An all-silicon call with atoms and a null box throws
   =std::runtime_error= =Tersoff potential failed (status 2): rgpot_neighbors: a required neighbour pointer is null=.
-  An all-silicon call with atoms and a zero-volume or non-finite box throws
-  =std::runtime_error= =Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume=.
+  An all-silicon call with atoms and a non-finite box or a box of zeros throws
+  =std::runtime_error= =Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double=.
   A mixed-species call with atoms and a null box throws =std::invalid_argument=
   =TersoffSiC: null cell=.
-  A mixed-species call with atoms and a zero-volume orthorhombic cell leaves
-  =has_stress= at 0 and the nine entries at zero.
+  A call with atoms and a cell vector of length zero leaves =has_stress= at 0
+  and the nine entries at zero.
   A mixed-species call with atoms and a singular skewed cell throws
   =std::invalid_argument= =periodic cell must be nonsingular=.
   A mixed-species call with a non-finite cell throws =std::invalid_argument=
@@ -2828,8 +3127,9 @@ Eight silicon atoms in a 20 Angstrom cube give -16.204955 eV within a relative
 
 The potential is Tersoff, Physical Review B 39, 5566 (1989),
 doi:10.1103/PhysRevB.39.5566.
-Eight silicon atoms in a 20 Angstrom cube give -17.440266 eV within a relative
-1e-4.
+Eight silicon atoms in a 20 Angstrom cube give -17.440282094239 eV.
+The sum in =scripts/validation/image_sums.py=, written from the published form,
+gives the same value.
 
 *** =rgpot::fortranpots::WaterHPot=
 

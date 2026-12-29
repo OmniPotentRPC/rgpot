@@ -40,7 +40,9 @@ MopacCResult mopacc_energy_gradient(int n_atoms, const double *positions_ang,
   for (int i = 0; i < n_atoms * 3; ++i)
     grad_h_bohr[i] = 0.001 * (double)(i + 1);
   r.ok = 1;
-  r.energy_h = 0.25 + 0.01 * (double)g_params.charge;
+  r.energy_h = 0.25 + 0.01 * (double)g_params.charge +
+               0.001 * (double)g_params.spin +
+               0.0001 * (double)(g_params.model - MOPACC_MODEL_AM1);
   r.dipole_debye[0] = 0.5;
   r.dipole_debye[1] = -0.25;
   r.dipole_debye[2] = 0.125;

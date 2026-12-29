@@ -13,6 +13,9 @@ typedef void *(*thread_fn)(void *);
 
 #ifdef _WIN32
 #include <windows.h>
+// minwindef.h defines far and near as empty legacy macros.
+#undef far
+#undef near
 
 typedef struct {
   HANDLE handle;

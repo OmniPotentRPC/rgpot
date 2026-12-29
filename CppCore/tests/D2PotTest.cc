@@ -395,8 +395,8 @@ TEST_CASE("D2 of a molecule needs no cell", "[d2]") {
   const Result boxed = run(pot, ref.z, ref.pos, big);
   REQUIRE(boxed.energy == Catch::Approx(open.energy).epsilon(kEnergyThr));
   REQUIRE(boxed.has_stress);
-  std::array<double, 9> singular{};
-  singular[0] = singular[4] = 10.0;
+  // Its first two vectors are parallel.
+  const std::array<double, 9> singular{10, 0, 0, 20, 0, 0, 0, 0, 10};
   REQUIRE_THROWS_AS(run(pot, ref.z, ref.pos, singular), std::invalid_argument);
   std::vector<int> bad = ref.z;
   bad[0] = 87;

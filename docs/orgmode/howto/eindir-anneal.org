@@ -16,7 +16,8 @@ eindir defines the objective contract twice, with a bridge between the two
 halves:
 
 - A C ABI struct, =eindir_objective_t= (=#[repr(C)]=): =dim=, bounds =low= and
-  =high=, and =eval_fn= and =grad_fn= callbacks over DLPack tensors.
+  =high=, =eval_fn= and =grad_fn= callbacks over DLPack tensors, and an optional
+  =descriptor=.
 - A Rust trait, =Objective<f64>= (plus =Gradient<f64>=).
 - =EindirObjectiveWrapper= (in
   =eindir_core::ffi=), which borrows an =eindir_objective_t= and presents it as
@@ -51,7 +52,8 @@ let objective = pot as *mut eindir_objective_t; // first-member cast
 the bounds.
 A null bound gives -50 or 50 in every dimension.
 A null =atomic_numbers= gives zeros and a null =box_matrix= gives a zero box.
-It returns null and sets =rgpot_last_error()= when =n_atoms * 3= overflows.
+It returns null and sets =rgpot_last_error()= when =n_atoms * 3= overflows, or
+when a bound is not finite.
 Free the result with
 =rgpot_potential_free_eindir= or =rgpot_potential_free=, never with =eindir_objective_free=
 on the embedded base.

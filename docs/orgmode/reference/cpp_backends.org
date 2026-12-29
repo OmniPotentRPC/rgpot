@@ -41,12 +41,15 @@ and try the next name.
 | =OpenMMPot=  | =rgpot_md_native_force= | as =GromacsPot=                                                                               |
 | =XTBDlopen=  | =libxtb_engine=         | =engine_path= alone when set; else =RGPOT_XTB_ENGINE=, =XTB_ENGINE=, =libxtb_engine.so=, then each directory of =EON_POTENTIALS_PATH= and =RGPOT_ENGINE_PATH= |
 | =MetatomicDlopen= | =libmetatomic_engine= | =engine_path=, =RGPOT_METATOMIC_ENGINE=, =METATOMIC_ENGINE=, =libmetatomic_engine.so=, then each directory of =EON_POTENTIALS_PATH= and =RGPOT_ENGINE_PATH= |
+| =GPRPot=     | =libgpridge=            | =library_path= alone when set; else =GPRIDGE_LIBRARY= alone when set; else =libgpridge.so=     |
 
 After the =.so= names the CP2K, CPMD, MOPAC and NWChem lists also try the
 =.dylib= names (bare and with =./=), and CPMD, MOPAC and NWChem try =cpmdc.dll=,
 =mopacc.dll= and =nwchemc.dll=.
 =LammpsPot= uses =.dylib= names on macOS and =.dll= names on Windows instead of
 =.so=.
+=GPRPot= tries =libgpridge.dylib= before =libgpridge.so= on macOS, and
+=gpridge.dll= and =libgpridge.dll= on Windows.
 =XTBDlopen= and =MetatomicDlopen= try the =.dylib= name before the =.so= name on
 macOS, and on Windows try =xtb_engine.dll= and =libxtb_engine.dll=
 (=metatomic_engine.dll= and =libmetatomic_engine.dll=) in place of the =.so=
@@ -67,6 +70,7 @@ The exceptions are =LammpsPot=, =GromacsPot= and =OpenMMPot= with an
 opens.
 =XTBDlopen= and =MetatomicDlopen= also throw from the constructor, so
 =available()= is true for every object they construct.
+=GPRPot= throws =rgpot::GPRError= from the constructors that build a model.
 
 ** CP2K
 
@@ -251,6 +255,9 @@ A live session is kept when the engine path and the serialized params are
 unchanged.
 A refused orbital key drops the session just created, so the same params are
 applied again on the next call.
+The =Potential= RPC interface has no session open, close or reset method.
+An RPC client restarts =potserv=, which destroys the potential with the process,
+or sends =configure= with changed =CPMDParams=, which calls =setParams=.
 
 *** =rgpot::CPMDPot::getParams=
 
@@ -321,6 +328,21 @@ When the library exports =mopacc_available=, that must be nonzero.
 The constructor passes the params once through =mopacc_set_params= when present;
 a nonzero status leaves the engine unloaded.
 
+*** =rgpot::MOPACPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the charge, spin, model, tolerance and the
+  requested engine path.
+  =max_time= is left out, because it does not change the energy.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
+
 *** =rgpot::MOPACPot::available=
 
 #+attr_rgpot: signature
@@ -363,6 +385,19 @@ explicit NWChemPot(const ::NWChemParams::Reader &params);
   reports failure.
 
 The library must export =nwchemc_energy_gradient= and =nwchemc_set_params=.
+With an export of =nwchemc_analytic_hessian= too, and with =theory= =scf= or
+=dft=, =caps()= reports =analyticHvp= and =analyticHessian=.
+=hessianImpl= is then NWChem's analytic Hessian in eV/Angstrom^2, row-major,
+with the atoms in the order of the input, and =hessianVectorImpl= is that matrix
+times the direction.
+NWChem computes whole Hessians only, and the object keeps the one of the last
+geometry.
+The first product at a geometry costs a Hessian, and every further one costs a
+matrix-vector multiply.
+=setParams= and =setPotentialConfig= drop the kept matrix.
+Both calls throw =std::runtime_error= with the reason of =libnwchemc= when
+NWChem has no analytic Hessian for the method.
+They never fall back to finite differences.
 A loaded library stays mapped for the life of the process.
 =enginePath= and =nwchemRoot= are cleared from the message the engine receives.
 A non-empty =nwchemRoot= sets =NWCHEM_TOP=, and sets =NWCHEM_BASIS_LIBRARY= to
@@ -388,6 +423,21 @@ that same library.
 A non-empty =enginePath= that differs from the loaded library is loaded in its
 place, and a failed load leaves no engine loaded, so the call returns false.
 
+*** =rgpot::NWChemPot::forgetHessian=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+void forgetHessian() const;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: none; the next Hessian or product runs a calculation.
+- Errors :: none.
+
+An MPI group calls this on every rank after a failure on one of them.
+Otherwise one rank could answer from memory while the others wait in the engine.
+
 *** =rgpot::NWChemPot::getParams=
 
 #+attr_rgpot: signature
@@ -399,6 +449,21 @@ void getParams(::NWChemParams::Builder out) const;
 - Units :: as the message fields.
 - Outputs :: =out= holds the stored params, including =enginePath= and
   =nwchemRoot=.
+- Errors :: none.
+
+*** =rgpot::NWChemPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the stored =NWChemParams= message, which
+  holds every field and the engine path.
+  =setParams= changes it.
+  Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
 
 *** =rgpot::NWChemPot::available=
@@ -451,9 +516,13 @@ int main() {
 gradient from the =.engrad= file it writes.
 ORCA is not linked or loaded.
 It is described in Neese, WIREs Computational Molecular Science 2, 73-78 (2012),
-doi:10.1002/wcms.81, and in Neese, Wennmohs, Becker and Riplinger, J. Chem. Phys. 152, 224108 (2020), doi:10.1063/5.0004608.
+[[https://doi.org/10.1002/wcms.81][doi:10.1002/wcms.81]], and in Neese,
+Wennmohs, Becker and Riplinger, The Journal of Chemical Physics 152, 224108
+(2020), [[https://doi.org/10.1063/5.0004608][doi:10.1063/5.0004608]].
 Version 5 is Neese, WIREs Computational Molecular Science 12, e1606 (2022),
-doi:10.1002/wcms.1606, and version 6 is Neese, WIREs Computational Molecular Science 15, e70019 (2025), doi:10.1002/wcms.70019.
+[[https://doi.org/10.1002/wcms.1606][doi:10.1002/wcms.1606]], and version 6 is
+Neese, WIREs Computational Molecular Science 15, e70019 (2025),
+[[https://doi.org/10.1002/wcms.70019][doi:10.1002/wcms.70019]].
 The how-to is [[file:../howto/orca.org][ORCA single points]].
 The tests use a fake =orca= script that returns a Hartree energy of -1.25 and a
 gradient of 0.01 Hartree/bohr times the component number, and require the host
@@ -467,27 +536,33 @@ They do not pin an ORCA energy.
   keyword, empty for a composite method), =keywords= (further simple-input
   keywords, empty for none), =charge= (default 0), =multiplicity= (default 1),
   =nprocs= (default 1),
-  =maxcore_mb= (default 1024), =restart= (default true), =scratch_dir= (empty
+  =maxcore_mb= (default 1024), =restart= (default false), =scratch_dir= (empty
   for the system temporary directory),
-  =keep_files= (default false) and =timeout_s= (default
-  =ORCAConfig::kDefaultTimeout=, 3600 seconds; 0 waits with no limit).
+  =keep_files= (default false) and =timeout_s=.
+  A =maxcore_mb= of 0 leaves =%maxcore= out so ORCA's own default applies, 4096
+  MB in ORCA 6.1, and a negative one is refused.
+  The default =timeout_s= is =ORCAConfig::kDefaultTimeout=, 3600 seconds, and 0
+  waits with no limit.
 - Units ::
   =maxcore_mb= in MB per process; =charge= in elementary charges; =timeout_s= in
   seconds; the other fields have no unit.
 - Outputs :: a plain struct read by =rgpot::ORCAPot=.
   =method=, =basis= and =keywords= become the =!= line, =nprocs= above 1 becomes
-  =%pal nprocs=, =maxcore_mb= becomes =%maxcore=, and =charge= and
+  =%pal nprocs=, a positive =maxcore_mb= becomes =%maxcore=, and =charge= and
   =multiplicity= go on the =* xyz= line.
   =restart= turns the =%moinp= and =MORead= reuse of the previous =.gbw= on and
-  off.
+  off; off, every call starts from ORCA's own guess, and on, =rgpot::ORCAPot=
+  does not use a result cache it is given.
+  The input always carries =%scf ConvForced true end= (section 2.6.1 of the ORCA
+  6.1 manual).
   =timeout_s= is the time to wait for the =orca= process.
   The process is the leader of a new process group.
   Past the limit that group is sent SIGTERM and, if any process in the group is
   still alive two seconds later, SIGKILL even if the leader has exited, and the
   child is reaped.
-- Errors :: =rgpot::ORCAPot= throws
-  =std::invalid_argument= for an empty =method=, for =multiplicity=, =nprocs= or =maxcore_mb=
-  below 1, for a =timeout_s= that is negative or not finite, and for a =method=,
+- Errors :: =rgpot::ORCAPot= throws =std::invalid_argument= for an empty method.
+  It does so too for a =multiplicity= or =nprocs= below 1, a negative
+  =maxcore_mb=, a =timeout_s= that is negative or not finite, and a =method=,
   =basis= or =keywords= that holds a line break.
 
 *** =rgpot::ORCAPot=
@@ -498,37 +573,63 @@ explicit ORCAPot(const ORCAConfig &config);
 #+end_src
 
 - Inputs :: =config=, an =rgpot::ORCAConfig=.
-- Units :: positions in Angstrom, energy in eV, forces in
-  eV/Angstrom. ORCA takes Angstrom in a =* xyz= block, so the positions are written as they are. The =.engrad= energy in Hartree is multiplied by =units::HARTREE_TO_EV= and its Hartree/bohr
-  gradient by =units::NEG_GRAD_TO_FORCE=.
-  The box must be absent or all zero, in Angstrom.
+- Units :: positions in Angstrom, energy in eV, forces in eV/Angstrom.
+  ORCA takes Angstrom in a =* xyz= block, so the positions are written as they
+  are.
+  The =.engrad= energy in Hartree is multiplied by =units::HARTREE_TO_EV= and
+  its gradient in Hartree per bohr by =units::NEG_GRAD_TO_FORCE=.
+  The box, in Angstrom, is padding only: absent, all zero, or a cell in which
+  every pair of atoms is its own nearest periodic image, so that along every
+  nonzero lattice vector, cell vectors and their combinations alike, the atoms
+  span at most half its length.
+  The cube of at least 100 Angstrom that =rgpot.ase= pads a cluster into is such
+  a cell.
+  The positions are passed to ORCA unchanged.
 - Outputs :: a potential that runs one ORCA energy and gradient per force call.
   =caps()= reports =Reentrancy::PerInstance=, =periodic = false= and no stress.
-  The constructor resolves the executable and makes a directory of its own under
+  The constructor resolves the executable, follows its symlinks, records the
+  size, modification time, change time, device, inode and content hash of the
+  file they lead to, and makes a directory of its own under
   =scratch_dir=; the destructor removes it unless =keep_files= is set.
-  Each call writes
-  =rgpot_orca.inp= there, closes extra file descriptors above 2 before =exec=, runs =orca rgpot_orca.inp=
-  with the standard output in
-  =rgpot_orca.out= and the standard error in =rgpot_orca.err=, and reads
-  =rgpot_orca.engrad= in the C locale (as when writing coordinates).
-  An =.engrad= and a =.gbw= left by an earlier call are removed first, and any
-  removal failure other than a missing file throws =rgpot::ORCAError=.
-  The orbitals of a successful call are copied to =rgpot_orca_guess.gbw=, and
-  the next call with the same atomic numbers reads them through =%moinp= and
-  =! MORead=.
-  A call without a =.gbw=, after a failure, after =reset()=, or with other
-  atomic numbers starts from ORCA's own guess.
+  Each call first checks that the executable still resolves to that file with
+  that data, and only then removes the files of the last call and writes the
+  input file =rgpot_orca.inp= there.
+  It closes extra file descriptors above 2 before =exec= and runs the resolved
+  file with the argument =rgpot_orca.inp=.
+  On Linux, FreeBSD and NetBSD it runs the descriptor it checked with =fexecve=;
+  elsewhere, or when the kernel cannot run a descriptor, it falls back to
+  =execv= on the path.
+  Its standard output goes to
+  =rgpot_orca.out= and its standard error to =rgpot_orca.err=.
+  The call then reads =rgpot_orca.engrad= in the C locale, as when writing
+  coordinates.
+  The files removed are an =.engrad= and a =.gbw= left by an earlier call, and
+  any removal failure other than a missing file throws =rgpot::ORCAError=.
+  With =restart= off, the default, every call starts from ORCA's own guess and
+  no orbitals are kept.
+  With =restart= on, the orbitals of a successful call are copied to
+  =rgpot_orca_guess.gbw=, and the next call with the same atomic numbers reads
+  them through =%moinp= and =! MORead=.
+  Even then, a call without a =.gbw=, after a call that threw for any reason,
+  after =reset()=, or with other atomic numbers starts from ORCA's own guess.
+  With =restart= on, a result cache passed to =setCache= is not used.
 - Errors :: the constructor throws =std::invalid_argument= in the cases of
-  =rgpot::ORCAConfig=, and =rgpot::ORCAError= when no executable is found or the
-  directory cannot be made.
-  A force call throws =std::invalid_argument= for a box with a non-zero entry
-  (ORCA has no periodic boundary conditions), for an atomic number outside 1 to
-  118, and for a charge and multiplicity that the electron count cannot hold.
-  It throws =rgpot::ORCAError=, a
-  =std::runtime_error=, when a stale =.engrad= or =.gbw= cannot be removed, the input cannot be written, ORCA cannot be started or is ended by a signal, the run passes =timeout_s=
-  (the process group is then stopped and the child reaped), ORCA exits with a
-  non-zero status, no =.engrad= appears, the =.engrad= is malformed or lists
-  other atoms, or the energy or a gradient component is not finite.
+  =rgpot::ORCAConfig=, and =rgpot::ORCAError= when no executable is found or
+  read, or the directory cannot be made.
+  A force call throws =std::invalid_argument= for a box with a periodic image
+  closer than the atom itself, a singular box, a cell too skewed to check
+  (including one whose bound on the lattice coefficients is not finite or out of
+  range), a non-finite box entry or, with a box, a non-finite position (ORCA has
+  no periodic boundary conditions), for an atomic number outside 1 to 118, and
+  for a charge and multiplicity that the electron count cannot hold.
+  It throws =rgpot::ORCAError=, a =std::runtime_error=, in the following cases.
+  A stale =.engrad= or =.gbw= cannot be removed, the input cannot be written,
+  the executable changed since the instance was made or while it ran, ORCA
+  cannot be started or is ended by a signal, the run passes =timeout_s= (then
+  the process group is stopped and the child reaped), the output reports an SCF
+  that did not converge, ORCA exits with a non-zero status, no =.engrad=
+  appears, the =.engrad= is malformed or lists other atoms, or the energy or a
+  gradient component is not finite.
   The message holds the last 2048 bytes of the standard error and of the output
   file.
 
@@ -566,9 +667,31 @@ void reset();
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: the absolute path of the executable the instance runs.
+- Outputs :: the absolute path of the executable as named or found.
   A name with a directory part is made absolute; a bare name is the first
   executable of that name in the directories of =PATH=.
+  Symlinks are not resolved here; see =resolvedExecutablePath=.
+- Errors :: none.
+
+*** =rgpot::ORCAPot::resolvedExecutablePath=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const std::string &resolvedExecutablePath() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: =executablePath()= with symlinks resolved by the constructor: the
+  file every call runs.
+  A call throws =rgpot::ORCAError= once =executablePath()= resolves to another
+  file, or the size, modification time, change time, device, inode or content
+  hash of this file has changed.
+  A change seen before the run stops the call without running anything; one seen
+  only after the run discards the result of the run that took place.
+  Where the call runs the checked descriptor, a file swapped in after the check
+  is not run; with the =execv= fallback such a swap is caught only after the
+  run.
 - Errors :: none.
 
 *** =rgpot::ORCAPot::runDirectory=
@@ -595,7 +718,8 @@ void reset();
 - Inputs :: none.
 - Units :: none.
 - Outputs :: true when the last successful force read the orbitals of the call
-  before it.
+  before it, which only happens with =restart= on; always false with =restart=
+  off.
 - Errors :: none.
 
 *** =rgpot::ORCAPot::probeAvailable=
@@ -619,10 +743,12 @@ void reset();
   =std::runtime_error=.
 - Units :: none.
 - Outputs :: the exception =rgpot::ORCAPot= throws when a run fails: no
-  executable, a working directory that cannot be made, a stale =.engrad= or
+  executable, a working directory that cannot be made, an executable that
+  changed since the instance was made or while it ran, a stale =.engrad= or
   =.gbw= that cannot be removed, an input that cannot be written, a process that
   cannot start, is ended by a signal, passes =timeout_s= or exits with a
-  non-zero status, and a missing, malformed or non-finite =.engrad=.
+  non-zero status, an SCF that did not converge, and a missing, malformed or
+  non-finite =.engrad=.
   The message names the input file and ends with the last 2048 bytes of the
   standard error and of the ORCA output file.
   Input the caller got wrong throws =std::invalid_argument= instead.
@@ -651,8 +777,9 @@ void reset();
 - Outputs :: everything the input of one single point depends on: =method=,
   =basis= and =keywords= (joined on the =!= line, followed by =EnGrad=),
   =charge= and =multiplicity= (the =* xyz= line), =nprocs= (=%pal nprocs= above
-  1), =maxcore_mb= (=%maxcore=) and =moinp=, the =.gbw= the orbitals are read
-  from relative to the run directory.
+  1), =maxcore_mb= (=%maxcore=, left out when 0) and =moinp=, the =.gbw= the
+  orbitals are read from relative to the run directory.
+  Every input also carries =%scf ConvForced true end=.
   A non-empty =moinp= adds =%moinp= and =MORead=; an empty one starts from
   ORCA's own guess.
 - Errors :: none on the struct.
@@ -680,9 +807,9 @@ doi:10.1177/003754979706900601. The how-to is [[file:../howto/qmcpack.org][QMCPA
 energies with an error bar]].
 =QMCPotTest= runs the frontend over =CppCore/tests/qmcpackc_fake_engine.cc=, a
 stand-in that exports the thirteen profile symbols and samples nothing.
-With =-Dqmcpackc_main=enabled= the test build also compiles =libqmcpackc= at the
-commit of =subprojects/qmcpackc.wrap=, and =QMCPotEngineTest= runs the frontend
-over it with the engine's stand-in for the =qmcpack= executable.
+With =-Dqmcpackc_main=enabled= the test build also compiles =libqmcpackc= from
+the release archive in =subprojects/qmcpackc.wrap=, and =QMCPotEngineTest= runs
+the frontend over it with the engine's stand-in for the =qmcpack= executable.
 No test runs QMCPACK itself.
 
 *** =rgpot::QMCConfig=
@@ -897,70 +1024,86 @@ It is in every =librgpot= and needs neither ORCA nor =liborcac= to build.
 =rgpot::makePotential= builds it for the =orca= arm.
 =ORCAPot= is the separate in-process frontend.
 
-=ORCACPot= speaks C ABI 1 of =liborcac=: plain C structs (=OrcaCConfig= and
-=OrcaCResult=, each with a
-=struct_size=), integer status codes, and thirteen exported functions, from =orcac_config_init= to =orcac_probe_executable=.
+=ORCACPot= loads the released =liborcac= session interface.
+Parameters are a flat Cap'n Proto message, either =ORCAParams= or a
+=PotentialConfig= whose union is the =orca= arm.
 The header it builds against,
-=CppCore/rgpot/ORCACPot/orcac.h=, is a vendored copy of the public =orcac.h= of the orcac repository, pinned with its orcac commit and SHA-256 in =CppCore/rgpot/ORCACPot/orcac.h.pin=.
-The =OrcacHeaderPin= test checks the copy against the pin and checks that
-=subprojects/orcac.wrap= fetches the pinned commit.
-=CppCore/tests/orcac_abi1_exports.txt= lists the thirteen functions.
+=CppCore/rgpot/ORCACPot/orcac.h=, is the public header of orcac 0.1.2, pinned in =CppCore/rgpot/ORCACPot/orcac.h.pin=.
+The =OrcacHeaderPin= test checks the copy against the pin, and
+=subprojects/orcac.wrap= fetches that release archive.
+=CppCore/tests/orcac_abi1_exports.txt= lists the dynamic symbols.
+The released library and the older struct interface both report C ABI 1, so the
+number does not tell them apart.
+A library is refused when =orcac_session_create= is missing, and the message
+names the version that was found and the one needed, 0.1.1 or newer.
 
 *** =rgpot::ORCACConfig=
 
-- Inputs :: one field for each =OrcaCConfig= field: =method= (one simple-input
-  token, required), =basis= (one token; empty for a composite method),
-  =keywords= (further simple-input words on one line), =blocks= (verbatim =%=
-  blocks), =executable= (empty lets =liborcac= search
-  =$ORCAC_ORCA=, then =PATH=), =scratch_dir= (empty uses =$TMPDIR=), =charge=,
-  =multiplicity=, =nprocs=, =maxcore_mb=, =timeout_s= and =restart= (true
-  selects =ORCAC_GUESS_CHAIN=, false =ORCAC_GUESS_FRESH=); =engine_path=, the
-  library to open.
-- Units :: =maxcore_mb= in MB per process, =timeout_s= in seconds per ORCA run
-  (0 waits with no limit).
+- Inputs :: the =ORCAParams= fields: =method= (the method text, which may hold
+  several words), =basis= (empty for a composite method), =keywords= (further
+  keywords), =executable= (empty lets =liborcac= search),
+  =scratch_dir= (empty uses the library default), =charge= (default 0), =multiplicity= (default 1), =nprocs= (default 1), =maxcore_mb=
+  (default 1024; 0 omits =%maxcore=),
+  =timeout_s= (default 3600; 0 waits with no limit), =restart= (default true), =keep_files=
+  (default false) and =engine_path=, the library to open.
+  The words of a one-line =keywords= join the =!= line of the ORCA input.
+  A value that starts with =!= or =%=, or that has several lines, is copied as
+  it is, so simple keywords in it need a line that starts with =!=.
+  =blocks= has no field in =ORCAParams=.
+- Units :: =maxcore_mb= in MB per process, =timeout_s= in seconds per ORCA run.
 - Outputs :: a plain struct read by =rgpot::ORCACPot=.
-- Errors :: none; =liborcac= checks the fields when the session is created.
+- Errors :: a non-empty =blocks= is a load error that names =keywords=, where
+  that text belongs.
+  =liborcac= checks the other fields when the session is created.
 
-The =orca= arm of =rgpot::makePotential= fills it from =ORCAParams= alone; the
-shared fields of =PotentialConfig=, such as =common=, are not read. orcac takes
-the method as one token, so the first word of =ORCAParams.method= is the method
-and the others join =keywords= (=UKS PBE0= gives the method =UKS= and the
-keyword =PBE0=, the same =!= line for ORCA).
-=ORCAParams.keywords= on one line that does not start with =%= stays =keywords=,
-without a leading =!=; otherwise each line that starts with =!= joins =keywords=
-and the other lines are =blocks=.
-=keepFiles= is refused with =std::invalid_argument=, since ABI 1 always removes
-the run directory.
+The =orca= arm of =rgpot::makePotential= passes the whole =PotentialConfig= to
+=liborcac=.
+Values set on the arm win.
+For an empty method the library takes the only entry of =common.xcFunctionals=,
+for an empty basis =common.basisSet=, for a charge of 0 =common.charge= and for
+a multiplicity of 1 =common.spinMultiplicity=.
+It puts =common.relativityMethod= (ZORA, DKH, DKH2 or X2C) in front of the
+keywords, and refuses it when =keywords= is copied as it is.
+A plane-wave cutoff, a k-point mesh, smearing, SCF thresholds and dispersion
+settings in =common= are errors, and so is a =commonPatch=.
+=keepFiles= is passed through.
 
 *** =rgpot::ORCACPot=
 
 #+attr_rgpot: signature
 #+begin_src cpp
 explicit ORCACPot(ORCACConfig config);
+ORCACPot(const void *config_words, std::size_t n_words, ORCACConfig summary);
 #+end_src
 
 - Inputs :: =config=, an =rgpot::ORCACConfig=.
+  The second constructor takes
+  =config_words=, a flat =PotentialConfig= message of =n_words= words of 8 bytes
+  whose union is the =orca= arm.
+  =liborcac= reads that message alone.
+  =summary= is what =config()= returns, and its =engine_path= names the library.
   A non-empty =engine_path= is the only library tried.
   Otherwise the search is =ORCAC_LIBRARY= and =RGPOT_ORCAC_ENGINE= when set,
-  then =liborcac.so.1= (Linux), =liborcac.so=, =./liborcac.so=, the =.dylib=
-  names and =orcac.dll=.
+  then the versioned soname (=liborcac.so.1= on Linux, =liborcac.1.dylib= on
+  macOS), =liborcac.so=, =./liborcac.so=, the =.dylib= names and =orcac.dll=.
 - Units :: positions in Angstrom, energy in eV, forces in
   eV/Angstrom. =liborcac= returns the energy in Hartree and the gradient =dE/dx=
   in Hartree/Bohr; the force is the negative gradient, converted with
   =units::HARTREE_TO_EV= and =units::HARTREE_BOHR_TO_EV_ANGSTROM=.
   ORCA has no periodic cell, and the box is not used.
 - Outputs :: a potential that runs one ORCA energy and gradient per force call
-  through =orcac_energy_gradient=.
+  through =orcac_session_energy_gradient=.
   =caps()= reports =Reentrancy::PerInstance= and =periodic = false=; calls on
   one instance are serialised.
-  The destructor calls =orcac_destroy=.
-- Errors :: the constructor does not throw when =liborcac= is missing, lacks any
-  of the thirteen ABI 1 functions, reports another
-  =orcac_c_abi_version= or =orcac_abi_version= than 1, or refuses the session in =orcac_create=;
-  it records the reason in =loadError()= and the first force throws
+  The destructor calls =orcac_session_destroy=.
+- Errors :: the constructor does not throw when =liborcac= is missing, lacks
+  =orcac_session_create= or another session call it uses, reports a C ABI other
+  than 1, or refuses the session, and when the message is empty.
+  It records the reason in =loadError()= and the first force throws
   =std::runtime_error= with it.
-  A force throws =std::invalid_argument= for no atoms and =std::runtime_error=
-  with the status name and =orcac_last_error= when the evaluation fails.
+  A force throws
+  =std::invalid_argument= when the atom count is zero or does not fit in =int=, and =std::runtime_error=
+  with the library's message when the evaluation fails.
 
 *** =rgpot::ORCACPot::available=
 
@@ -971,8 +1114,7 @@ explicit ORCACPot(ORCACConfig config);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: true when =liborcac= loaded, speaks ABI 1 and the session was
-  created.
+- Outputs :: true when =liborcac= loaded and the session was created.
 - Errors :: none.
 
 *** =rgpot::ORCACPot::loadError=
@@ -1033,22 +1175,25 @@ explicit ORCACPot(ORCACConfig config);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a hash of the ABI generation, the library path, the method, basis,
-  keywords, blocks and executable, the charge, the multiplicity and =restart=.
+- Outputs :: a hash of the release the frontend speaks, the library path and the
+  message that was sent.
 - Errors :: none.
 
-*** Testing against orcac main
+*** Testing against the released library
 
 =PotentialFactoryTest= runs the =orca= arm against
-=CppCore/tests/orcac_fake_engine.c=, a stand-in that exports exactly the
-thirteen ABI 1 functions; =OrcacFakeExports= checks that list.
-With =-Dorcac_main=enabled= the test build also compiles =liborcac= at the orcac
-commit of =subprojects/orcac.wrap=.
+=CppCore/tests/orcac_fake_engine.c=, a stand-in that exports the same dynamic
+symbols as the released library.
+=OrcacFakeExports= checks that list.
+A second stand-in still exports the older calls and reports C ABI 1, and the
+test requires the refusal to name both versions.
+With =-Dorcac_main=enabled= the test build compiles =liborcac= from the archive
+in =subprojects/orcac.wrap=.
 =OrcacMainExports= checks its exports.
-=PotentialFactoryTest= then runs the =orca= arm against it, with the
-=fake_orca.sh= replay of the orcac test data as the ORCA executable.
-That replay gives -75.5 Hartree for a water molecule, and the test requires the
-energy and forces to within 1e-9 in Hartree units on two calls.
+=PotentialFactoryTest= then runs the arm against that library and the
+=fake_orca.sh= of the archive, a script that copies the recorded =orca6_water.engrad=.
+The same case covers a failed run, a run that passes its time limit, and two
+sessions at once.
 
 ** Skala
 
@@ -1149,6 +1294,144 @@ void getParams(::NWChemParams::Builder out) const;
 - Outputs :: the =NWChemParams= the class built and passed to the engine.
 - Errors :: none.
 
+** dxtb
+
+*** =rgpot::DxtbMethod=
+
+- Inputs :: none; an enumeration.
+- Units :: none.
+- Outputs :: the dxtb method a =rgpot::DxtbConfig= selects.
+- Errors :: none.
+
+*** =rgpot::DxtbConfig=
+
+- Inputs :: =method= (=DxtbMethod::GFN1= or =GFN2=; default =GFN2=), =accuracy=
+  (default 1.0), =electronic_temperature= (default 300.0), =max_iterations=
+  (default 250), =charge= (default 0.0), =uhf= (unpaired electrons, default 0)
+  and =python= (an optional Python executable).
+- Units :: =electronic_temperature= is K and =charge= is in elementary charges.
+- Outputs :: the plain configuration used to start one persistent dxtb worker.
+- Errors :: invalid values return =RGPOT_ENGINE_ERR_INVALID= during engine
+  creation; only GFN1 and GFN2 are accepted.
+  The engine reads =BuiltinParams.config.xtb.method= as =gfn1=, =gfn1-xtb=,
+  =gfn2= or =gfn2-xtb=, in any letter case, and refuses every other name.
+  =python= is tried first, then =RGPOT_DXTB_PYTHON=, then =python3=; an
+  executable that cannot start is an error, not a reason to try the next.
+
+*** =rgpot::DxtbError=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+DxtbError(int code, const std::string &message);
+#+end_src
+
+- Inputs :: the C ABI return =code= and the message string.
+- Units :: none.
+- Outputs :: a =rgpot::engine::BackendError= that =rgpot::DxtbPot= throws when
+  worker startup, protocol, validation or evaluation fails.
+- Errors :: none.
+
+*** =rgpot::DxtbPot=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+explicit DxtbPot(const DxtbConfig &config);
+#+end_src
+
+- Inputs :: one =DxtbConfig=.
+- Units :: positions and directions are Angstrom; energies are eV; forces and
+  Hessian-vector products are eV/Angstrom.
+- Outputs :: a non-periodic, per-instance potential whose =caps().analyticHvp=
+  is true.
+- Errors :: throws =DxtbError= with the typed engine return code when worker
+  startup, protocol, validation or evaluation fails, and =std::domain_error=
+  when two atoms are within 1e-10 Angstrom of each other.
+
+Construction starts Python once.
+Before it serves a request, the worker imports Torch, tad-libcint and dxtb and
+checks that dxtb is 0.4.0 and tad-libcint is 0.1.2 or newer, the lowest release
+dxtb 0.4.0 accepts.
+A Python that fails either check makes construction throw =DxtbError= with code
+-1 and a message naming the executable and what it lacks, instead of reporting
+that the worker exited.
+Calls thereafter use a binary socket stream to that process.
+The worker keeps one calculator and rebuilds it when the atomic-number sequence
+changes.
+=forceImpl= differentiates the float64 dxtb energy once.
+=hessianVectorImpl= uses Torch double backward, not finite differences.
+
+*** =rgpot::DxtbPot::runtimeAvailable=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+static bool runtimeAvailable();
+#+end_src
+
+- Inputs :: none; the Python is the one a worker without =DxtbConfig::python=
+  would run: =RGPOT_DXTB_PYTHON= when it is set and not empty, otherwise
+  =python3=.
+- Units :: none.
+- Outputs :: true when that Python passes the worker's runtime check: it imports
+  Torch, tad-libcint and dxtb, dxtb is 0.4.0 and tad-libcint is 0.1.2 or newer.
+  False when the check fails or the executable cannot be started.
+- Errors :: none.
+
+The check runs once per executable name in a process, with its output discarded,
+and the verdict is cached; a later value of =RGPOT_DXTB_PYTHON= gets its own
+check.
+A check that does not finish within 120 s, or whose exit status cannot be read,
+is not cached and reports true, so creation gives the verdict.
+=rgpot_engine_available= of =libdxtb_engine= returns this.
+It cannot see =BuiltinParams.library=; an instance that names its own Python
+gets the same checks when its worker starts.
+
+*** =rgpot::DxtbPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the method, charge, unpaired-electron
+  count, accuracy, electronic temperature and iteration limit, together with a
+  kernel version.
+  Instances that differ in these values get different result-cache keys.
+- Errors :: none.
+
+*** =rgpot::DxtbPot::setChargeSpin=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+void setChargeSpin(int charge, int multiplicity);
+#+end_src
+
+- Inputs :: integral =charge= and positive =multiplicity=; dxtb receives
+  =multiplicity - 1= as its unpaired-electron count.
+- Units :: charge is in elementary charges.
+- Outputs :: reconfigures the persistent worker, drops its calculator and
+  refreshes =paramsKey=.
+- Errors :: =engine::Unsupported= for a multiplicity below one, which the engine
+  reports as return code 3 as the Skala and Metatomic engines do, or =DxtbError=
+  with the worker's typed failure code.
+  Neither leaves the charge and spin it holds changed: a refused or failed call
+  keeps the previous values.
+
+*** =rgpot::DxtbPot::setNumThreads=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+void setNumThreads(int intra_op, int inter_op);
+#+end_src
+
+- Inputs :: Torch intra-op and inter-op thread counts; a value below one leaves
+  that setting unchanged.
+- Units :: none.
+- Outputs :: applies the counts in the worker process.
+- Errors :: =DxtbError= with the worker's typed failure code, including Torch's
+  refusal to change inter-op threads after parallel work has started.
+
 ** tblite
 
 The library is the extended tight-binding implementation of Bannwarth and
@@ -1201,10 +1484,26 @@ explicit TBLitePot(const TBLiteConfig &config);
   result cannot be created.
   A force throws =std::runtime_error= on a tblite structure, calculator,
   geometry update or SCF error.
+  A singular cell throws =std::invalid_argument=; an all-zero box is a molecule.
 
 The first force builds the structure and the calculator from that call's atoms.
-Later forces only update the geometry.
+Later forces of the same atoms only update the geometry.
 The build option is =-Dwith_tblite=true=.
+
+*** =rgpot::TBLitePot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the tblite version, the method, accuracy,
+  electronic temperature, iteration budget, charge and number of unpaired
+  electrons.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
 
 ** xtb
 
@@ -1220,7 +1519,8 @@ doi:10.26434/chemrxiv.8326202.v1. GFN-FF is Spicher and Grimme, Angewandte Chemi
   default =GFN2xTB=), =accuracy= (default 1.0),
   =electronic_temperature= (default 300.0), =max_iterations= (default 250),
   =charge= (default 0.0), =uhf= (unpaired electrons, default 0),
-  =warm_move= (default 1.0), =warm_min_gap= (default 1.0).
+  =warm_move= (default 1.0), =warm_min_gap= (default 1.0), =scc_rescue= (default
+  true).
 - Units ::
   =electronic_temperature= in K; =charge= in elementary charges; =warm_move= in
   Angstrom; =warm_min_gap= in eV; the other fields have no unit.
@@ -1230,6 +1530,18 @@ doi:10.26434/chemrxiv.8326202.v1. GFN-FF is Spicher and Grimme, Angewandte Chemi
   A value xtb rejects fails the force with =std::runtime_error=.
   Zero or a negative =warm_move= disables wavefunction reuse.
   Zero or a negative =warm_min_gap= reuses the wavefunction at any gap.
+  =scc_rescue= true retries an SCC that does not converge with a smeared occupation at 1000, 3000 and 5000 K and cools back to =electronic_temperature=;
+  the call then reports =eval_flags::SccRescued=.
+  False makes such a call throw =rgpot::SccNotConverged=.
+
+*** =rgpot::Gfn2AfterGfn0=
+
+- Inputs :: none; the message is fixed.
+- Units :: none.
+- Outputs :: an exception derived from =std::runtime_error=.
+  It reports that GFN2-xTB was to be loaded after GFN0-xTB in one process with
+  an xtb before 6.8.0, and says to use a new process or a newer xtb.
+- Errors :: none.
 
 *** =rgpot::XTBDlopenConfig=
 
@@ -1272,10 +1584,13 @@ explicit XTBPot(const XTBConfig &config);
 - Errors :: =std::runtime_error= from the constructor when the xtb environment,
   calculator or results cannot be created.
   A force throws =rgpot::SccNotConverged=, a
-  =std::runtime_error=, when the SCC does not converge and the rescue below does not help, and =std::runtime_error=
-  when the handles are missing, =xtb_newMolecule= fails, another single point
-  failure occurs, or the energy or gradient is not finite.
+  =std::runtime_error=, when the SCC does not converge or ends in a doubtful state and the rescue below does not help, =rgpot::Gfn2AfterGfn0= when an xtb before 6.8.0 has loaded GFN0-xTB in this process and GFN2-xTB is to be loaded, and =std::runtime_error=
+  when the handles are missing, =xtb_newMolecule= fails, xtb cannot load the
+  method, another single point failure occurs, or the energy or gradient is not
+  finite.
   After such a failure the handles are replaced.
+  =Gfn2AfterGfn0= replaces nothing, so a potential that already had GFN2-xTB for
+  another composition still answers for that one.
 
 A new composition rebuilds the molecule.
 A force starts the SCC from the previous wavefunction when the composition is
@@ -1284,11 +1599,21 @@ that wavefunction is at least =warmMinGap()=.
 A single point started that way that does not converge, or whose gap falls below
 =warmMinGap()=, is run again from xtb's own guess.
 GFN-FF has no orbitals, so its gap never blocks reuse.
-The first single point of a force runs at most 48 SCC iterations, or
-=max_iterations= when that is smaller.
-An SCC that does not converge is retried at 1000, 3000 and 5000 K (those above
-the configured temperature) and then evaluated again at the configured
-temperature.
+Every single point has =max_iterations= SCC iterations.
+A GFN1-xTB or GFN2-xTB result with a HOMO-LUMO gap below 1 eV and more than 1.5
+e on one atom is doubtful, because clusters without a gap have such solutions
+far below the physical energy.
+A result with more than two extra electrons on one atom, not counting the charge
+of an anion, is doubtful at any gap.
+An SCC that does not converge or ends in a doubtful state is retried at 2000,
+3000, 5000, 7000, 10000 and 1000 K (those above the configured temperature) and
+then evaluated again at the configured temperature, until a result is not
+doubtful.
+Once more than two extra electrons sit on an atom, the wavefunctions of the
+molecule stretched by 10 % and by 20 % are tried as well.
+A doubtful state is returned only when at least three starts reach it and none
+reaches another energy.
+One with more than two extra electrons on an atom is never returned.
 The build option is =-Dwith_xtb=true=.
 
 *** =rgpot::XTBPot::reset=
@@ -1408,6 +1733,23 @@ void setMaxIterations(int iterations);
 - Outputs :: the current configuration, with the values the setters wrote.
 - Errors :: none.
 
+*** =rgpot::XTBPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the libxtb API version, the method,
+  accuracy, electronic temperature, iteration budget, charge, number of unpaired
+  electrons, the two limits for reuse of a wavefunction and =scc_rescue=.
+  It is read when asked, so a setter changes it at once: a result cached with
+  the SCC rescue on is not served after =setSccRescue(false)=.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
+
 *** =rgpot::XTBPot::fusedSettings=
 
 #+attr_rgpot: signature
@@ -1419,7 +1761,8 @@ void setMaxIterations(int iterations);
 - Units :: =charge= in elementary charges, =electronicTemperature= in kelvin.
 - Outputs :: the number of unpaired electrons, charge, accuracy, electronic
   temperature, SCC iteration budget and, as the engine build, the libxtb API
-  version and the method.
+  version, the method and =-turned= when the molecule goes to xtb in the rotated
+  frame that an xtb before 6.8.0 needs.
   The potential is non-periodic, so =periodic= is 0.
   =PotentialHandle::from_impl= installs them as the key of the fused cache.
 - Errors :: none.
@@ -1440,6 +1783,51 @@ void setMaxIterations(int iterations);
   False when that force fell back to xtb's own guess.
 - Errors :: none.
 
+*** =rgpot::XTBPot::setSccRescue=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+void setSccRescue(bool enabled);
+#+end_src
+
+- Inputs :: =enabled=, the new =XTBConfig::scc_rescue=.
+- Units :: none.
+- Outputs :: none; later forces use the setting, and =fusedSettings= and
+  =paramsKey= follow it.
+  A handle made by =PotentialHandle::from_impl= needs =sync_fused_settings=
+  after the change; without it the handle keeps returning a failure stored under
+  the old setting.
+- Errors :: none.
+
+*** =rgpot::XTBPot::sccRescue=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] bool sccRescue() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the current =XTBConfig::scc_rescue=.
+- Errors :: none.
+
+*** =rgpot::XTBPot::lastEvalFlags=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] std::uint64_t lastEvalFlags() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the =rgpot::eval_flags= bits (=rgpot/EvalFlags.hpp=) of the last
+  successful force: =SccRescued= when the smeared-occupation rescue produced it,
+  =SccRetried= when a reused guess failed and xtb's own guess converged. 0 for a
+  plain SCC, before the first force and after a failed force or =reset=.
+  A call that an attached result cache answers runs no force and leaves the bits
+  alone; the engine table reports such a call as =RGPOT_ENGINE_EVAL_CACHED=.
+- Errors :: none.
+
 *** =rgpot::XTBDlopen=
 
 #+attr_rgpot: signature
@@ -1458,8 +1846,9 @@ explicit XTBDlopen(const XTBConfig &xtb = XTBConfig{});
 - Errors :: =std::runtime_error= when a non-empty =engine_path= has no directory
   separator, when no candidate library opens, when the library lacks any
   =rgpot_xtb_*= symbol, when
-  =rgpot_xtb_abi_version= is not =RGPOT_XTB_ABI_VERSION=, and with the engine's
-  message when =rgpot_xtb_create= fails.
+  =rgpot_xtb_abi_version= is not =RGPOT_XTB_ABI_VERSION=, when
+  =scc_rescue= is false and the engine lacks =rgpot_xtb_set_scc_rescue=, and with the engine's message when =rgpot_xtb_create=
+  fails.
 
 A library that opens but lacks a symbol ends the search; the next candidate is
 not tried.
@@ -1493,8 +1882,8 @@ void forceImpl(const ForceInput &in, ForceOut *out) const;
   The engine does not compute a stress.
   A failed call throws before that write.
 - Errors :: =rgpot::SccNotConverged= when =rgpot_xtb_force= returns
-  =RGPOT_XTB_RC_SCC_NOT_CONVERGED=, and =std::runtime_error= with the return
-  code for any other nonzero value.
+  =RGPOT_XTB_RC_SCC_NOT_CONVERGED=, =rgpot::Gfn2AfterGfn0= for =RGPOT_XTB_RC_GFN2_AFTER_GFN0=,
+  and =std::runtime_error= with the return code for any other nonzero value.
 
 *** =rgpot::XTBDlopen::fusedSettings=
 
@@ -1583,6 +1972,71 @@ void setWarmMinGap(double ev);
 - Units :: none.
 - Outputs :: =XTBPot::reusedWavefunction= of the engine's potential.
 - Errors :: =std::runtime_error= when the engine is not available.
+
+*** =rgpot::XTBDlopen::setSccRescue=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+void setSccRescue(bool enabled);
+#+end_src
+
+- Inputs :: =enabled=, as =XTBPot::setSccRescue=.
+- Units :: none.
+- Outputs :: none; the engine's potential uses the setting from the next force.
+- Errors ::
+  =std::runtime_error= when the engine lacks =rgpot_xtb_set_scc_rescue=.
+
+*** =rgpot::XTBDlopen::sccRescue=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] bool sccRescue() const;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: =XTBPot::sccRescue= of the engine's potential; true for an engine
+  without =rgpot_xtb_scc_rescue=, which always rescues.
+- Errors :: none.
+
+*** =rgpot::XTBDlopen::lastEvalFlags=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] std::uint64_t lastEvalFlags() const;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: =XTBPot::lastEvalFlags= of the engine's potential; 0 for an engine
+  without =rgpot_xtb_last_eval_flags=.
+- Errors :: none.
+
+*** =rgpot::XTBDlopen::reportsEvalFlags=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] bool reportsEvalFlags() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: true when the engine exports =rgpot_xtb_last_eval_flags=, so that a
+  0 from =lastEvalFlags= means a plain SCC.
+- Errors :: none.
+
+*** =rgpot::XTBDlopen::engineRevision=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] std::string engineRevision() const;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: =rgpot_xtb_source_revision= of the engine, or the empty string when
+  the engine does not export it.
+- Errors :: none.
 
 ** Metatomic
 
@@ -1983,6 +2437,275 @@ fromMetadata(const std::unordered_map<std::string, std::string> &meta);
   =checkpoint_sha256= is not 64 lowercase hexadecimal digits, or when =checkpoint_hf_revision=
   is not 40.
 
+** gpridge
+
+=GPRPot= is the frontend of =libgpridge=. gpridge owns the covariance function,
+the hyperparameter fit and the linear algebra, and its C library is opened at
+run time, so the class is in every =librgpot= and building it needs no gpridge.
+The library has to speak C ABI 1.26 or a later 1.x.
+=third_party/gpridge/gpridge_c.h= is its header at the commit that
+=third_party/gpridge/PIN= names, and the =GpridgeHeaderPin= test compares the
+two.
+=GPRPotTest= runs over a stand-in library
+(=CppCore/tests/gpridge_fake_library.cc=), and compares the class with direct
+calls of gpridge where =GPRIDGE_LIBRARY= or the loader path has one.
+The functional form, the training data and an example are in
+[[file:../howto/potentials-quantum.org][Quantum and machine-learned potentials]].
+
+*** =rgpot::GPRConfig=
+
+- Inputs :: where the model comes from:
+  =model_path=, a trained state (=gp-state.npz=, format version 1) that gpridge wrote, or =training_path=,
+  a NumPy =.npz= archive with the arrays of =rgpot::GPRTrainingSet= (both
+  default empty), and =library_path= (default empty).
+  How the model is fitted: =process= (default =Gaussian=),
+  =fit_objective= (default =MaximumAPosteriori=), =prior_mean= (default
+  =Constant=), =likelihood_noise_variance= (default 1e-4),
+  =max_iterations= (default 400), =function_tolerance= (default 1e-3),
+  =solution_tolerance= (default 1e-3), =student_t_shape= and =student_t_scale= (default 1e-20 each), =frozen_activation_radius= (default 0, every frozen atom), =rff_features=
+  (default 0, the exact posterior; -1 selects the count),
+  =rff_force_tolerance_fraction= (default 0) and =use_rigid_null_deflation=
+  (default false).
+  How the model answers:
+  =posterior_solver= (default =LibraryDefault=), =jitter_variance= (default
+  1e-4), =answer_outside_support= (default false) and =predict_variance=
+  (default true).
+- Units :: =likelihood_noise_variance= is in eV^2 for an energy and in
+  (eV/Angstrom)^2 for a gradient component, =frozen_activation_radius= in
+  Angstrom, =jitter_variance= in variances of the training energies; the others
+  have no unit.
+- Outputs :: a plain struct read by =GPRPot=.
+- Errors :: none of its own.
+  =GPRPot= throws
+  =std::invalid_argument= for a value out of range, for a fit field beside =model_path=,
+  and for two fields that cannot hold together: an
+  =rff_force_tolerance_fraction= without =rff_features= of -1; =StudentT= with
+  =MarginalLikelihood=, =rff_features= or =use_rigid_null_deflation=; a
+  Student-t prior without =StudentT=; and
+  =rff_features= with a =posterior_solver= or =use_rigid_null_deflation=.
+
+*** =rgpot::GPRTrainingSet=
+
+- Inputs :: n geometries of N atoms: =atomic_numbers= (N), =atom_types= (N, or
+  empty for one type per element), =is_frozen= (N, nonzero for a frozen atom, or
+  empty when every atom moves), =positions= (n x 3N), =energies= (n) and
+  =gradients= (n x 3N, dE/dR).
+- Units :: Angstrom, eV and eV/Angstrom.
+- Outputs :: a plain struct read by =GPRPot=.
+- Errors :: none of its own.
+  =GPRPot= throws =std::invalid_argument= for no atom, no geometry or no moving
+  atom, for arrays whose lengths do not match, for an atomic number that is no
+  element, for a value that is not finite, and for a frozen atom that changes
+  its place between two geometries.
+
+*** =rgpot::GPRModelReport=
+
+- Inputs :: none; =rgpot::GPRPot::report= returns it.
+- Units ::
+  =noise_variance= in eV^2 for an energy and in (eV/Angstrom)^2 for a gradient component, =length_scales=
+  in 1/Angstrom; =signal_variance= belongs to energies scaled to unit variance
+  and has no unit.
+- Outputs :: =observations=, the training geometries;
+  =fit_iterations=, zero for a restored model; =fit_stop_reason=, which is =library= when the fit met its tolerances, =budget= when it reached =max_iterations=
+  and =restored= for a trained state; =signal_variance=; =noise_variance=;
+  =length_scales=, one per pair of atom types along the upper triangle of the types in ascending order; and =rff_features=,
+  zero for the exact posterior.
+- Errors :: none.
+
+*** =rgpot::GPRProcess=
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: =Gaussian=, or =StudentT= with the signal variance marginalized
+  over an inverse-gamma prior.
+- Errors :: none.
+
+*** =rgpot::GPRFitObjective=
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: =MaximumAPosteriori=, the marginal likelihood times the priors of
+  the length scales, or =MarginalLikelihood=, the marginal likelihood alone,
+  which also fits the noise.
+- Errors :: none.
+
+*** =rgpot::GPRPriorMean=
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: =Constant=, the mean of the training energies; =ZBL=, the screened
+  nuclear repulsion of Ziegler, Biersack and Littmark; or =Morse=, Morse pair
+  terms at the sums of the covalent radii.
+- Errors :: none.
+
+*** =rgpot::GPRPosteriorSolver=
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: =LibraryDefault=, =HsSvd= for the stable basis of the Gaussian
+  covariance, or =Cholesky=.
+- Errors :: none.
+
+*** =rgpot::GPRErrorCode=
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: the reason of a =rgpot::GPRError=:
+
+  | Enumerator          | Meaning                                                               |
+  |---------------------+-----------------------------------------------------------------------|
+  | =NotConfigured=     | the instance has no model                                             |
+  | =LibraryNotFound=   | =libgpridge= could not be opened                                      |
+  | =AbiMismatch=       | the library is not gpridge, or its C ABI does not fit                 |
+  | =ModelFile=         | the training archive or trained state is unusable                     |
+  | =UnknownElement=    | an element of the call is not in the training set                     |
+  | =AtomMismatch=      | the call has other atoms or another order, or a frozen atom moved     |
+  | =OutsideSupport=    | no training geometry is close to the geometry of the call             |
+  | =FitFailed=         | gpridge could not condition the model, or conditioned another one     |
+  | =EvaluationFailed=  | gpridge could not evaluate the model                                  |
+- Errors :: none.
+
+*** =rgpot::GPRError=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+GPRError(GPRErrorCode code, const std::string &what, int status = 0);
+#+end_src
+
+- Inputs :: =code=, the reason; =what=, the message; =status=, the gpridge
+  status behind the failure.
+- Units :: none.
+- Outputs :: a =std::runtime_error= with =code()= and =status()=; =status()= is
+  zero when no gpridge call failed.
+- Errors :: none.
+
+*** =rgpot::GPRPot=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+GPRPot();
+explicit GPRPot(GPRConfig config);
+GPRPot(GPRConfig config, const GPRTrainingSet &training);
+#+end_src
+
+- Inputs :: =config=, an =rgpot::GPRConfig=, with exactly one of
+  =model_path= and =training_path=; or with both empty beside =training=, the
+  rows in memory.
+- Units :: positions in Angstrom, energy in eV, forces in eV/Angstrom,
+  =ForceOut::variance= in eV^2.
+- Outputs :: a potential that evaluates the posterior mean, and the posterior
+  variance of the energy with the noise and without the jitter.
+  =potserv= sends its square root as =PotentialResult.energyUncertainty=.
+  The default constructor makes an instance without a model.
+  =caps()= reports =Reentrancy::PerInstance=, =batched=, =analyticHvp= and
+  =analyticHessian=, and neither =periodic= nor =stress=; calls on one instance
+  are serialised.
+  A batch is one gpridge call.
+  The force on a frozen atom is zero, and so are its rows and columns of the
+  Hessian.
+- Errors :: the constructors with a =config= throw =std::invalid_argument= for a
+  configuration that contradicts itself and for a =ZBL= or =Morse= mean over an
+  element beyond curium, and =rgpot::GPRError= for everything else.
+  They read the file before they open the library.
+  The code is =ModelFile= for a file that cannot be read or holds other arrays,
+  =LibraryNotFound=, =AbiMismatch=, or =FitFailed= when gpridge refuses the
+  model or keeps another posterior than the one asked for.
+  A call throws =rgpot::GPRError= with =NotConfigured=, =UnknownElement=,
+  =AtomMismatch=, =OutsideSupport= or =EvaluationFailed=, and
+  =hessianVectorImpl= throws =std::invalid_argument= for a direction that moves
+  a frozen atom.
+
+*** =rgpot::GPRPot::configured=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] bool configured() const noexcept { return m_impl != nullptr; }
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: true when the instance has a model.
+- Errors :: none.
+
+*** =rgpot::GPRPot::config=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const GPRConfig &config() const noexcept { return m_config; }
+#+end_src
+
+- Inputs :: none.
+- Units :: as =rgpot::GPRConfig=.
+- Outputs :: the configuration given to the constructor.
+- Errors :: none.
+
+*** =rgpot::GPRPot::report=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const GPRModelReport &report() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: as =rgpot::GPRModelReport=.
+- Outputs :: what the model is conditioned on and the hyperparameters it
+  predicts with; the defaults without a model.
+- Errors :: none.
+
+*** =rgpot::GPRPot::atomicNumbers=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const std::vector<int> &atomicNumbers() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the atomic numbers every call passes, in order; empty without a
+  model.
+- Errors :: none.
+
+*** =rgpot::GPRPot::libraryPath=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const std::string &libraryPath() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the candidate =libgpridge= was opened from; empty without a model.
+- Errors :: none.
+
+*** =rgpot::GPRPot::libraryVersion=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const std::string &libraryVersion() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the version string of the loaded gpridge; empty without a model.
+- Errors :: none.
+
+*** =rgpot::GPRPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the training rows, the atoms, the
+  hyperparameters, the options that change an answer, the version of gpridge and
+  =kKernelVersion=.
+  The paths of the files are left out, so one model read from two places shares
+  a key.
+  Zero without a model.
+- Errors :: none.
+
 ** i-PI socket
 
 The socket is the i-PI force-engine protocol of Ceriotti, More and Manolopoulos,
@@ -2185,6 +2908,8 @@ rgpot_lammpc_potential(const void *config_capnp, size_t config_capnp_size,
 - Inputs ::
   =config_capnp= and =config_capnp_size=, a flat =PotentialConfig= whose =lammps= arm is =LammpsParams=, and =engine_path=.
   A non-empty =engine_path= is the only library tried.
+  The file behind a link is opened, so a link that was pointed at another engine
+  loads that engine.
   An empty =engine_path= tries =LAMMPC_LIBRARY= and =RGPOT_LAMMPC_ENGINE= when
   either is set and not empty, and nothing after them; with neither set it
   searches =liblammpc.so=, =./liblammpc.so= and the macOS and Windows names.
@@ -2301,6 +3026,19 @@ explicit GromacsPot(const ExternalLjConfig &config);
 The three classes are built in every configuration except
 =-Dwith_rpc_client_only=true=.
 
+*** =rgpot::GromacsPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of =u0=, =cutoff=, =psi= and =engine_path=.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
+
 *** =rgpot::OpenMMPot=
 
 #+attr_rgpot: signature
@@ -2344,6 +3082,19 @@ int main() {
 }
 #+end_src
 
+*** =rgpot::OpenMMPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of =u0=, =cutoff=, =psi= and =engine_path=.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
+
 *** =rgpot::OpenMMSessionConfig=
 
 - Inputs :: =platform= (default ="Reference"=),
@@ -2373,8 +3124,8 @@ int main() {
 - Units :: OpenMM native units: nm, nm/ps, kJ/mol,
   kJ/(mol nm), amu and ps; =kT= in kJ/mol and =friction= in ps^-1.
 - Outputs :: =numParticles()= and =masses()= describe the System.
-  =stepNVE= advances unconstrained Verlet dynamics with the configured or an
-  explicit step.
+  =stepNVE= advances velocity Verlet dynamics with the configured or an explicit
+  step, holding only the distance constraints of the System.
   =stepLangevin= and =runLangevin= run the =rgpot::md::ProjectedLangevin= driver
   on the Context: projected BAOAB on the 3N hyperplane in the inverse-mass
   metric, with the System's distance constraints held in every step and planar
@@ -2390,7 +3141,10 @@ int main() {
   set the cell and evaluate the forces once so a failure shows early.
 - Errors :: the constructor throws =std::invalid_argument= for a null System,
   bad settings, an empty platform, a System with no particles or no massive
-  particle, a negative mass, or a virtual site.
+  particle, a negative mass, a virtual site, or a barostat, an
+  =AndersenThermostat= or a =CMMotionRemover= in the System.
+  On the platform =Reference= the constructor and =setPeriodicBox= throw
+  =std::invalid_argument= for a slanted cell of a periodic System.
   The setters and steppers throw =std::invalid_argument= for a vector count that
   differs from the System, a non-finite entry, a negative NVE step count, or a
   wall point list and normal list of different lengths; errors of
@@ -2423,6 +3177,8 @@ int main() {
 - Units :: nm, nm/ps, kJ/(mol nm) and kJ/mol.
 - Outputs :: =positions=, =velocities= and =forces=, one =OpenMM::Vec3= per
   particle, and =potential_energy= and =kinetic_energy=.
+  The velocities are those at the time of the positions, and =kinetic_energy= is
+  computed from them.
 - Errors :: none.
 
 ** Construction from a PotentialConfig
@@ -2448,9 +3204,11 @@ makePotential(const void *bytes, std::size_t size);
 
 - Inputs :: a =PotentialConfig= reader, or the flat-array bytes of one (=size= a
   non-zero multiple of 8).
-  Only the union arm is read; the shared fields (=common=, =commonPatch=,
-  =neighborList=, =rpcEndpoint=, =logPotentialCalls=, =emtRasmussenParameters=)
-  are not, as no =setPotentialConfig= method reads them either.
+  The =orca= arm passes the whole message to =liborcac=.
+  Every other arm reads only its union fields.
+  The shared fields (=common=, =commonPatch=, =neighborList=, =rpcEndpoint=,
+  =logPotentialCalls=, =emtRasmussenParameters=) are not read by those arms, as
+  no =setPotentialConfig= method reads them either.
 - Units :: those of the potential returned.
 - Outputs :: the potential the arm configures, owned by the returned pointer.
   =lj=, =morse= (with =switchWidth=), =zbl=, =d2=, =d2cpmd=, =mullerBrown= and
@@ -2459,8 +3217,9 @@ makePotential(const void *bytes, std::size_t size);
   =LammpsPot=; =d3=, =d4=, =xtb=, =tblite=, =skala=, =cp2k= and =expr= build
   =D3Pot=, =D4Pot=, =XTBPot=, =TBLitePot=, =SkalaPot=, =CP2KPot= and =ExprPot=
   when the build has them.
-  =orca= builds an =rgpot::ORCACPot= from =ORCAParams= alone, lowered onto the
-  =OrcaCConfig= of =liborcac= C ABI 1.
+  =orca= builds an =rgpot::ORCACPot= and passes the whole =PotentialConfig= to
+  the released =liborcac=.
+  =gpr= builds an =rgpot::GPRPot= from the fixed model of =GprParams.model=.
   =metatomic=, =uma=, =plugin=, and =xtb= in a build without
   =-Dwith_xtb=, return an =rgpot::EnginePot= over an engine library whose configuration message is the arm's params struct (=BuiltinParams= naming =xtb= for =libxtb_engine=,
   the =opaquePayload= bytes for =plugin=):
@@ -2476,13 +3235,15 @@ After the variables each search tries =lib<stem>.so=, =./lib<stem>.so=, the
 =.dylib= names and =<stem>.dll=, then the directories of =EON_POTENTIALS_PATH=
 and =RGPOT_ENGINE_PATH=.
 - Errors ::
-  =std::invalid_argument= for bytes that are not a =PotentialConfig= message, for the =none=, =gpr=, =potlib= and =external= arms (rgpot has no backend for them), for =d3=, =d4=, =tblite=, =skala=, =cp2k= and =expr= in a build without =-Dwith_dftd3=,
+  =std::invalid_argument= for bytes that are not a =PotentialConfig= message, for the =none=, =potlib= and =external= arms (rgpot has no backend for them), for the =eamTable= arm (=rgpot::EAMTablePot= takes the table file instead), for =d3=, =d4=, =tblite=, =skala=, =cp2k= and =expr= in a build without =-Dwith_dftd3=,
   =-Dwith_dftd4=, =-Dwith_tblite=, =-Dwith_skala=, =-Dwith_cp2k= or
   =-Dwith_expr= (the message names the option), for a =mopac= arm that sets
   =epsilon=, =solver=, =extraKeywords= or =cell= (=MOPACPot= takes none of
-  them), for an =xtb=, =tblite= or =d3= method or damping it does not know, for
-  a =plugin= arm with neither =pluginName= nor =libraryPath=, and for an arm
-  newer than the compiled schema.
+  them), for a =gpr= arm that sets =oracle= or no =model=, or that sets a field
+  of the learning surrogate beside =model= (the message names the field), for an
+  =xtb=, =tblite= or =d3= method or damping it does not know, for a =plugin= arm
+  with neither =pluginName= nor =libraryPath=, and for an arm newer than the
+  compiled schema.
   The constructors of the potentials throw as their entries say, and
   =rgpot::EnginePot= throws =std::runtime_error= as below.
 
@@ -2514,6 +3275,14 @@ EnginePot(const std::vector<std::string> &candidates, const void *config,
   fails (the message carries the engine's reason).
   A force call throws
   =std::runtime_error= with the code =rgpot_engine_force= returned and the engine's =rgpot_engine_last_error=.
+
+An engine that exports =rgpot_engine_model_state= and =rgpot_engine_hint= learns
+from its calls, and takes a new point into its model at an incorporation
+boundary.
+=EnginePot= declares none, because a potential returns the same answer for the
+same geometry whatever it was asked before.
+Such an engine answers every call from its oracle here.
+A host that wants the model drives the engine through the C ABI.
 
 *** =rgpot::EnginePot::libraryPath=
 
@@ -2628,9 +3397,17 @@ A member whose description differs between classes has one entry per class.
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of =method=, =basis=, =keywords=, =charge=,
-  =multiplicity=, =restart= and a kernel version.
-  =executable=, =nprocs=, =maxcore_mb=, =scratch_dir=,
-  =keep_files= and =timeout_s= do not change the result and are left out.
+  =multiplicity=, =restart=, the executable path with symlinks resolved, the
+  size, modification time, change time, device, inode and content hash of that
+  file, a kernel version, 2, and whether the executable still matches them.
+  The constructor records the path and the file data; each call resolves and
+  reads the executable again, and once it no longer matches, the key matches no
+  entry an unchanged instance writes.
+  Results of another ORCA installation, of a binary replaced in place, of a
+  retargeted symlink, or of another charge or multiplicity therefore get other
+  result-cache keys.
+  =nprocs=, =maxcore_mb=, =scratch_dir=, =keep_files= and =timeout_s= do not
+  change the result and are left out.
 - Errors :: none.
 
 *** =rgpot::SkalaPot::paramsKey=

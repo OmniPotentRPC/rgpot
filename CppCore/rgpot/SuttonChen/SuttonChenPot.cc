@@ -34,7 +34,11 @@
 #include "rgpot/PairEval.hpp"
 #include "rgpot/Slices.hpp"
 #include "rgpot/SuttonChen/SuttonChenPot.hpp"
+#include "rgpot/SuttonChen/detail/SuttonChenTerms.hpp"
 #include "rgpot/SuttonChen/detail/SuttonChenWorkspaceSnapshot.hpp"
+#include "rgpot/nlist/ClosedInput.hpp"
+#include "rgpot/nlist/Coincident.hpp"
+#include "rgpot/nlist/MultiImage.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
 
@@ -48,26 +52,10 @@
 
 namespace {
 
-double ipow(double base, int exp) {
-  double result = 1.0;
-  while (exp > 0) {
-    if ((exp & 1) != 0) {
-      result *= base;
-    }
-    base *= base;
-    exp >>= 1;
-  }
-  return result;
-}
+constexpr const char *kCoincident =
+    "Sutton-Chen: the force is undefined for coincident atoms";
 
-/// (a/r)^exp from ar2 = (a/r)^2.
-double pow_ar(double ar2, int exp) {
-  double p = ipow(ar2, exp / 2);
-  if ((exp % 2) != 0) {
-    p *= std::sqrt(ar2);
-  }
-  return p;
-}
+using rgpot::detail::pow_ar;
 
 /// cutoff <= 0 keeps every pair. The unbounded search walks them all
 /// without bins or a list.
@@ -396,11 +384,32 @@ void SuttonChenPot::forcePerAtom(const ForceInput &in, ForceOut *out,
 
 void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
                             const PerAtomOut *atoms) const {
+  if (m_config.periodic) {
+    const nlist::ClosedInput closed(in, m_config.cutoff);
+    if (closed.changed()) {
+      compute(closed.get(), out, atoms);
+      clearStress(out);
+      return;
+    }
+  }
   const auto n_atoms = static_cast<long>(in.nAtoms);
   double *F = out->F;
   out->energy = 0.0;
   out->variance = 0.0;
   const SuttonChenConfig cfg = m_config;
+  if (cfg.periodic && n_atoms > 0) {
+    // A primitive cell can have a zero diagonal, so the volume decides.
+    if (!(cellVolume(in.box) > 0.0)) {
+      throw std::invalid_argument("periodic Sutton-Chen needs a real cell");
+    }
+    // The stored list keeps one image of each partner. Past half a face
+    // spacing that is not the whole shell, and one atom then has images of
+    // itself.
+    if (nlist::cutoffExceedsHalfFace(in.box, cfg.cutoff, {true, true, true})) {
+      computeAllImages(in, out, atoms);
+      return;
+    }
+  }
   StressAccumulator stress(in, out, cfg.stress);
   double *strain = stress.data();
   const bool stress_on = stress.enabled();
@@ -421,10 +430,7 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
       cfg.periodic ? std::array<bool, 3>{true, true, true}
                    : std::array<bool, 3>{false, false, false};
 
-  const double *box_use = freeBoxOrCell(in.box);
-  if (cfg.periodic && box_use != in.box) {
-    throw std::invalid_argument("periodic Sutton-Chen needs a real cell");
-  }
+  const double *box_use = cfg.periodic ? in.box : freeBoxOrCell(in.box);
 
   const double epsilon = cfg.epsilon;
   const double c_coef = cfg.c;
@@ -445,6 +451,10 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
   const bool unit_a = a2 == 1.0;
   const double en = epsilon * static_cast<double>(n_exp);
   const double em = static_cast<double>(m_exp);
+
+  // The pair lambdas copy what they read, so they take its address.
+  nlist::Coincident met;
+  nlist::Coincident *const coincident = &met;
 
   bool sparse_stored = false;
   if (rows && !stream && nt > 1 && term_limit_ > 0) {
@@ -531,10 +541,10 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
             std::int32_t next_u = up_off[i0];
             neighbours_.forHalf(
                 static_cast<std::int64_t>(i0), static_cast<std::int64_t>(i1),
-                [&](int32_t i, int32_t, double dx, double dy, double dz,
+                [&](int32_t i, int32_t j, double dx, double dy, double dz,
                     double r2) RGPOT_SC_PAIR_INLINE {
                   const auto u = static_cast<std::size_t>(next_u++);
-                  if (!(r2 > 0.0) || r2 > cutoff2) {
+                  if (r2 > cutoff2 || coincident->pair(i, j, r2)) {
                     active[u] = 0;
                     return;
                   }
@@ -698,6 +708,7 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
             }
           }
         });
+        coincident->require(kCoincident);
 
         double epair = 0.0;
         double eemb = 0.0;
@@ -812,7 +823,7 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
       half_walk(stride,
           [=, &lane](int32_t i, int32_t j, double, double, double,
                      double r2) RGPOT_SC_PAIR_INLINE {
-            if (!(r2 > 0.0) || r2 > cutoff2) {
+            if (r2 > cutoff2 || coincident->pair(i, j, r2)) {
               return;
             }
             double phi = 0.0;
@@ -833,7 +844,7 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
     neighbours_.forRowTeam(
         nt,
         [=](int t, int32_t i, int32_t j, double, double, double, double r2) RGPOT_SC_PAIR_INLINE {
-          if (!(r2 > 0.0) || r2 > cutoff2) {
+          if (r2 > cutoff2 || coincident->pair(i, j, r2)) {
             return;
           }
           double phi = 0.0;
@@ -848,6 +859,8 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
           }
         });
   }
+
+  coincident->require(kCoincident);
 
   weight_.assign(n_size, 0.0);
   double *weight = weight_.data();
@@ -954,8 +967,9 @@ void SuttonChenPot::densityStage(const HalfList &list, double *densities) const 
   const double cutoff = searchCutoff(cfg);
   const double cutoff2 = cutoff * cutoff;
   const double a2 = cfg.a * cfg.a;
+  nlist::Coincident coincident;
   staged::forEachPair(list, [&](int i, int j, double, double, double, double r2, bool both) {
-    if (!(r2 > 0.0) || r2 > cutoff2) {
+    if (r2 > cutoff2 || coincident.pair(i, j, r2)) {
       return;
     }
     const double phi = pow_ar(a2 / r2, cfg.m);
@@ -964,6 +978,7 @@ void SuttonChenPot::densityStage(const HalfList &list, double *densities) const 
       densities[j] += phi;
     }
   });
+  coincident.require(kCoincident);
 }
 
 void SuttonChenPot::forceStage(const HalfList &list, const double *densities, double *forces,

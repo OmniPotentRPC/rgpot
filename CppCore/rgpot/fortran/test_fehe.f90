@@ -19,7 +19,7 @@
 !! channels and both density channels at once. Four cells a side keeps the
 !! largest cutoff (5.4 A, He-He) below half the box edge (5.71 A), so each
 !! pair enters the neighbour table exactly once per direction and the check
-!! measures the potential rather than vesin's multiple-image path.
+!! measures the potential rather than the sum over several images of a pair.
 program test_fehe
    use rgpot_kinds, only: wp, ip
    use rgpot_neighbors, only: neighbor_table_t

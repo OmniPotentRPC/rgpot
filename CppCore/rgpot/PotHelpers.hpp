@@ -3,7 +3,10 @@
 // Copyright 2023--present rgpot developers
 #include "ForceStructs.hpp"
 #include <atomic>
+#include <cmath>
 #include <cstddef>
+#include <stdexcept>
+#include <string>
 
 /**
  * @brief Utility templates and functions for potential management.
@@ -47,6 +50,23 @@ protected:
    * @param other The instance to copy.
    */
   registry(const registry &) { count.fetch_add(1, std::memory_order_relaxed); }
+
+  /**
+   * @brief Move constructor.
+   */
+  registry(registry &&) noexcept {
+    count.fetch_add(1, std::memory_order_relaxed);
+  }
+
+  /**
+   * @brief Copy assignment leaves this live registry entry in place.
+   */
+  registry &operator=(const registry &) noexcept { return *this; }
+
+  /**
+   * @brief Move assignment leaves this live registry entry in place.
+   */
+  registry &operator=(registry &&) noexcept { return *this; }
 
   /**
    * @brief Destructor.
@@ -153,6 +173,24 @@ void guardForceCall(const ForceInput &in, const ForceOut *out,
 /// Same as the four argument form with @a needsSpecies true.
 void guardForceCall(const ForceInput &in, const ForceOut *out,
                     bool needsCell);
+
+/**
+ * @brief Throw @c std::invalid_argument when a coordinate of @a in is NaN
+ * or infinite.
+ *
+ * A kernel whose only test of a pair is a cutoff comparison drops every
+ * pair of such an atom, and returns the energy of the atoms that are left.
+ *
+ * @param who  Start of the message, the name of the potential.
+ */
+inline void requireFinitePositions(const ForceInput &in, const char *who) {
+  for (std::size_t k = 0; k < 3 * in.nAtoms; ++k) {
+    if (!std::isfinite(in.pos[k])) {
+      throw std::invalid_argument(std::string(who) + ": the position of atom " +
+                                  std::to_string(k / 3) + " is not finite");
+    }
+  }
+}
 
 /// @c pot.caps().periodic when the kernel reports it, otherwise true,
 /// which is the default of @c PotCaps.

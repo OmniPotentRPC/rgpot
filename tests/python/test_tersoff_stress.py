@@ -156,12 +156,11 @@ def test_tersoff_negative_det_and_zero_volume_box(species: str) -> None:
     np.testing.assert_allclose(lh["stress"], ref["stress"], atol=1e-12, rtol=0.0)
 
     zero_ortho = np.diag([10.0, 0.0, 10.0])
-    if species == "si":
-        with pytest.raises(RuntimeError, match="positive volume"):
-            pot.evaluate(pos, numbers, zero_ortho, compute_stress=True)
-    else:
-        zero_res = pot.evaluate(pos, numbers, zero_ortho, compute_stress=True)
-        assert zero_res["stress"] is None
+    zero_res = pot.evaluate(pos, numbers, zero_ortho, compute_stress=True)
+    assert zero_res["stress"] is None
+    wide = pot.evaluate(pos, numbers, np.diag([10.0, 100.0, 10.0]))
+    assert zero_res["energy"] == pytest.approx(wide["energy"], abs=1e-10)
+    np.testing.assert_allclose(zero_res["forces"], wide["forces"], atol=1e-10, rtol=0.0)
 
 
 @pytest.mark.skipif(not rgpot.has_fortran_pots, reason="no TersoffPot in this build")
@@ -169,10 +168,11 @@ def test_tersoff_concurrent_errors_keep_complete_messages() -> None:
     workers = 16
     iterations = 100
     pos, numbers, _ = _silicon_cell()
-    zero_box = np.diag([10.0, 0.0, 10.0])
+    zero_box = np.zeros((3, 3))
     expected = (
         "Tersoff potential failed (status 4): rgpot_neighbors: box must be "
-        "finite, and a periodic box must have positive volume"
+        "finite, and a periodic box must have positive volume and vectors that "
+        "are not slanted beyond the precision of a double"
     )
     ready = Barrier(workers)
 
@@ -197,10 +197,11 @@ def test_tersoff_stress_path_from_many_threads() -> None:
         _silicon_cell(500 + k) if k % 2 == 0 else _sic_cell(500 + k)
         for k in range(workers)
     ]
-    zero_box = np.diag([10.0, 0.0, 10.0])
+    zero_box = np.zeros((3, 3))
     expected = (
         "Tersoff potential failed (status 4): rgpot_neighbors: box must be "
-        "finite, and a periodic box must have positive volume"
+        "finite, and a periodic box must have positive volume and vectors that "
+        "are not slanted beyond the precision of a double"
     )
     reference_pot = rgpot.TersoffPot()
     references = [reference_pot.evaluate(*frame) for frame in frames]
@@ -268,6 +269,9 @@ def test_tersoff_stress_one_vs_n_threads(kind: str) -> None:
 
 
 @pytest.mark.thread_unsafe
+# Each pass starts two interpreters, which is slow under ThreadSanitizer. The
+# parallel job's five repeats use up much of the 180 s pytest timeout.
+@pytest.mark.iterations(1)
 @pytest.mark.skipif(not rgpot.has_fortran_pots, reason="no TersoffPot in this build")
 def test_tersoff_stress_thread_setting_determinism_smoke() -> None:
     """Smoke-test determinism when thread settings differ across subprocesses."""

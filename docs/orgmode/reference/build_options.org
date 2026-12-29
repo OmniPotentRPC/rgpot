@@ -28,15 +28,19 @@ A =feature= option takes =enabled=, =disabled= or =auto=.
 | =pure_lib= | boolean | =true= | When false, link fmt and define =NOT_PURE_LIB=. |
 | =use_openmp= | boolean | =true= | Compile the OpenMP regions of the cell walk and the potentials. Off builds every target serially, with no OpenMP flag or runtime on =librgpot= or its consumers. |
 | =with_rust_core= | boolean | =false= | Build =rgpot-core= with cargo and link =librgpot_core.a=. The cargo features =rpc=, =mdi= and =cache= follow =with_rpc=, =with_mdi= and =with_cache=. The C header is the checked-in =rgpot-core/include/rgpot.h=; cbindgen does not run. |
+| =neighbour_libs= | feature | =auto= | Install the =linkcell= and =minimage= libraries that =librgpot= loads at run time beside it. Each is the file =RGPOT_LINKCELL_LIBRARY= or =RGPOT_MINIMAGE_LIBRARY= names, or is built with cargo at the commit in =third_party/<name>/PIN=. =auto= warns when neither works; =enabled= makes that an error. =disabled= installs neither, for a package that takes the two libraries from elsewhere. |
 | =team_min_atoms= | integer | =8192= | Minimum atom count for opening an OpenMP team in a call without a threshold of its own, such as a neighbour-list build or =EMTPot=. Each classical potential keeps its own counts as =kTeamFrom=. |
 | =with_cp2k= | feature | =disabled= | CP2KPot, the potserv CP2K backend and libcp2kc_rgpot.so against libcp2k (pkg-config libcp2k); needs with_rpc |
 | =with_potlibc= | feature | =disabled= | Build =libpotlibc_engine.so= against the potlibc C API. |
 | =with_mpi= | feature | =disabled= | Build =librgpot_mpi=, which =librgpot= loads with =dlopen= so calculator groups can split and share across ranks. =librgpot= itself never links MPI. |
 | =with_xtb= | boolean | =false= | Link xtb (=dependency('xtb')=) and build =XTBPot=. |
+| =with_dxtb= | boolean | =false= | Build =libdxtb_engine= with a persistent dxtb 0.4.0 Python worker. Needs =with_rpc=. |
+| =dxtb_python= | string | =python3= | Python executable used to validate and test =with_dxtb=; it must provide dxtb 0.4.0, Torch and tad-libcint 0.1.2 or newer. Runtime may override it with =RGPOT_DXTB_PYTHON= or =BuiltinParams.library=; the worker checks the same versions in that Python when it starts. |
 | =with_xckernel= | boolean | =false= | Build the in-process libxckernel XC kernel (=XcKernel=, generated C ABI; not a Potential). |
 | =with_dftd3= | boolean | =false= | Link s-dftd3 (installed, or the s-dftd3 wrap built static) and build =D3Pot=. Needs a Fortran compiler. |
 | =with_dftd4= | boolean | =false= | Link dftd4 (installed, or the dftd4 wrap built static) and build =D4Pot=. Needs a Fortran compiler. |
 | =lapack= | combo | =auto= | LAPACK vendor for the dftd4 wrap and the nested multicharge wrap. Choices: =auto=, =mkl=, =mkl-rt=, =openblas=, =netlib=, =custom=. |
+| =gfortran_runtime= | combo | =auto= | How a C or C++ link names the gfortran runtime. The compiler file is used only when gfortran prints an absolute path. Otherwise =auto= falls back to the linker name and the toolchain search path resolves it. =compiler-file= is that gfortran probe only and errors when the absolute path is missing. Other Fortran compilers use find_library. =linker-name= passes =-lgfortran= for a driver that already searches the compiler library directory. |
 | =with_expr= | boolean | =false= | Compile the vendored OpenMM Lepton (=third_party/lepton=) and build =ExprPot=. |
 | =with_tblite= | boolean | =false= | Link tblite and build =TBLitePot=. |
 | =with_metatomic= | boolean | =false= | Build the Metatomic potential and engine against torch and metatomic. |
@@ -49,8 +53,8 @@ A =feature= option takes =enabled=, =disabled= or =auto=.
 | =with_water= | boolean | =false= | Flexible TIP4P, SPC/E and TIP4P-Pt kernels. Defaults false, matching the eOn with_water option. |
 | =with_eam_table= | boolean | =false= | EAM and Finnis-Sinclair potentials read from LAMMPS funcfl, setfl and eam/fs tables. |
 | =with_orca= | boolean | =false= | ORCAPot: ORCA energy and gradient through the orca executable run as a child process (POSIX). The executable is found at run time. |
-| =orcac_main= | feature | =disabled= | Tests: build liborcac from the orcac commit pinned in =subprojects/orcac.wrap= and run the orca arm of =makePotential= against it (=PotentialFactoryTest=, =OrcacMainExports=). |
-| =qmcpackc_main= | feature | =disabled= | Tests: build libqmcpackc from the qmcpackc commit pinned in =subprojects/qmcpackc.wrap= and run =QMCPot= against it and the stand-in qmcpack executable of the engine (=QMCPotEngineTest=). |
+| =orcac_main= | feature | =disabled= | Tests: build liborcac from the archive in =subprojects/orcac.wrap= and run the orca arm of =makePotential= against it (=PotentialFactoryTest=, =OrcacMainExports=). |
+| =qmcpackc_main= | feature | =disabled= | Tests: build libqmcpackc from the archive in =subprojects/qmcpackc.wrap= and run =QMCPot= against it and the stand-in qmcpack executable of the engine (=QMCPotEngineTest=). |
 | =with_cbe= | feature | =disabled= | Link =potlibc= and build the CBE (CH5 2008) H + CH4 frontend. potlibc must provide =potlibc_gradient_jet=. |
 | =with_lammps= | feature | =auto= | LAMMPS pair_style rgpot and the lj/cut comparison. Needs the lammps Python module. pair_style rgpot also needs lammps_src. |
 | =lammps_src= | string | =(empty)= | LAMMPS src directory that contains pair.h, matching the liblammps that will load the plugin. |
@@ -91,7 +95,7 @@ That moves the last bits.
 
 ** CMake
 
-Pass an option as =-DNAME=ON= or =-DNAME=OFF= to =cmake=.
+Pass a Boolean option as =-DNAME=ON= or =-DNAME=OFF= to =cmake=.
 
 | Option | Type | Default | Description |
 |-|-|-|-|
@@ -108,5 +112,6 @@ Pass an option as =-DNAME=ON= or =-DNAME=OFF= to =cmake=.
 | =RGPOT_WITH_ORCA= | BOOL | OFF | =ORCAPot=, as Meson's =with_orca=. Enabling it on Windows is a configure error. |
 | =RGPOT_WITH_CBE= | BOOL | OFF | Link =potlibc= and build the CBE (CH5 2008) H + CH4 frontend. potlibc must provide =potlibc_gradient_jet=. |
 | =RGPOT_WITH_MDI= | BOOL | OFF | Build the optional =rgpot-mdi= compatibility frontend, as Meson's =with_mdi=. It builds =rgpot-core= with cargo and the Cargo feature =mdi=, which Meson does through =with_rust_core=, and needs the official MDI Library at runtime. =rgpot-mdi= and =rgpot-eval= are not built on Windows or with =RGPOT_RPC_CLIENT_ONLY=. The test =mdi_concrete_potentials= runs when python can import =mdi=. |
+| =RGPOT_NEIGHBOUR_LIBS= | BOOL | ON | Install the =linkcell= and =minimage= libraries beside =librgpot=, as Meson's =neighbour_libs=auto=. OFF installs neither. |
 | =RGPOT_BUILD_TESTS= | BOOL | ON when rgpot is the top-level project, else OFF | Build the tests. |
 | =RGPOT_WITH_CP2K= | BOOL | OFF | =CP2KPot=, the =potserv= CP2K backend and =libcp2kc_rgpot= against libcp2k. |

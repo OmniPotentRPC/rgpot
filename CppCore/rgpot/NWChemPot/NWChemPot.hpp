@@ -11,13 +11,15 @@
  */
 
 #include "rgpot/Potential.hpp"
+#include "rgpot/rgpot_api.h"
 #include "rgpot/rpc/Potentials.capnp.h"
 
 #include <string>
+#include <vector>
 
 namespace rgpot {
 
-class NWChemPot : public Potential<NWChemPot> {
+class RGPOT_API NWChemPot : public Potential<NWChemPot> {
 public:
   NWChemPot();
   /** Apply schema defaults, then optional Cap'n Proto NWChemParams. */
@@ -29,12 +31,30 @@ public:
 
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
 
-  /// The dlopen'd engine keeps global session state: serialize
-  /// process-wide.
-  [[nodiscard]] PotCaps caps() const noexcept override {
-    return {.reentrancy = Reentrancy::ProcessSerial, .periodic = false};
-  }
+  /// NWChem's analytic Hessian in eV/Angstrom^2. The Hessian of the last
+  /// geometry is kept, so a repeated call and every product at that geometry
+  /// cost no further calculation. Throws with the reason of nwchemc when
+  /// NWChem has no analytic Hessian for the method, and when the library is
+  /// too old to offer one.
+  void hessianImpl(const ForceInput &in, double *hessian) const override;
 
+  /// Product of the analytic Hessian with @p v, in eV/Angstrom.
+  void hessianVectorImpl(const ForceInput &in, const double *v,
+                         double *hv) const override;
+
+  /// Drops the kept Hessian. A group of ranks calls it on every rank after a
+  /// failure on one of them, so that no rank answers from memory while
+  /// another waits in the engine.
+  void forgetHessian() const;
+
+  /// The dlopen'd engine keeps global session state: serialize
+  /// process-wide. The second derivatives are advertised when the library
+  /// exports nwchemc_analytic_hessian and the theory is scf or dft. A
+  /// functional or an option without them still fails in the call.
+  [[nodiscard]] PotCaps caps() const noexcept override;
+
+  /// Fingerprint of the parameter message, which carries the engine path.
+  [[nodiscard]] uint64_t paramsKey() const noexcept override;
 
   /** Apply NWChem arm payload as the next Cap'n Proto message for the engine. */
   bool setParams(const ::NWChemParams::Reader &params);
@@ -53,6 +73,9 @@ public:
   static bool abiAvailable();
 
 private:
+  [[nodiscard]] const std::vector<double> &
+  hessianAt(const ForceInput &in) const;
+
   struct Impl;
   Impl *impl_;
 };

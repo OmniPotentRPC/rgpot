@@ -259,6 +259,47 @@ TEST_CASE("Cache keys separate Muller-Brown parameter sets",
   REQUIRE(againOther == bareOther);
 }
 
+TEST_CASE("One cache keeps model surfaces with other parameters apart",
+          "[Potential][cache][models]") {
+  rgpot::types::AtomMatrix positions(1, 3);
+  positions(0, 0) = 0.2;
+  positions(0, 1) = 0.3;
+  positions(0, 2) = 0.1;
+  const std::vector<int> types{1};
+  const std::array<std::array<double, 3>, 3> box{};
+
+  using Pots = std::pair<std::shared_ptr<rgpot::PotentialBase>,
+                         std::shared_ptr<rgpot::PotentialBase>>;
+  Pots pots;
+  SECTION("Eckart") {
+    pots = {std::make_shared<rgpot::EckartPot>(1.0, 1.0),
+            std::make_shared<rgpot::EckartPot>(1.0, 2.0)};
+  }
+  SECTION("modified Muller-Brown") {
+    pots = {std::make_shared<rgpot::ModifiedMullerBrownPot>(9.0, 5.0),
+            std::make_shared<rgpot::ModifiedMullerBrownPot>(9.0, 4.0)};
+  }
+  SECTION("double well") {
+    pots = {std::make_shared<rgpot::DoubleWellPot>(3, 1.0, 1.0, 1.0, 0.1),
+            std::make_shared<rgpot::DoubleWellPot>(3, 1.0, 1.0, 1.0, 0.2)};
+  }
+  SECTION("coupled proton well") {
+    pots = {std::make_shared<rgpot::CoupledProtonWellPot>(1.0, 1.0, 1.0),
+            std::make_shared<rgpot::CoupledProtonWellPot>(1.0, 1.0, 2.0)};
+  }
+  auto &[first, second] = pots;
+  REQUIRE(first->paramsKey() != second->paramsKey());
+
+  const double bare = std::get<0>((*second)(positions, types, box));
+  rgpot::tests::TestTempDir dir("rgpot-test-rocksdb-models");
+  rgpot::cache::PotentialCache cache((dir.path() / "cache-db").string());
+  first->setCache(&cache);
+  second->setCache(&cache);
+  const double stored = std::get<0>((*first)(positions, types, box));
+  REQUIRE(stored != bare);
+  REQUIRE(std::get<0>((*second)(positions, types, box)) == bare);
+}
+
 namespace {
 class ResultMetadataPotential
     : public rgpot::Potential<ResultMetadataPotential> {
@@ -322,6 +363,29 @@ private:
   double energy_;
 };
 } // namespace
+
+TEST_CASE(
+    "A model surface does not read an entry stored without its parameters",
+    "[Potential][cache][models]") {
+  rgpot::types::AtomMatrix positions(1, 3);
+  positions(0, 0) = 0.2;
+  positions(0, 1) = 0.3;
+  positions(0, 2) = 0.1;
+  const std::vector<int> types{1};
+  const std::array<std::array<double, 3>, 3> box{};
+  rgpot::tests::TestTempDir dir("rgpot-test-rocksdb-old-key");
+  rgpot::cache::PotentialCache cache((dir.path() / "cache-db").string());
+
+  // Releases up to 3.8.0 stored an Eckart barrier under a fingerprint of 0.
+  FingerprintedPotential old(rgpot::PotType::Eckart, 0, 42.0);
+  old.setCache(&cache);
+  REQUIRE(std::get<0>(old(positions, types, box)) == 42.0);
+
+  rgpot::EckartPot barrier(1.0, 1.0);
+  const double bare = std::get<0>(barrier(positions, types, box));
+  barrier.setCache(&cache);
+  REQUIRE(std::get<0>(barrier(positions, types, box)) == bare);
+}
 
 TEST_CASE("Persistent cache keys distinguish ordered potential identities across callers",
           "[Potential][cache][identity]") {
@@ -400,7 +464,7 @@ TEST_CASE("Stored cache keys are a version byte and a little-endian 64-bit hash"
     ++count;
     const std::string key = entries->key().ToString();
     REQUIRE(key.size() == 1 + sizeof(uint64_t));
-    REQUIRE(static_cast<unsigned char>(key[0]) == 2);
+    REQUIRE(static_cast<unsigned char>(key[0]) == 3);
     uint64_t stored = 0;
     for (size_t i = 0; i < sizeof(uint64_t); ++i) {
       stored |= static_cast<uint64_t>(static_cast<unsigned char>(key[1 + i]))
@@ -412,6 +476,54 @@ TEST_CASE("Stored cache keys are a version byte and a little-endian 64-bit hash"
   entries.reset();
   db.reset();
   REQUIRE(rocksdb::DestroyDB(path, rocksdb::Options()).ok());
+}
+
+TEST_CASE("An entry of an earlier key version is not served",
+          "[Potential][cache][key]") {
+  using rgpot::PotType;
+  FingerprintedPotential pot(PotType::LJ, UINT64_C(0x0123456789abcdef), 1.5);
+  rgpot::types::AtomMatrix positions(1, 3);
+  positions(0, 0) = 0.125;
+  const std::vector<int> species{1};
+  const std::array<std::array<double, 3>, 3> box{{{6, 0, 0}, {0, 7, 0}, {0, 0, 8}}};
+  const auto path = resultCachePath();
+  const auto energy = [&] {
+    rgpot::cache::PotentialCache cache(path);
+    pot.setCache(&cache);
+    const double value = std::get<0>(pot(positions, species, box));
+    pot.setCache(nullptr);
+    const auto counts = cache.counts();
+    return std::pair{value, counts.served};
+  };
+  const auto first = energy();
+  REQUIRE(first.second == 0);
+  REQUIRE(energy() == std::pair{first.first, first.second + 1});
+
+  // Move the entry to the key an earlier build gave it.
+  {
+#if RGPOT_ROCKSDB_UNIQUE_PTR_OPEN
+    std::unique_ptr<rocksdb::DB> db;
+    REQUIRE(rocksdb::DB::Open(rocksdb::Options(), path, &db).ok());
+#else
+    rocksdb::DB *raw = nullptr;
+    REQUIRE(rocksdb::DB::Open(rocksdb::Options(), path, &raw).ok());
+    std::unique_ptr<rocksdb::DB> db(raw);
+#endif
+    std::string key;
+    std::string value;
+    {
+      std::unique_ptr<rocksdb::Iterator> entries(
+          db->NewIterator(rocksdb::ReadOptions()));
+      entries->SeekToFirst();
+      REQUIRE(entries->Valid());
+      key = entries->key().ToString();
+      value = entries->value().ToString();
+    }
+    REQUIRE(db->Delete(rocksdb::WriteOptions(), key).ok());
+    key[0] = 2;
+    REQUIRE(db->Put(rocksdb::WriteOptions(), key, value).ok());
+  }
+  REQUIRE(energy() == first);
 }
 
 TEST_CASE("Cached force batches retain result metadata through misses and hits",

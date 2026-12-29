@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # Copyright 2023--present rgpot developers
-"""Cross-version wire check for the stochastic energy members.
+"""Cross-version wire check for the members that a result gained later.
 
 PotentialResult gained energyUncertainty (@33), energySamples (@34) and
 forcesValid (@35), and Capabilities gained energyStochastic (@20).
 Capabilities later gained periodic (@21), a PeriodicSupport whose default
-is unknown. A message written by a peer that predates these members must
+is unknown, and PotentialResult gained engineMessage (@36). A message written by a peer that predates these members must
 decode under the current schema with the defaults (no uncertainty, no
 samples, forces present, a deterministic backend, periodic support
-unclassified), and a message that carries them must decode under the older
+unclassified, no message), and a message that carries them must decode under the older
 definition with every earlier field intact. The older definition is the
 whole pre-build-identity Potentials.capnp (CppCore/tests/fixtures).
 Usage: test_stochastic_energy_wire.py <root> [<capnp>]
@@ -26,6 +26,10 @@ OLD_RESULT = "(energy = -17.25, forces = [0.5, -0.25, 0.125])"
 NEW_RESULT = (
     "(energy = -17.25, energyUncertainty = 0.0125, energySamples = 31, "
     "forcesValid = false)"
+)
+MESSAGE_RESULT = (
+    "(energy = -17.25, forces = [0.5, -0.25, 0.125], "
+    'engineMessage = "nwchemc: ok (state not guarded)")'
 )
 OLD_CAPS = '(backendName = "rgpot", available = true, operations = [energy, forces])'
 NEW_CAPS = '(backendName = "rgpot", available = true, operations = [energy], energyStochastic = true)'
@@ -64,12 +68,13 @@ def main() -> int:
         r"energyStochastic\s+@20\s*:\s*Bool\s*=\s*false;",
         r"periodic\s+@21\s*:\s*PeriodicSupport\s*=\s*unknown;",
         r"qmcpack\s+@32\s*:\s*QmcpackParams;",
-        r"const protocolMinor :UInt16 = 7;",
+        r"engineMessage\s+@36\s*:\s*Text;",
+        r"const protocolMinor :UInt16 = 10;",
     ):
         if not re.search(pattern, text):
             raise AssertionError(f"the schema lacks {pattern!r} (append only)")
     old_text = old.read_text(encoding="utf-8")
-    for name in ("energyUncertainty", "energySamples", "forcesValid", "energyStochastic"):
+    for name in ("energyUncertainty", "energySamples", "forcesValid", "energyStochastic", "engineMessage"):
         assert name not in old_text, f"the older schema already declares {name}"
     assert "enum PeriodicSupport" not in old_text
     assert re.search(r"periodic\s+@21", old_text) is None
@@ -87,6 +92,16 @@ def main() -> int:
     assert float(seen.get("energyUncertainty", "0")) == 0.0, seen
     assert int(seen.get("energySamples", "0")) == 0, seen
     assert seen.get("forcesValid", "true") == "true", seen
+    assert seen.get("engineMessage", '""') == '""', seen
+
+    # A result with a message: an older reader gets the energy and the forces.
+    written = encode(new, "PotentialResult", MESSAGE_RESULT)
+    seen = decode(old, "PotentialResult", written)
+    assert float(seen["energy"]) == -17.25, seen
+    assert seen["forces"] == "[0.5, -0.25, 0.125]", seen
+    assert "engineMessage" not in seen, seen
+    seen = decode(new, "PotentialResult", written)
+    assert seen["engineMessage"] == '"nwchemc: ok (state not guarded)"', seen
 
     # A stochastic result, read by the older definition: the energy survives
     # and the forces are an empty list, as the older reader always saw them.

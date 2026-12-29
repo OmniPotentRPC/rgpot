@@ -304,6 +304,10 @@ public:
     if (!std::isfinite(energy)) {
       throw std::runtime_error("the TPR session met a non-finite energy");
     }
+    if (!std::all_of(forces, forces + 3 * massive_.size(),
+                     [](double f) { return std::isfinite(f); })) {
+      throw std::runtime_error("the TPR session met a non-finite force");
+    }
     return energy;
   }
 

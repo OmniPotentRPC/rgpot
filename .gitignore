@@ -3,6 +3,8 @@ build
 build_client
 .asv/
 results/asv/
+# GFN-FF writes it to the working directory, which is the source tree in tests.
+gfnff_topo
 /compile_commands.json
 *.tmp
 subprojects/*
@@ -316,19 +318,21 @@ ci/gha/out/
 # Local build scratch (meson/cmake/capnp-c registration trees)
 .build-tmp/
 build-rpc/
+build-stack/
 build-eon-min/
 
 # Vendored NWChem source clone (local nwchemc engine builds)
-# Downloaded artifacts live under third_party/, except the vendored vesin
-# sources (single TU + Fortran interface), OpenMM Lepton, the linkcell
-# and minimage headers, and the Arm optimized-routines EAM exp pin, which
-# are tracked and must ship in the release tarball.
+# Downloaded artifacts live under third_party/, except OpenMM Lepton, the
+# gpridge, linkcell, minimage and rgsafemath headers, and the notice of the
+# Arm optimized-routines, which are tracked and must ship in the release
+# tarball.
 third_party/*
-!third_party/vesin/
 !third_party/libxckernel/
 !third_party/lepton/
+!third_party/gpridge/
 !third_party/linkcell/
 !third_party/minimage/
+!third_party/rgsafemath/
 !third_party/optimized-routines/
 
 # NWChem embed/CLI runtime scratch written to the repo root (CWD) by the

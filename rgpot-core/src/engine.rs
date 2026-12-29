@@ -84,7 +84,7 @@ pub const ENGINE_ERR_LOCK: c_int = -2;
 /// The ABI major this loader speaks, `RGPOT_ENGINE_ABI_VERSION` of the header.
 pub const ENGINE_ABI_VERSION: c_int = 1;
 /// The ABI minor this loader advertises, `RGPOT_ENGINE_ABI_MINOR` of the header.
-pub const ENGINE_ABI_MINOR: u16 = 11;
+pub const ENGINE_ABI_MINOR: u16 = 14;
 /// The struct layout revision this loader expects, `RGPOT_ENGINE_ABI_LAYOUT_REVISION` of the header.
 pub const ENGINE_ABI_LAYOUT_REVISION: u16 = 1;
 /// Engine code meaning an argument is invalid.
@@ -98,6 +98,17 @@ pub const ENGINE_UNLOAD_RESIDENT: c_int = 0;
 pub const ENGINE_UNLOAD_SAFE: c_int = 1;
 /// The first ABI minor that defines `rgpot_engine_unload_policy`.
 pub const ENGINE_UNLOAD_POLICY_MINOR: u16 = 7;
+/// The first ABI minor that defines `rgpot_engine_last_eval_flags`,
+/// `rgpot_engine_set_scc_rescue` and `rgpot_engine_source_revision`.
+pub const ENGINE_EVAL_FLAGS_MINOR: u16 = 14;
+/// `RGPOT_ENGINE_EVAL_SCC_RESCUED`: the SCC converged only after the
+/// engine's smeared-occupation rescue.
+pub const ENGINE_EVAL_SCC_RESCUED: u64 = 0x1;
+/// `RGPOT_ENGINE_EVAL_SCC_RETRIED`: the first SCC attempt failed and a
+/// second one from the engine's own guess converged.
+pub const ENGINE_EVAL_SCC_RETRIED: u64 = 0x2;
+/// `RGPOT_ENGINE_EVAL_CACHED`: the attached result cache served the answer.
+pub const ENGINE_EVAL_CACHED: u64 = 0x4;
 
 const ERROR_CAPACITY: usize = 1024;
 const REENTRANCY_END: usize =
@@ -731,6 +742,15 @@ pub type TaylorJetFn = unsafe extern "C" fn(
     *mut RgpotEngineDerivativeReport,
     *const f64,
 ) -> c_int;
+/// `rgpot_engine_hessian`.
+pub type HessianFn = unsafe extern "C" fn(
+    *mut RgpotEnginePot,
+    c_long,
+    *const f64,
+    *const c_int,
+    *mut f64,
+    *const f64,
+) -> c_int;
 /// `rgpot_engine_caps`.
 pub type CapsFn = unsafe extern "C" fn(*const RgpotEnginePot, *mut RgpotEngineCaps) -> c_int;
 /// `rgpot_engine_last_error`.
@@ -747,6 +767,82 @@ pub type ComponentNameFn =
     unsafe extern "C" fn(*const RgpotEnginePot, c_long, *mut c_char, usize) -> usize;
 /// `rgpot_engine_unload_policy`.
 pub type UnloadPolicyFn = unsafe extern "C" fn() -> c_int;
+/// `rgpot_engine_last_eval_flags`.
+pub type LastEvalFlagsFn = unsafe extern "C" fn(*const RgpotEnginePot, *mut u64, c_long) -> c_long;
+/// `rgpot_engine_set_scc_rescue`.
+pub type SetSccRescueFn = unsafe extern "C" fn(*mut RgpotEnginePot, c_int) -> c_int;
+/// `rgpot_engine_source_revision`.
+pub type SourceRevisionFn = unsafe extern "C" fn() -> *const c_char;
+
+/// What an engine says about one successful evaluation, from
+/// `rgpot_engine_last_eval_flags`. Empty is a plain evaluation.
+///
+/// ```
+/// use rgpot_core::engine::EvalFlags;
+///
+/// let flags = EvalFlags::from_bits(0x1);
+/// assert!(flags.scc_rescued());
+/// assert!(!flags.is_plain());
+/// assert!(EvalFlags::NONE.is_plain());
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct EvalFlags(u64);
+
+impl EvalFlags {
+    /// A plain evaluation.
+    pub const NONE: Self = Self(0);
+    /// [`ENGINE_EVAL_SCC_RESCUED`].
+    pub const SCC_RESCUED: Self = Self(ENGINE_EVAL_SCC_RESCUED);
+    /// [`ENGINE_EVAL_SCC_RETRIED`].
+    pub const SCC_RETRIED: Self = Self(ENGINE_EVAL_SCC_RETRIED);
+    /// [`ENGINE_EVAL_CACHED`].
+    pub const CACHED: Self = Self(ENGINE_EVAL_CACHED);
+
+    /// The flags of these bits, unknown ones included.
+    pub const fn from_bits(bits: u64) -> Self {
+        Self(bits)
+    }
+
+    /// The raw bits.
+    pub const fn bits(self) -> u64 {
+        self.0
+    }
+
+    /// Whether every bit of `other` is set.
+    pub const fn contains(self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+
+    /// Whether no bit is set.
+    pub const fn is_plain(self) -> bool {
+        self.0 == 0
+    }
+
+    /// The SCC converged only after the engine's rescue. Such an energy can
+    /// belong to another self-consistent state than a plain SCC reaches.
+    pub const fn scc_rescued(self) -> bool {
+        self.contains(Self::SCC_RESCUED)
+    }
+
+    /// A second SCC attempt from the engine's own guess converged.
+    pub const fn scc_retried(self) -> bool {
+        self.contains(Self::SCC_RETRIED)
+    }
+
+    /// The result cache served the answer; the flags of the evaluation that
+    /// stored it are unknown.
+    pub const fn cached(self) -> bool {
+        self.contains(Self::CACHED)
+    }
+}
+
+impl std::ops::BitOr for EvalFlags {
+    type Output = Self;
+
+    fn bitor(self, rhs: Self) -> Self {
+        Self(self.0 | rhs.0)
+    }
+}
 
 /// Raw `RgpotEngineComponent` from `rgpot/engine_c_abi.h`.
 #[repr(C)]
@@ -774,6 +870,9 @@ pub type SetCallbacksFn =
 /// `rgpot_engine_hint`.
 pub type HintFn =
     unsafe extern "C" fn(*mut RgpotEnginePot, *const c_void, usize, *mut c_char, usize) -> c_int;
+
+/// `rgpot_engine_set_periodic`.
+pub type SetPeriodicFn = unsafe extern "C" fn(*mut RgpotEnginePot, *const c_int) -> c_int;
 
 /// Why a learning engine acquired an oracle point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -851,6 +950,8 @@ pub struct RgpotEngineCaps {
     pub analytic_hvp: c_int,
     /// Highest order of `rgpot_engine_taylor_jet`; 0 when it is not served.
     pub jet_order: c_int,
+    /// Nonzero when the exact energy Hessian (`rgpot_engine_hessian`) is supported.
+    pub analytic_hessian: c_int,
 }
 
 /// Capabilities advertised by an engine instance via `rgpot_engine_caps`.
@@ -872,6 +973,8 @@ pub struct EngineCaps {
     pub analytic_hvp: bool,
     /// Highest order of `rgpot_engine_taylor_jet`; 0 when it is not served.
     pub jet_order: usize,
+    /// Whether the exact energy Hessian (`rgpot_engine_hessian`) is supported.
+    pub analytic_hessian: bool,
 }
 
 /// Roundoff report of one derivative call: `operations` times the machine
@@ -985,6 +1088,8 @@ pub struct EngineSymbols {
     pub hvp: Option<HvpFn>,
     /// Optional symbol `rgpot_engine_taylor_jet`.
     pub taylor_jet: Option<TaylorJetFn>,
+    /// Optional symbol `rgpot_engine_hessian`.
+    pub hessian: Option<HessianFn>,
     /// Optional symbol `rgpot_engine_caps`.
     pub caps: Option<CapsFn>,
     /// Optional symbol `rgpot_engine_last_error`.
@@ -999,6 +1104,14 @@ pub struct EngineSymbols {
     pub set_callbacks: Option<SetCallbacksFn>,
     /// Optional symbol `rgpot_engine_hint`.
     pub hint: Option<HintFn>,
+    /// Optional symbol `rgpot_engine_set_periodic`.
+    pub set_periodic: Option<SetPeriodicFn>,
+    /// Optional symbol `rgpot_engine_last_eval_flags`.
+    pub last_eval_flags: Option<LastEvalFlagsFn>,
+    /// Optional symbol `rgpot_engine_set_scc_rescue`.
+    pub set_scc_rescue: Option<SetSccRescueFn>,
+    /// Optional symbol `rgpot_engine_source_revision`.
+    pub source_revision: Option<SourceRevisionFn>,
 }
 
 impl EngineSymbols {
@@ -1021,6 +1134,7 @@ impl EngineSymbols {
             force_batch: None,
             hvp: None,
             taylor_jet: None,
+            hessian: None,
             caps: None,
             last_error: None,
             last_components: None,
@@ -1028,6 +1142,10 @@ impl EngineSymbols {
             model_state: None,
             set_callbacks: None,
             hint: None,
+            set_periodic: None,
+            last_eval_flags: None,
+            set_scc_rescue: None,
+            source_revision: None,
         }
     }
 
@@ -1063,6 +1181,13 @@ impl EngineSymbols {
     #[must_use]
     pub fn with_taylor_jet(mut self, taylor_jet: TaylorJetFn) -> Self {
         self.taylor_jet = Some(taylor_jet);
+        self
+    }
+
+    /// Provide the optional symbol `rgpot_engine_hessian`.
+    #[must_use]
+    pub fn with_hessian(mut self, hessian: HessianFn) -> Self {
+        self.hessian = Some(hessian);
         self
     }
 
@@ -1112,6 +1237,34 @@ impl EngineSymbols {
     #[must_use]
     pub fn with_hint(mut self, hint: HintFn) -> Self {
         self.hint = Some(hint);
+        self
+    }
+
+    /// Provide the optional symbol `rgpot_engine_set_periodic`.
+    #[must_use]
+    pub fn with_set_periodic(mut self, set_periodic: SetPeriodicFn) -> Self {
+        self.set_periodic = Some(set_periodic);
+        self
+    }
+
+    /// Provide the optional symbol `rgpot_engine_last_eval_flags`.
+    #[must_use]
+    pub fn with_last_eval_flags(mut self, last_eval_flags: LastEvalFlagsFn) -> Self {
+        self.last_eval_flags = Some(last_eval_flags);
+        self
+    }
+
+    /// Provide the optional symbol `rgpot_engine_set_scc_rescue`.
+    #[must_use]
+    pub fn with_set_scc_rescue(mut self, set_scc_rescue: SetSccRescueFn) -> Self {
+        self.set_scc_rescue = Some(set_scc_rescue);
+        self
+    }
+
+    /// Provide the optional symbol `rgpot_engine_source_revision`.
+    #[must_use]
+    pub fn with_source_revision(mut self, source_revision: SourceRevisionFn) -> Self {
+        self.source_revision = Some(source_revision);
         self
     }
 }
@@ -1256,6 +1409,24 @@ pub struct EngineEvaluation {
     pub energy: f64,
     /// Cartesian atomic forces in eV/Angstrom, row-major `[n_atoms, 3]`.
     pub forces: Vec<f64>,
+}
+
+/// Energy, forces and the engine's uncertainty estimate of one geometry.
+///
+/// Returned by the calls that ask for a variance, such as
+/// [`EnginePotential::force_with_variance`].
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct EnginePrediction {
+    /// Total potential energy in eV.
+    pub energy: f64,
+    /// Cartesian atomic forces in eV/Angstrom, row-major `[n_atoms, 3]`.
+    pub forces: Vec<f64>,
+    /// The estimate as the engine wrote it, finite and not negative: the
+    /// variance of `energy` in eV^2 for a fitted model or a sampled energy,
+    /// and 0 for an engine that has none. An engine that reports another
+    /// quantity here documents it.
+    pub variance: f64,
 }
 
 /// The error a nonzero engine return code stands for, raised by `operation`.
@@ -1539,7 +1710,7 @@ unsafe fn unload_refusal(library: &Library, symbols: &EngineSymbols) -> Option<S
             return Some(format!(
                 "the plugin's ABI stamp does not serve this loader at minor \
                  {ENGINE_UNLOAD_POLICY_MINOR} or later, so rgpot_engine_unload_policy is ignored"
-            ))
+            ));
         }
     }
     match unsafe { policy() } {
@@ -1775,7 +1946,7 @@ impl EnginePotential {
                     return Err(EngineError::Invalid(format!(
                         "{}: this plugin was not loaded",
                         canonical.display()
-                    )))
+                    )));
                 }
             }
             let resident = match registry.by_file.remove(&identity) {
@@ -1791,7 +1962,7 @@ impl EnginePotential {
                     return Err(EngineError::Invalid(format!(
                         "{}: this plugin was not loaded",
                         canonical.display()
-                    )))
+                    )));
                 }
             };
             if let Some(why) = &resident.unload_refusal {
@@ -1926,7 +2097,37 @@ impl EnginePotential {
         request: &EngineRequest<'_>,
         transform: Option<&mut dyn CoordinateTransform>,
     ) -> Result<EngineEvaluation, EngineError> {
-        self.force_with_host(request, transform, HostCallbacks::NONE)
+        self.force_with_host(request, transform, HostCallbacks::NONE, None)
+    }
+
+    /// Energy, forces and the engine's uncertainty estimate of one geometry,
+    /// after an optional host transform.
+    ///
+    /// The calls that return an [`EngineEvaluation`] pass a null variance, so
+    /// that an engine need not compute one. A variance that is negative or not
+    /// finite is [`EngineError::Invalid`].
+    pub fn force_with_variance(
+        &mut self,
+        request: &EngineRequest<'_>,
+        transform: Option<&mut dyn CoordinateTransform>,
+    ) -> Result<EnginePrediction, EngineError> {
+        self.predict_with_host(request, transform, HostCallbacks::NONE)
+    }
+
+    fn predict_with_host(
+        &mut self,
+        request: &EngineRequest<'_>,
+        transform: Option<&mut dyn CoordinateTransform>,
+        callbacks: HostCallbacks<'_>,
+    ) -> Result<EnginePrediction, EngineError> {
+        let mut variance = 0.0;
+        let EngineEvaluation { energy, forces } =
+            self.force_with_host(request, transform, callbacks, Some(&mut variance))?;
+        Ok(EnginePrediction {
+            energy,
+            forces,
+            variance: checked_variance(variance)?,
+        })
     }
 
     fn force_with_host(
@@ -1934,6 +2135,7 @@ impl EnginePotential {
         request: &EngineRequest<'_>,
         transform: Option<&mut dyn CoordinateTransform>,
         callbacks: HostCallbacks<'_>,
+        variance: Option<&mut f64>,
     ) -> Result<EngineEvaluation, EngineError> {
         self.check_alive()?;
         let n_atoms = request.atomic_numbers.len();
@@ -1957,7 +2159,7 @@ impl EnginePotential {
                     request.atomic_numbers.as_ptr(),
                     forces.as_mut_ptr(),
                     &mut energy,
-                    std::ptr::null_mut(),
+                    variance.map_or(std::ptr::null_mut(), std::ptr::from_mut),
                     request.box_matrix.as_ptr(),
                     transform_fn,
                     transform_user,
@@ -1998,9 +2200,61 @@ impl EnginePotential {
             boxes,
             transform,
             HostCallbacks::NONE,
+            None,
         )
     }
 
+    /// [`Self::force_batch_with_transform`] with the engine's uncertainty
+    /// estimate of each system, under the rules of
+    /// [`Self::force_with_variance`].
+    pub fn force_batch_with_variance(
+        &mut self,
+        atomic_numbers: &[i32],
+        positions: &[f64],
+        boxes: &[f64],
+        transform: Option<&mut dyn CoordinateTransform>,
+    ) -> Result<Vec<EnginePrediction>, EngineError> {
+        self.predict_batch_with_host(
+            atomic_numbers,
+            positions,
+            boxes,
+            transform,
+            HostCallbacks::NONE,
+        )
+    }
+
+    fn predict_batch_with_host(
+        &mut self,
+        atomic_numbers: &[i32],
+        positions: &[f64],
+        boxes: &[f64],
+        transform: Option<&mut dyn CoordinateTransform>,
+        callbacks: HostCallbacks<'_>,
+    ) -> Result<Vec<EnginePrediction>, EngineError> {
+        let mut variances = Vec::new();
+        let answers = self.force_batch_with_host(
+            atomic_numbers,
+            positions,
+            boxes,
+            transform,
+            callbacks,
+            Some(&mut variances),
+        )?;
+        answers
+            .into_iter()
+            .zip(variances)
+            .map(|(EngineEvaluation { energy, forces }, variance)| {
+                Ok(EnginePrediction {
+                    energy,
+                    forces,
+                    variance: checked_variance(variance)?,
+                })
+            })
+            .collect()
+    }
+
+    /// `variances` gets one value per system, and the engine a null pointer
+    /// without it.
     fn force_batch_with_host(
         &mut self,
         atomic_numbers: &[i32],
@@ -2008,6 +2262,7 @@ impl EnginePotential {
         boxes: &[f64],
         transform: Option<&mut dyn CoordinateTransform>,
         callbacks: HostCallbacks<'_>,
+        variances: Option<&mut Vec<f64>>,
     ) -> Result<Vec<EngineEvaluation>, EngineError> {
         self.check_alive()?;
         let batch = self
@@ -2031,6 +2286,11 @@ impl EnginePotential {
         }
         let mut forces = vec![0.0; positions.len()];
         let mut energies = vec![0.0; n_systems];
+        let variances = variances.map_or(std::ptr::null_mut(), |values| {
+            values.clear();
+            values.resize(n_systems, 0.0);
+            values.as_mut_ptr()
+        });
         let mut transform = transform.map(|transform| TransformCall {
             state: Mutex::new(TransformState {
                 transform,
@@ -2049,7 +2309,7 @@ impl EnginePotential {
                     atomic_numbers.as_ptr(),
                     forces.as_mut_ptr(),
                     energies.as_mut_ptr(),
-                    std::ptr::null_mut(),
+                    variances,
                     boxes.as_ptr(),
                     transform_fn,
                     transform_user,
@@ -2095,6 +2355,9 @@ impl EnginePotential {
         let jet_end =
             std::mem::offset_of!(RgpotEngineCaps, jet_order) + std::mem::size_of::<c_int>();
         let served_jet = if written >= jet_end { raw.jet_order } else { 0 };
+        let hessian_end =
+            std::mem::offset_of!(RgpotEngineCaps, analytic_hessian) + std::mem::size_of::<c_int>();
+        let analytic_hessian = written >= hessian_end && raw.analytic_hessian != 0;
         let jet_order = usize::try_from(served_jet).map_err(|_| {
             EngineError::Invalid(format!(
                 "the engine reports a negative jet order {served_jet}"
@@ -2109,6 +2372,7 @@ impl EnginePotential {
             group_collective: raw.group_collective != 0,
             analytic_hvp: raw.analytic_hvp != 0,
             jet_order,
+            analytic_hessian,
         };
         Ok(*self.caps.get_or_init(|| caps))
     }
@@ -2185,6 +2449,93 @@ impl EnginePotential {
         self.settle(code, "rgpot_engine_hvp", None)?;
         finite_product(&hv_out)?;
         Ok(hv_out)
+    }
+
+    /// Set the rows of the box the system repeats along, for the next calls.
+    ///
+    /// A row whose flag is false is open: the engine ignores it and gives the
+    /// atoms no image along it, which is a slab, a wire or a cluster. Every
+    /// row is periodic until this is called.
+    ///
+    /// An engine that does not export `rgpot_engine_set_periodic`, or whose
+    /// potential cannot follow the flags, returns
+    /// [`EngineError::Unsupported`] and keeps the flags it had.
+    pub fn set_periodic(&mut self, periodic: [bool; 3]) -> Result<(), EngineError> {
+        self.check_alive()?;
+        let operation = "rgpot_engine_set_periodic";
+        let set = self
+            .symbols
+            .set_periodic
+            .ok_or_else(|| unsupported_symbol(operation))?;
+        let flags = periodic.map(c_int::from);
+        let code = unsafe { set(self.handle.as_ptr(), flags.as_ptr()) };
+        if code == ENGINE_ERR_UNSUPPORTED {
+            return Err(EngineError::Unsupported {
+                operation,
+                message: self.last_error_text(code),
+            });
+        }
+        self.settle(code, operation, None)
+    }
+
+    /// Exact energy Hessian, row-major `(3N)²` doubles, in eV/Angstrom².
+    ///
+    /// Returns [`EngineError::Unsupported`] when the library omits
+    /// `rgpot_engine_hessian`, when `rgpot_engine_caps` reports
+    /// `analytic_hessian == 0`, or when the call returns
+    /// `ENGINE_ERR_UNSUPPORTED` (3). No finite-difference fallback is attempted.
+    pub fn hessian(&mut self, request: &EngineRequest<'_>) -> Result<Vec<f64>, EngineError> {
+        self.check_alive()?;
+        let hessian_fn = self
+            .symbols
+            .hessian
+            .ok_or_else(|| unsupported_symbol("rgpot_engine_hessian"))?;
+        if self.symbols.caps.is_none() {
+            return Err(EngineError::Unsupported {
+                operation: "rgpot_engine_hessian",
+                message: "rgpot_engine_caps is not exported".into(),
+            });
+        }
+        if !self.caps()?.analytic_hessian {
+            return Err(EngineError::Unsupported {
+                operation: "rgpot_engine_hessian",
+                message: "analytic_hessian is not advertised".into(),
+            });
+        }
+        let n_atoms = request.atomic_numbers.len();
+        check_lengths(n_atoms, request.positions.len())?;
+        let dim = 3 * n_atoms;
+        let n2 = dim.checked_mul(dim).ok_or_else(|| {
+            EngineError::Invalid(format!("Hessian of {n_atoms} atoms does not fit"))
+        })?;
+        if let Some(i) = request.positions.iter().position(|v| !v.is_finite()) {
+            return Err(EngineError::Invalid(format!(
+                "the engine position at element {i} is not finite"
+            )));
+        }
+        let mut hessian_out = vec![0.0; n2];
+        let code = {
+            let _serial = self.lock_process("rgpot_engine_hessian")?;
+            unsafe {
+                hessian_fn(
+                    self.handle.as_ptr(),
+                    n_atoms as c_long,
+                    request.positions.as_ptr(),
+                    request.atomic_numbers.as_ptr(),
+                    hessian_out.as_mut_ptr(),
+                    request.box_matrix.as_ptr(),
+                )
+            }
+        };
+        if code == ENGINE_ERR_UNSUPPORTED {
+            return Err(EngineError::Unsupported {
+                operation: "rgpot_engine_hessian",
+                message: self.last_error_text(code),
+            });
+        }
+        self.settle(code, "rgpot_engine_hessian", None)?;
+        finite_product(&hessian_out)?;
+        Ok(hessian_out)
     }
 
     /// Attach a persistent result cache or detach it with `None`.
@@ -2303,6 +2654,98 @@ impl EnginePotential {
         let mut buf = vec![0 as c_char; len + 1];
         unsafe { component_name(self.handle.as_ptr(), index, buf.as_mut_ptr(), buf.len()) };
         Ok(text_of(&buf))
+    }
+
+    /// Flags of each system of the last force or force batch, from
+    /// `rgpot_engine_last_eval_flags`: one entry after [`Self::force`], one
+    /// per system after [`Self::force_batch`], none before the first call
+    /// and after a failed one. Returns [`EngineError::Unsupported`] when the
+    /// plugin does not export the symbol, so a caller cannot mistake an
+    /// engine that tells nothing for one that reports plain evaluations.
+    pub fn last_eval_flags(&self) -> Result<Vec<EvalFlags>, EngineError> {
+        self.check_alive()?;
+        let operation = "rgpot_engine_last_eval_flags";
+        let read = self
+            .symbols
+            .last_eval_flags
+            .ok_or_else(|| unsupported_symbol(operation))?;
+        let total = unsafe { read(self.handle.as_ptr(), std::ptr::null_mut(), 0) };
+        let total = usize::try_from(total).map_err(|_| {
+            EngineError::Invalid(format!("{operation} returned negative count {total}"))
+        })?;
+        if total == 0 {
+            return Ok(Vec::new());
+        }
+        let mut bits = vec![0_u64; total];
+        let written = unsafe { read(self.handle.as_ptr(), bits.as_mut_ptr(), total as c_long) };
+        let written = usize::try_from(written).map_err(|_| {
+            EngineError::Invalid(format!("{operation} returned negative count {written}"))
+        })?;
+        bits.truncate(written.min(total));
+        Ok(bits.into_iter().map(EvalFlags::from_bits).collect())
+    }
+
+    /// Energy and forces of one geometry with the flags the engine records
+    /// for it. The flags are `None` for an engine that does not export
+    /// `rgpot_engine_last_eval_flags`.
+    pub fn force_flagged(
+        &mut self,
+        request: &EngineRequest<'_>,
+    ) -> Result<(EngineEvaluation, Option<EvalFlags>), EngineError> {
+        let evaluation = self.force(request)?;
+        let flags = self.flags_of_one()?;
+        Ok((evaluation, flags))
+    }
+
+    fn flags_of_one(&self) -> Result<Option<EvalFlags>, EngineError> {
+        if self.symbols.last_eval_flags.is_none() {
+            return Ok(None);
+        }
+        match self.last_eval_flags()?.as_slice() {
+            [flags] => Ok(Some(*flags)),
+            other => Err(EngineError::Invalid(format!(
+                "rgpot_engine_last_eval_flags reported {} systems after one force call",
+                other.len()
+            ))),
+        }
+    }
+
+    /// Turn the engine's SCC rescue on or off through
+    /// `rgpot_engine_set_scc_rescue`. With it off, an SCC that does not
+    /// converge is a [`EngineError::Recoverable`] failure instead of a rescued
+    /// answer. Returns [`EngineError::Unsupported`] when the plugin does not
+    /// export the symbol or the backend has no SCC rescue.
+    pub fn set_scc_rescue(&mut self, enabled: bool) -> Result<(), EngineError> {
+        self.check_alive()?;
+        let operation = "rgpot_engine_set_scc_rescue";
+        let set = self
+            .symbols
+            .set_scc_rescue
+            .ok_or_else(|| unsupported_symbol(operation))?;
+        let code = unsafe { set(self.handle.as_ptr(), c_int::from(enabled)) };
+        if code == ENGINE_ERR_UNSUPPORTED {
+            return Err(EngineError::Unsupported {
+                operation,
+                message: self.last_error_text(code),
+            });
+        }
+        self.settle(code, operation, None)
+    }
+
+    /// Source revision the engine library was built from, through
+    /// `rgpot_engine_source_revision`. `None` when the plugin does not export
+    /// it, and an empty string when its build recorded none.
+    pub fn source_revision(&self) -> Option<String> {
+        let revision = self.symbols.source_revision?;
+        let text = unsafe { revision() };
+        if text.is_null() {
+            return Some(String::new());
+        }
+        Some(
+            unsafe { std::ffi::CStr::from_ptr(text) }
+                .to_string_lossy()
+                .into_owned(),
+        )
     }
 
     /// Directional derivatives of the gradient up to `order` along the
@@ -2468,16 +2911,25 @@ impl EnginePotential {
     /// [`Self::load`]. Calls through the handle are serialized. When
     /// both the optional capability and HVP symbols are present and
     /// `analytic_hvp` is advertised, the handle also receives an analytic
-    /// Hessian-vector callback.
+    /// Hessian-vector callback. When `rgpot_engine_hessian` is exported and
+    /// `analytic_hessian` is advertised, the handle receives an analytic
+    /// dense-Hessian callback as well.
     pub fn into_potential(self) -> PotentialImpl {
         let analytic_hvp =
             self.symbols.hvp.is_some() && matches!(self.caps(), Ok(caps) if caps.analytic_hvp);
+        let analytic_hessian = self.symbols.hessian.is_some()
+            && matches!(self.caps(), Ok(caps) if caps.analytic_hessian);
         let owned = Box::into_raw(Box::new(Mutex::new(self))).cast::<c_void>();
         let potential = PotentialImpl::new(engine_callback, owned, Some(drop_engine));
         if analytic_hvp {
             potential
                 .as_handle()
                 .set_hessian_vector_callback(Some(engine_hessian_vector_callback));
+        }
+        if analytic_hessian {
+            potential
+                .as_handle()
+                .set_hessian_callback(Some(engine_hessian_callback));
         }
         potential
     }
@@ -2834,6 +3286,22 @@ impl EngineSession {
             request,
             transform,
             HostCallbacks::new(&self.callbacks, &self.refused),
+            None,
+        );
+        self.finish(answer)
+    }
+
+    /// Evaluate one geometry and ask for the engine's uncertainty estimate,
+    /// under the rules of [`EnginePotential::force_with_variance`].
+    pub fn force_with_variance(
+        &mut self,
+        request: &EngineRequest<'_>,
+        transform: Option<&mut dyn CoordinateTransform>,
+    ) -> Result<EnginePrediction, EngineError> {
+        let answer = self.engine.predict_with_host(
+            request,
+            transform,
+            HostCallbacks::new(&self.callbacks, &self.refused),
         );
         self.finish(answer)
     }
@@ -2847,6 +3315,27 @@ impl EngineSession {
         transform: Option<&mut dyn CoordinateTransform>,
     ) -> Result<Vec<EngineEvaluation>, EngineError> {
         let answer = self.engine.force_batch_with_host(
+            atomic_numbers,
+            positions,
+            boxes,
+            transform,
+            HostCallbacks::new(&self.callbacks, &self.refused),
+            None,
+        );
+        self.finish(answer)
+    }
+
+    /// Evaluate a strided-uniform batch in one engine call and ask for the
+    /// engine's uncertainty estimate of each system, under the rules of
+    /// [`EnginePotential::force_with_variance`].
+    pub fn force_batch_with_variance(
+        &mut self,
+        atomic_numbers: &[i32],
+        positions: &[f64],
+        boxes: &[f64],
+        transform: Option<&mut dyn CoordinateTransform>,
+    ) -> Result<Vec<EnginePrediction>, EngineError> {
+        let answer = self.engine.predict_batch_with_host(
             atomic_numbers,
             positions,
             boxes,
@@ -2953,6 +3442,13 @@ impl EngineSession {
             .settle(code, "rgpot_engine_set_callbacks", failure)
     }
 
+    /// Set the rows of the box the system repeats along, for the next calls.
+    /// See [`EnginePotential::set_periodic`].
+    pub fn set_periodic(&mut self, periodic: [bool; 3]) -> Result<(), EngineError> {
+        let answer = self.engine.set_periodic(periodic);
+        self.finish(answer)
+    }
+
     /// Attach a persistent result cache stored in the directory `path`.
     ///
     /// Give each model and parameter set its own directory.
@@ -2983,6 +3479,25 @@ impl EngineSession {
     /// `rgpot_engine_cache_counts`, this returns [`EngineError::Unsupported`].
     pub fn cache_counts(&self) -> Result<EngineCacheCounts, EngineError> {
         self.finish(self.engine.cache_counts())
+    }
+
+    /// Flags of each system of the last force or force batch; see
+    /// [`EnginePotential::last_eval_flags`].
+    pub fn last_eval_flags(&self) -> Result<Vec<EvalFlags>, EngineError> {
+        self.finish(self.engine.last_eval_flags())
+    }
+
+    /// Turn the engine's SCC rescue on or off; see
+    /// [`EnginePotential::set_scc_rescue`].
+    pub fn set_scc_rescue(&mut self, enabled: bool) -> Result<(), EngineError> {
+        let answer = self.engine.set_scc_rescue(enabled);
+        self.finish(answer)
+    }
+
+    /// Source revision of the engine build; see
+    /// [`EnginePotential::source_revision`].
+    pub fn source_revision(&self) -> Option<String> {
+        self.engine.source_revision()
     }
 
     /// Monotone model state, or zero for a static engine.
@@ -3173,6 +3688,22 @@ fn finite(energy: f64, forces: &[f64]) -> Result<(), EngineError> {
     }
 }
 
+/// `variance`, or the error for a number no variance can be. A NaN compares
+/// false with every threshold, so a host would take it for a certain answer.
+fn checked_variance(variance: f64) -> Result<f64, EngineError> {
+    if !variance.is_finite() {
+        return Err(EngineError::Invalid(
+            "the engine variance is not finite".into(),
+        ));
+    }
+    if variance < 0.0 {
+        return Err(EngineError::Invalid(format!(
+            "the engine variance {variance} is negative"
+        )));
+    }
+    Ok(variance)
+}
+
 fn finite_product(product: &[f64]) -> Result<(), EngineError> {
     match product.iter().position(|value| !value.is_finite()) {
         Some(index) => Err(EngineError::Invalid(format!(
@@ -3237,6 +3768,7 @@ unsafe fn resolve(library: &Library) -> Result<EngineSymbols, EngineError> {
         force_batch: unsafe { optional(library, "rgpot_engine_force_batch") },
         hvp: unsafe { optional(library, "rgpot_engine_hvp") },
         taylor_jet: unsafe { optional(library, "rgpot_engine_taylor_jet") },
+        hessian: unsafe { optional(library, "rgpot_engine_hessian") },
         caps: unsafe { optional(library, "rgpot_engine_caps") },
         last_error: unsafe { optional(library, "rgpot_engine_last_error") },
         last_components: unsafe { optional(library, "rgpot_engine_last_components") },
@@ -3244,6 +3776,10 @@ unsafe fn resolve(library: &Library) -> Result<EngineSymbols, EngineError> {
         model_state: unsafe { optional(library, "rgpot_engine_model_state") },
         set_callbacks: unsafe { optional(library, "rgpot_engine_set_callbacks") },
         hint: unsafe { optional(library, "rgpot_engine_hint") },
+        set_periodic: unsafe { optional(library, "rgpot_engine_set_periodic") },
+        last_eval_flags: unsafe { optional(library, "rgpot_engine_last_eval_flags") },
+        set_scc_rescue: unsafe { optional(library, "rgpot_engine_set_scc_rescue") },
+        source_revision: unsafe { optional(library, "rgpot_engine_source_revision") },
     })
 }
 
@@ -3295,7 +3831,10 @@ unsafe extern "C" fn engine_callback(
             atomic_numbers: &numbers,
             box_matrix: &matrix,
         };
-        match engine.force(&request) {
+        // `rgpot_force_out_t` carries the estimate as the engine reports it, so
+        // one that is no variance does not fail an evaluation of the forces.
+        let mut variance = 0.0;
+        match engine.force_with_host(&request, None, HostCallbacks::NONE, Some(&mut variance)) {
             Ok(answer) => {
                 let forces = unsafe {
                     rgpot_tensor_owned_cpu_f64_2d(answer.forces.as_ptr(), n_atoms as i64, 3)
@@ -3306,7 +3845,7 @@ unsafe extern "C" fn engine_callback(
                 unsafe {
                     (*output).forces = forces;
                     (*output).energy = answer.energy;
-                    (*output).variance = 0.0;
+                    (*output).variance = variance;
                 }
                 rgpot_status_t::RGPOT_SUCCESS
             }
@@ -3373,6 +3912,62 @@ unsafe extern "C" fn engine_hessian_vector_callback(
         match engine.hvp(&request, direction) {
             Ok(product) => {
                 unsafe { std::ptr::copy_nonoverlapping(product.as_ptr(), hv_out, product.len()) };
+                rgpot_status_t::RGPOT_SUCCESS
+            }
+            Err(why) => {
+                set_last_error(&why.to_string());
+                why.status()
+            }
+        }
+    }))
+}
+
+unsafe extern "C" fn engine_hessian_callback(
+    user_data: *mut c_void,
+    input: *const rgpot_force_input_t,
+    hessian_out: *mut f64,
+) -> rgpot_status_t {
+    catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if user_data.is_null() || input.is_null() || hessian_out.is_null() {
+            set_last_error("engine Hessian: null user data, input or output");
+            return rgpot_status_t::RGPOT_INVALID_PARAMETER;
+        }
+        let mut engine = lock_engine(user_data);
+        if let Err(why) = engine.check_alive() {
+            set_last_error(&why.to_string());
+            return why.status();
+        }
+        let input = unsafe { &*input };
+        let Some(n_atoms) = (unsafe { input.n_atoms() }) else {
+            set_last_error("engine Hessian: positions tensor has no shape");
+            return rgpot_status_t::RGPOT_INVALID_PARAMETER;
+        };
+        let Some(dim) = n_atoms.checked_mul(3) else {
+            set_last_error("engine Hessian: atom count overflows coordinate length");
+            return rgpot_status_t::RGPOT_INVALID_PARAMETER;
+        };
+        let positions = copy_f64_tensor(input.positions, "positions", dim, true);
+        let numbers = copy_i32_tensor(input.atomic_numbers, "atomic_numbers", n_atoms);
+        let cell = copy_f64_tensor(input.box_matrix, "box_matrix", 9, false);
+        let (positions, numbers, cell) = match (positions, numbers, cell) {
+            (Ok(positions), Ok(numbers), Ok(cell)) => (positions, numbers, cell),
+            (Err(why), _, _) | (_, Err(why), _) | (_, _, Err(why)) => {
+                set_last_error(&why);
+                return rgpot_status_t::RGPOT_INVALID_PARAMETER;
+            }
+        };
+        let mut matrix = [0.0; 9];
+        matrix.copy_from_slice(&cell);
+        let request = EngineRequest {
+            positions: &positions,
+            atomic_numbers: &numbers,
+            box_matrix: &matrix,
+        };
+        match engine.hessian(&request) {
+            Ok(hessian) => {
+                unsafe {
+                    std::ptr::copy_nonoverlapping(hessian.as_ptr(), hessian_out, hessian.len())
+                };
                 rgpot_status_t::RGPOT_SUCCESS
             }
             Err(why) => {

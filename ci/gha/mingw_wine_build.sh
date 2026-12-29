@@ -28,7 +28,7 @@ gcclib=$(dirname "$("$triple-gcc-posix" -print-libgcc-file-name)")
 WINEPATH="$(winpath "$gcclib");$(winpath "/usr/$triple/lib")"
 WINEDEBUG=-all
 # No wine-mono or wine-gecko install prompt on a fresh prefix.
-WINEDLLOVERRIDES='mscoree,mshtml='
+WINEDLLOVERRIDES='mscoree,mshtml=;winedbg.exe=d'
 export WINEPATH WINEDEBUG WINEDLLOVERRIDES
 
 if [ ! -f "$deps/lib/cmake/Catch2/Catch2Config.cmake" ]; then

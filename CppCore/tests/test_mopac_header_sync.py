@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright 2023--present rgpot developers
-"""Verify vendored mopac_c_abi.h matches the pinned mopacc commit."""
+"""Verify vendored mopac_c_abi.h matches the mopacc v0.2.2 archive."""
 
 from __future__ import annotations
 
@@ -9,84 +9,64 @@ import configparser
 import difflib
 import hashlib
 import os
-import subprocess
 import sys
-import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
 
+# sha256 of include/mopacc.h inside the v0.2.2 archive.
 EXPECTED_SHA256 = (
-    "10fc452df7ab84dea2fd2ed2b5b6d1036f961000ca3e614358d89a971cf29de4"
+    "2a7881e6169cbc6612d34f0ffae968a9fc9786132162c9af4eebeae40dd87e42"
 )
-# The digest only vouches for the header at this commit, so without a
-# checkout to diff against the wrap must still point here.
-EXPECTED_REVISION = "342d90a2c23a1a4f322ea519fb49ff152d86ec65"
+EXPECTED_URL = (
+    "https://github.com/OmniPotentRPC/mopacc/archive/refs/tags/v0.2.2.tar.gz"
+)
+# sha256 of that archive.
+EXPECTED_SOURCE_HASH = (
+    "d6dbeb56c1263826ac8ca00fb5a3af9543e8a626a098cd86fd0769c5067ad906"
+)
 
 
 def read_wrap(wrap_path: Path) -> tuple[str, str, str]:
     cp = configparser.ConfigParser(interpolation=None)
     cp.read(wrap_path, encoding="utf-8")
-    sec = cp["wrap-git"]
-    return sec["url"].strip(), sec["revision"].strip(), sec["directory"].strip()
+    sec = cp["wrap-file"]
+    return (
+        sec["source_url"].strip(),
+        sec["source_hash"].strip(),
+        sec["directory"].strip(),
+    )
 
 
-def checkout_revision(path: Path) -> str | None:
+def fetch_archive_header(url: str, source_hash: str, directory: str) -> bytes:
+    """Download the release archive, check its sha256, and return the header."""
+    import io
+    import tarfile
+
     try:
-        return subprocess.run(
-            ["git", "-C", str(path), "rev-parse", "HEAD"],
-            check=True, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, text=True,
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return None
-
-
-def fetch_via_git(url: str, revision: str) -> bytes | None:
-    try:
-        with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run(
-                ["git", "init", "-q"], cwd=tmp, check=True,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
-            subprocess.run(
-                ["git", "fetch", "-q", "--depth", "1", url, revision],
-                cwd=tmp, check=True,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
-            head = subprocess.run(
-                ["git", "rev-parse", "FETCH_HEAD"],
-                cwd=tmp, check=True, stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL, text=True,
-            ).stdout.strip()
-            if head != revision:
-                raise AssertionError(
-                    f"fetched {head}, expected pinned {revision}"
-                )
-            return subprocess.run(
-                ["git", "show", f"{revision}:include/mopacc.h"],
-                cwd=tmp, check=True, stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-            ).stdout
-    except (OSError, subprocess.CalledProcessError):
-        return None
-
-
-def fetch_via_https(url: str, revision: str) -> bytes | None:
-    clean = url.removesuffix(".git").rstrip("/")
-    if not clean.startswith("https://github.com/"):
-        return None
-    slug = clean.removeprefix("https://github.com/")
-    raw_url = f"https://raw.githubusercontent.com/{slug}/{revision}/include/mopacc.h"
-    try:
-        with urllib.request.urlopen(raw_url, timeout=15) as resp:
-            return resp.read()
-    except (OSError, urllib.error.URLError):
-        return None
+        with urllib.request.urlopen(url, timeout=60) as resp:
+            blob = resp.read()
+    except (OSError, urllib.error.URLError) as exc:
+        raise AssertionError(f"unable to fetch {url}: {exc}") from exc
+    digest = hashlib.sha256(blob).hexdigest()
+    if digest != source_hash:
+        raise AssertionError(
+            f"archive sha256 {digest} != wrap source_hash {source_hash}"
+        )
+    member = f"{directory}/include/mopacc.h"
+    with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as archive:
+        extracted = archive.extractfile(member)
+        if extracted is None:
+            raise AssertionError(f"{url} has no {member}")
+        return extracted.read()
 
 
 def load_upstream(
-    root: Path, url: str, revision: str, directory: str, require_fetch: bool
+    root: Path,
+    url: str,
+    source_hash: str,
+    directory: str,
+    require_fetch: bool,
 ) -> tuple[bytes | None, str]:
     env_hdr = os.environ.get("RGPOT_MOPACC_HEADER", "").strip()
     if env_hdr:
@@ -101,26 +81,15 @@ def load_upstream(
     pinned = root / "subprojects" / directory / "include" / "mopacc.h"
     if pinned.is_file():
         return pinned.read_bytes(), str(pinned)
-    generic = root / "subprojects" / "mopacc"
-    if (generic / "include" / "mopacc.h").is_file():
-        if checkout_revision(generic) == revision:
-            cand = generic / "include" / "mopacc.h"
-            return cand.read_bytes(), str(cand)
+    generic = root / "subprojects" / "mopacc" / "include" / "mopacc.h"
+    if generic.is_file():
+        return generic.read_bytes(), str(generic)
 
     if not require_fetch:
-        return None, "pinned digest (no local subproject; --fetch to diff)"
+        return None, "pinned digest (no local archive; --fetch to diff)"
 
-    data = fetch_via_git(url, revision)
-    if data is not None:
-        return data, f"{url}@{revision}:include/mopacc.h"
-
-    data = fetch_via_https(url, revision)
-    if data is not None:
-        return data, f"{url}@{revision}:include/mopacc.h"
-
-    raise AssertionError(
-        f"unable to fetch include/mopacc.h from {url}@{revision}"
-    )
+    data = fetch_archive_header(url, source_hash, directory)
+    return data, f"{url}#{directory}/include/mopacc.h"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -133,19 +102,18 @@ def main(argv: list[str] | None = None) -> int:
     vendored_path = root / "CppCore" / "rgpot" / "MOPACPot" / "mopac_c_abi.h"
     wrap_path = root / "subprojects" / "mopacc.wrap"
 
-    url, revision, directory = read_wrap(wrap_path)
+    url, source_hash, directory = read_wrap(wrap_path)
+    if url != EXPECTED_URL or source_hash != EXPECTED_SOURCE_HASH:
+        raise AssertionError(
+            "subprojects/mopacc.wrap must fetch "
+            f"{EXPECTED_URL} with source_hash {EXPECTED_SOURCE_HASH}"
+        )
     vendored = vendored_path.read_bytes()
     actual_sha = hashlib.sha256(vendored).hexdigest()
 
     upstream, source = load_upstream(
-        root, url, revision, directory, args.fetch
+        root, url, source_hash, directory, args.fetch
     )
-    if upstream is None and revision != EXPECTED_REVISION:
-        raise AssertionError(
-            f"subprojects/mopacc.wrap revision {revision} != pinned "
-            f"{EXPECTED_REVISION}; diff the header with --fetch and update "
-            "EXPECTED_SHA256 and EXPECTED_REVISION together"
-        )
     if upstream is not None:
         if vendored != upstream:
             diff = "\n".join(

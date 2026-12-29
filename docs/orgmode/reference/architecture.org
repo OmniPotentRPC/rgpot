@@ -21,7 +21,8 @@ These are compiled in every build of the main library (every build except
 =-Dwith_rpc_client_only=true=).
 
 - =LJPot= (=PotType::LJ=) :: Standard 12-6 Lennard-Jones.
-Configurable via =LJConfig= (=u0=, =cutoff=, =psi=, =switch_width=).
+Configurable via =LJConfig= (=u0=, =cutoff=, =psi=,
+=switch_width=, =tail_correction=).
 - =LJClusterPot= (=PotType::LJCluster=) :: 12-6 Lennard-Jones on free
   boundaries, for isolated clusters.
   Pair vectors ignore the cell.
@@ -51,7 +52,8 @@ The Verlet skin is 1 Angstrom for =LJPot= and one fifth of the cutoff for
 =LJClusterPot= and =MorsePot=; a stream uses no skin.
 A stored list is reused while every atom has moved by at most half the skin and
 the cell, the atom count and the settings are unchanged.
-That is the rule of =nlist::Neighbours=.
+That is the rule of =nlist::Neighbours=, which also keeps the list in a new cell
+that brings no image into reach, as a longer box around a cluster.
 =nlist::Builder=, behind the C ABI and the long-range =DualList=, also keeps its
 table across a cell change whose image moves fit in the skin.
 
@@ -109,6 +111,9 @@ Configurable via =ZBLConfig= (=cut_inner=, =cut_global=); the constructor throws
 - =SuttonChenPot= (=PotType::SuttonChen=) :: Sutton-Chen 10-8 many-body
   potential, in reduced units by default.
 See [[file:sutton_chen.org][Sutton-Chen potential]].
+- =QSCPot= (=PotType::QSC=) :: Quantum Sutton-Chen multi-element alloy potential
+  for Ni, Cu, Rh, Pd, Ag, Ir, Pt and Au, with customizable element parameters.
+See [[file:qsc.org][Quantum Sutton-Chen potential]].
 - =EMTPot= (=PotType::EMT=, =CppCore/rgpot/EMT/=) :: Effective medium theory
   from Asap.
 =EMTConfig::rasmussen= selects the Rasmussen parameters; the default is the Asap
@@ -127,6 +132,12 @@ copper set.
   It returns the energy with its standard error and no forces, and is built with
   the RPC stack.
   See =docs/orgmode/howto/qmcpack.org=.
+- =GPRPot= (=PotType::GPR=, =CppCore/rgpot/GPRPot/=) :: Gaussian-process model
+  through =libgpridge=, which it opens at run time.
+  It restores a trained state or fits a model to rows of energies and gradients,
+  and returns the variance of the energy beside the energy and the forces.
+  =CppCore/rgpot/GPRPot/detail/GpridgeApi.hpp= is the one place that opens the
+  library and checks its C ABI.
 - =LammpsPot=, =GromacsPot=, =OpenMMPot= :: Shifted Lennard-Jones in
   =CppCore/rgpot/ExternalPot/=, as =PotType::Lammps=, =PotType::Gromacs= and =PotType::OpenMM=; =GromacsPot= and =OpenMMPot= store nm and kJ/mol
   parameters.
@@ -257,12 +268,10 @@ It is not a =Potential=.
 - =MetatomicPot= (=-Dwith_metatomic=true=) :: Pre-trained ML atomistic models
   via [[https://github.com/metatensor/metatomic][metatomic]] and PyTorch, loaded
   as TorchScript (=.pt=) in C++ with no Python at evaluation time.
-Neighbour lists come from [[https://github.com/Luthaf/vesin][vesin]]; the source
-builds against vesin 0.3 and 0.5 or newer (=vesin_compat.hpp=).
+Neighbour lists are =nlist::build=, which loads linkcell.
 PyTorch autograd gives the forces.
-With vesin 0.5 or newer, pass CPU as =VesinDevice{VesinCPU, 0}=
-(=struct { VesinDeviceKind type; int device_id; }=); =VesinCPU= alone is only
-the kind enum.
+A metatomic package that imports vesin brings that wheel itself. rgpot does not
+compile it.
 An internal mutex serialises the Torch session, so a shared instance is safe
 across threads.
 =MetatomicConfig= sets the model path, device, dtype override, length unit,
@@ -345,16 +354,40 @@ them.
 - Runtime expression parser (=unit_conversion_factor(from, to)=): a
   Shunting-Yard parser with SI dimensional analysis, derived from
   metatomic-torch (PR #173).
+Its table uses the same CODATA 2018 values as the compile-time constants.
 It accepts compound expressions such as ="kJ/mol"=, ="eV/angstrom^3"=, or
 ="(eV*u)^(1/2)"=.
-It throws =std::invalid_argument= on a dimension mismatch or an unknown token.
+A factor or an exponent is a decimal number with a point, and two units need an
+operator between them.
+It throws =std::invalid_argument= on a dimension mismatch, an unknown token, or
+a factor that is zero or not finite.
 =validate_unit(quantity, unit)= checks a unit against a known quantity
 (=length=, =energy=, =force=, =pressure=, =momentum=, =mass=, =velocity=,
 =charge=).
+The table below holds every accepted spelling.
 - RPC negotiation: Cap'n Proto =ForceInput= carries =lengthUnit= and
   =energyUnit= (default ="angstrom"= and ="eV"=).
 The server converts inbound positions and box into Angstrom before =forceImpl=,
 then converts energy and forces into the caller's units on the response.
+=rgpot_rpc_server_start= converts the same way.
+It reads products and quotients of the length and energy spellings below, =mol=
+and plain numbers, such as ="kJ/mol"=, and refuses any other expression.
+
+| Quantity | Exact letter case                                             | Any letter case                                                                              |
+|----------+---------------------------------------------------------------+----------------------------------------------------------------------------------------------|
+| Length   | =A=, =nm=, =um=, =mm=, =cm=, =m=                              | =angstrom=, =bohr=, =nanometer=, =micrometer=, =millimeter=, =centimeter=, =meter=           |
+| Energy   | =eV=, =ev=, =meV=, =mev=, =MeV=                               | =hartree=, =rydberg=, =Ry=, =joule=, =J=, =kJ=, =kcal=                                       |
+| Time     | =s=, =ms=, =us=, =ns=, =ps=, =fs=                             | =second=, =millisecond=, =microsecond=, =nanosecond=, =picosecond=, =femtosecond=            |
+| Mass     | =u=, =m_e=, =kg=, =g=                                         | =dalton=, =electron_mass=, =kilogram=, =gram=                                                |
+| Charge   | =e=, =C=, =c= (coulomb)                                       | =coulomb=                                                                                    |
+| Number   |                                                               | =mol=                                                                                        |
+| Action   |                                                               | =hbar=                                                                                       |
+
+The letter case of a symbol tells one SI prefix or unit from another: =meV= is
+1e-3 eV and =MeV= is 1e6 eV, =nm= is a length and =Nm= an energy.
+A token that differs from a symbol in the letter case only, such as =MEV=, is an
+unknown unit, and the message names the accepted spellings.
+=um= and =us= are also read with the micro sign.
 
 ** Capability handshake
 
@@ -385,7 +418,7 @@ They refuse the backend with a message that names the first mismatch.
 | =protocolFamily=                                         | the family differs from =rgpot.potentials=                                          |
 | =protocolMajor=, =protocolMinor=                         | the major differs, or the minor is below the host's required minor                  |
 | =schemaId=                                               | the identity differs from that of =Potentials.capnp=                                |
-| =bridgeAbiMajor/Minor=, =bridgeLayout=, =bridgeFeatures= | another eindir ABI major, a newer minor, another layout, or feature bits not known  |
+| =bridgeAbiMajor/Minor=, =bridgeLayout=, =bridgeFeatures= | never                                                                               |
 | =dlpackMajor/Minor=                                      | another DLPack major or a newer minor                                               |
 | =operations=                                             | energy or forces is not served                                                      |
 
@@ -409,7 +442,17 @@ It refuses a minor-1 server with =protocol minor 1 is below the required 2=
 before any =calculate=, instead of receiving a stress it did not request.
 
 An empty family skips the three protocol checks, an empty schema identity skips
-the schema check, and a zero bridge or DLPack major skips that group.
+the schema check, and a zero DLPack major skips the DLPack check.
+
+The eindir bridge fields describe a struct in memory.
+Only Cap'n Proto messages pass between a host and an engine library, and between
+a client and a server, so rgpot does not compare these fields.
+Hosts and clients from 3.5.0 to 4.0.0 do compare them and accept a peer that
+leaves them unset.
+The rgpot servers therefore leave the bridge and DLPack fields unset, as do
+=rgpot::abi::fill_compatibility= (C++) and =compat::fill_compatibility= (Rust).
+A program that hands over an =eindir_objective_t= calls
+=rgpot_eindir_abi_compatible= first.
 =buildVersion= and =buildRevision= report the version and source revision of the
 build that produced the message.
 For a message that =rgpot-core= fills in, =rgpot_source_revision= returns the
@@ -418,10 +461,12 @@ same revision through the C ABI.
 The same check guards RPC.
 The rgpot servers implement =Potential.getCapabilities=, in =potserv= and in
 =rgpot_rpc_server_start=.
-The Rust client (=RpcClient=) asks for the capabilities on every connection, and
-it opens one connection for each =calculate=.
+The Rust client (=RpcClient=) asks for the capabilities once on every
+connection, and it keeps a connection for the calls that follow.
 The C bridge (=pot_calculate=) asks once, before its first =calculate=.
 Both refuse a server whose capabilities are incompatible.
+The bridge asks again on a new connection, which it opens when the server closed
+the last one, for example in a restart.
 A server that does not implement the call answers UNIMPLEMENTED.
 The client refuses it with a message that names =Potential.getCapabilities= and
 asks for an rgpot release whose =Potentials.capnp= carries it.

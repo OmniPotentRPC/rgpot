@@ -69,7 +69,7 @@ pub(crate) fn set_last_error(msg: &str) {
     LAST_ERROR.with(|cell| {
         let c = match CString::new(msg) {
             Ok(c) => c,
-            Err(_) => CString::new("(error message contained interior NUL)").unwrap(),
+            Err(_) => c"(error message contained interior NUL)".to_owned(),
         };
         *cell.borrow_mut() = c;
     });

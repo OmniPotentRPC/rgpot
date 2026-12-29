@@ -679,12 +679,16 @@ def _qualifier(spans, pos: int) -> str:
     return "::".join(parts)
 
 
+# Export macros between the keyword and the name, as in `class RGPOT_API X`.
+CLASS_MACROS = r"(?:[A-Z][A-Z0-9_]+\s+)*"
+
+
 def cpp_public_names(root: Path = ROOT) -> dict[str, CppName]:
     out: dict[str, CppName] = {}
     for header in CPP_API_HEADERS:
         text = strip_c_comments((root / header).read_text(encoding="utf-8"))
         spans = _namespaces_at(text)
-        for m in re.finditer(r"\b(class|struct)\s+(\w+)\s*(final)?\s*(:[^{;]*)?\{", text):
+        for m in re.finditer(r"\b(class|struct)\s+" + CLASS_MACROS + r"(\w+)\s*(final)?\s*(:[^{;]*)?\{", text):
             qual = _qualifier(spans, m.start())
             if not qual.startswith("rgpot") or set(qual.split("::")) & CPP_PRIVATE_NS:
                 continue
@@ -754,18 +758,19 @@ def _blank_bodies(text: str) -> str:
 
 
 # Headers whose types are not public: vendored sources, SIMD kernels,
-# metaprogramming traits and the UMA package unpacking helpers, which the
-# installed tree carries only because the libraries are header-only.
+# metaprogramming traits, the UMA package unpacking helpers and the readers of
+# ZIP and NumPy archives, which the installed tree carries only because the
+# libraries are header-only.
 # Programs the build produces; their reference entries describe a command line.
 PROGRAMS = ("potserv", "potserv_mpi", "rgpot-eval", "rgpot-lj", "rgpot-ipi-driver")
 
 CPP_INTERNAL_HEADERS = (
     "CppCore/rgpot/EMT/Asap/",
     "CppCore/rgpot/LongRange/pocketfft.hpp",
-    "CppCore/rgpot/MetatomicPot/vesin_compat.hpp",
-    "CppCore/rgpot/nlist/HalfShellDetail.hpp",
     "CppCore/rgpot/UmaPot/aoti_unpack.hpp",
     "CppCore/rgpot/UmaPot/aoti_execstack.hpp",
+    "CppCore/rgpot/ZipReader.hpp",
+    "CppCore/rgpot/NpzReader.hpp",
 )
 
 
@@ -801,7 +806,8 @@ def cpp_installed_types(root: Path = ROOT) -> dict[str, CppName]:
             for a in re.finditer(r"\bnamespace\s*\{", text)
         ]
         for m in re.finditer(
-            r"\b(class|struct|enum\s+class|enum\s+struct|enum)\s+(\w+)\s*(?:final\s*)?(?::[^{;]*)?\{", text
+            r"\b(class|struct|enum\s+class|enum\s+struct|enum)\s+" + CLASS_MACROS
+            + r"(\w+)\s*(?:final\s*)?(?::[^{;]*)?\{", text
         ):
             if any(s < m.start() < e for s, e in bodies):
                 continue
@@ -880,7 +886,7 @@ def cpp_member_classes(root: Path = ROOT) -> dict[str, CppName]:
         if not path.is_file():
             continue
         text = strip_c_comments(path.read_text(encoding="utf-8"))
-        m = re.search(rf"\b(class|struct)\s+{cls}\b[^;{{]*\{{", text)
+        m = re.search(rf"\b(class|struct)\s+{CLASS_MACROS}{cls}\b[^;{{]*\{{", text)
         if not m:
             continue
         qual = _qualifier(_namespaces_at(text), m.start())
@@ -963,17 +969,18 @@ def cpp_config_fields(root: Path = ROOT) -> dict[str, tuple[str, list[str]]]:
 
 
 def _expand_class_macros(text: str) -> str:
-    """Replace RGPOT_FORTRAN_POT_CLASS(Name, Type) with the class it defines."""
-    m = re.search(r"#define\s+RGPOT_FORTRAN_POT_CLASS\(ClassName,\s*PotTypeValue\)((?:.*\\\n)+.*)", text)
+    """Replace RGPOT_FORTRAN_POT_CLASS(Name, Type, Range) with the class it defines."""
+    m = re.search(r"#define\s+RGPOT_FORTRAN_POT_CLASS\(ClassName,\s*PotTypeValue,\s*Range\)((?:.*\\\n)+.*)", text)
     if not m:
         return text
     body = m.group(1).replace("\\\n", "\n")
     text = text.replace(m.group(0), "")
 
     def expand(call):
-        return body.replace("ClassName", call.group(1)).replace("PotTypeValue", call.group(2))
+        expanded = body.replace("ClassName", call.group(1)).replace("PotTypeValue", call.group(2))
+        return re.sub(r"\bRange\b", call.group(3), expanded)
 
-    return re.sub(r"RGPOT_FORTRAN_POT_CLASS\((\w+),\s*(\w+)\)", expand, text)
+    return re.sub(r"RGPOT_FORTRAN_POT_CLASS\((\w+),\s*(\w+),\s*([\w.]+)\)", expand, text)
 
 
 def _add_class(out, full, cls, body, is_struct, header, skip_members=()):
@@ -998,7 +1005,8 @@ def cpp_potential_classes(root: Path = ROOT) -> dict[str, CppName]:
     """Concrete Potential<Derived> classes, PotentialBase and Potential."""
     out: dict[str, CppName] = {}
     pattern = re.compile(
-        r"\bclass\s+(\w+)\s*(?:final\s*)?:\s*public\s+(?:rgpot::)?Potential\s*<\s*(\w+)\s*>"
+        r"\bclass\s+" + CLASS_MACROS
+        + r"(\w+)\s*(?:final\s*)?:\s*public\s+(?:rgpot::)?Potential\s*<\s*(\w+)\s*>"
     )
     for path in sorted((root / "CppCore/rgpot").rglob("*.hpp")):
         r = rel(path, root)
@@ -2174,6 +2182,21 @@ def _flags_from_compile_commands(build_dir: Path, suffix: str) -> list[str]:
     return []
 
 
+def _cargo_intermediate(path: Path) -> bool:
+    """Whether path is in the deps or build folder of a cargo profile.
+
+    Those folders hold the libraries of crates that librgpot_core links, such
+    as a liblinkcell without the lc_abi_stamp symbol. On DYLD_LIBRARY_PATH
+    macOS takes that copy for every liblinkcell.dylib, also when a program
+    opens the right one by its full path.
+    """
+    parts = path.parts
+    return any(
+        profile in ("debug", "release") and folder in ("deps", "build")
+        for profile, folder in zip(parts, parts[1:])
+    )
+
+
 def build_info(build_dir: Path | None, root: Path = ROOT) -> BuildInfo | None:
     if build_dir is None:
         return None
@@ -2188,9 +2211,20 @@ def build_info(build_dir: Path | None, root: Path = ROOT) -> BuildInfo | None:
         or _flags_from_compile_commands(build_dir, "CppCore/tests/CxxLayoutTest.cc")
         or _flags_from_compile_commands(build_dir, ".cc")
     )
+    # D3Pot.hpp and D4Pot.hpp include a header of their library, and a bundled
+    # one is on the include path of those sources only.
+    for source in ("rgpot/D3Pot/D3Pot.cc", "rgpot/D4Pot/D4Pot.cc"):
+        for flag in _flags_from_compile_commands(build_dir, source):
+            if flag.startswith(("-I", "-isystem")) and flag not in cpp:
+                cpp.append(flag)
     c = _flags_from_compile_commands(build_dir, ".c")
     libs = sorted(
-        {str(p.parent) for glob in ("*.so*", "*.dylib") for p in build_dir.rglob(glob) if p.is_file()}
+        {
+            str(p.parent)
+            for glob in ("*.so*", "*.dylib")
+            for p in build_dir.rglob(glob)
+            if p.is_file() and not _cargo_intermediate(p.relative_to(build_dir))
+        }
     )
     python_ok = False
     features = {}
@@ -2619,6 +2653,11 @@ COVERAGE_MARKERS = (
     ("docs/orgmode/reference/gupta.org", "-3.1678"),
     ("docs/orgmode/reference/gupta.org", "10.1021/jp970984n"),
     ("docs/orgmode/reference/gupta.org", "573.011875"),
+    ("docs/orgmode/reference/qsc.org", "10.1103/PhysRevB.59.3527"),
+    ("docs/orgmode/reference/qsc.org", "10.1080/09500839108205994"),
+    ("docs/orgmode/reference/qsc.org", "-3.519583146896"),
+    ("docs/orgmode/reference/qsc.org", "-0.9770461806"),
+    ("docs/orgmode/reference/qsc.org", "0.6658825150"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1098/rspa.1924.0082"),
     ("docs/orgmode/reference/cpp_potentials.org", "-0.999999648834"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1103/PhysRev.34.57"),
@@ -2667,16 +2706,16 @@ COVERAGE_MARKERS = (
     ("docs/orgmode/reference/cpp_potentials.org", "-2.7114096242662238"),
     ("docs/orgmode/reference/cpp_potentials.org", "-5.217864006173226"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1103/PhysRevB.56.8542"),
-    ("docs/orgmode/reference/cpp_potentials.org", "-18.838135"),
+    ("docs/orgmode/reference/cpp_potentials.org", "-18.838135390353"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1088/0953-8984/16/27/003"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1080/00268978700101941"),
-    ("docs/orgmode/reference/cpp_potentials.org", "-43.959774"),
+    ("docs/orgmode/reference/cpp_potentials.org", "-43.959747952943"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1088/0965-0393/8/6/305"),
-    ("docs/orgmode/reference/cpp_potentials.org", "-17.284558"),
+    ("docs/orgmode/reference/cpp_potentials.org", "-17.284557780254"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1103/PhysRevB.31.5262"),
-    ("docs/orgmode/reference/cpp_potentials.org", "-16.204955"),
+    ("docs/orgmode/reference/cpp_potentials.org", "-16.204954992709"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1103/PhysRevB.39.5566"),
-    ("docs/orgmode/reference/cpp_potentials.org", "-17.440266"),
+    ("docs/orgmode/reference/cpp_potentials.org", "-17.440282094239"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1063/1.2162901"),
     ("docs/xckernel.md", "2608.26440"),
     ("docs/xckernel.md", "10.1063/5.0358101"),

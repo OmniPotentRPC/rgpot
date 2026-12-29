@@ -165,11 +165,14 @@ then
 fi
 
 # Coverage builds instrument the archives. The shared library has to pull
-# the gcov runtime or the loader cannot resolve __gcov_init.
+# the gcov runtime or the loader cannot resolve __gcov_init. The names are
+# read to the end first: with pipefail, a reader that stops at the first
+# match makes nm fail.
 gcov_flag=
-if nm "$half" 2>/dev/null | grep -q __gcov_init; then
-  gcov_flag=--coverage
-fi
+symbols=$(nm "$half" 2>/dev/null || true)
+case $symbols in
+  *__gcov_init*) gcov_flag=--coverage ;;
+esac
 
 extra_rt=
 if [ "$has_cxx_rt" -eq 0 ] && [ -n "$cxx_rt" ]; then
@@ -218,6 +221,12 @@ case "$os" in
     # Path conversion stays on for rustc. Only the link.exe line opts out,
     # or Git bash rewrites /WHOLEARCHIVE. rustc is a Windows binary and
     # creates its metadata dir from TMP; the POSIX temp alias is not present there.
+    # Git bash may put its own /usr/bin/link first. The linker of cl lies
+    # beside cl, and rustc takes link.exe from PATH too.
+    if cl_bin=$(command -v cl.exe); then
+      PATH="$(dirname "$cl_bin"):$PATH"
+      export PATH
+    fi
     whalf=$(cygpath -w "$half")
     wdir=$(cygpath -w "$dir")
     if [ -n "$core" ]; then

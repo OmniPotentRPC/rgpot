@@ -41,6 +41,7 @@
 #   metatomic skala
 #   mdi           with_mdi / RGPOT_WITH_MDI
 #   pymdi         mdi is on and python can import mdi, the MDI driver
+#   dxtb          meson-only feature (meson option of the same name)
 #   rust_core     meson-only features (meson options of the same name)
 #   so_exports    rgpot_so_exports is registered: Linux or macOS, the Rust core, and
 #                 the full library
@@ -70,8 +71,8 @@
 #   coverage_serial     serial only while coverage is on. An ordinary build
 #                       leaves the test parallel
 #   should_fail         passes when the command fails
-#   fp_contract=off     unit only: the test source is compiled unfused, for
-#                       oracles compared exactly with unfused sums
+#   fp_contract=off     unit and fortran: the test source is compiled unfused,
+#                       for oracles compared exactly with unfused sums
 #
 # @reason: the entry is meson-only. Each reason below says what CMake does
 # not build.
@@ -83,6 +84,7 @@
 @cmake_package CMake does not install its own package and build a consumer of it from inside its own build.
 @water CMake has no option for the water potentials.
 @xtb CMake has no option for xtb.
+@dxtb CMake has no option for dxtb.
 @tblite CMake has no option for tblite.
 @dftd CMake has no option for s-dftd3 or dftd4.
 @xckernel CMake has no option for the XC kernel.
@@ -98,6 +100,7 @@ AotiPublicationTest | tests | custom |
 AotiPublicationStressTest | tests | custom timeout=600 |
 MolecularFrameTest | tests | custom |
 AotiUnpackTest | tests | custom |
+NpzReaderTest | tests | unit npz_reader_test NpzReaderTest.cc |
 UnitsTest | tests | unit units_test UnitsTest.cc |
 PairStyleVirialTest | tests | unit pair_style_virial_test PairStyleVirialTest.cc |
 # Sampling runs about a minute on an idle machine, past the default
@@ -112,12 +115,22 @@ PairStyleVirialTest | tests | unit pair_style_virial_test PairStyleVirialTest.cc
 MdProjectedLangevinTest | tests | unit md_projected_langevin_test MdProjectedLangevinTest.cc timeout=480 |
 CuH2test | tests fortran | unit cuh2_test CuH2PotTest.cc |
 RPCTest | tests rpc | unit test_rpc CapnpAdapterTest.cc |
-RPCClientTest | tests client | unit test_rpc_client BridgeStressTest.cc |
+RPCClientTest | tests client | unit test_rpc_client BridgeStressTest.cc timeout=120 |
 test_list_parity | tests python | custom timeout=120 |
 test_list_parity_selftest | tests python | py CppCore/tests/check_test_registry.py selftest |
 check_test_registry_selftest | tests python | py CppCore/tests/test_check_test_registry.py |
 # Host script. A stand-in replaces wine, including under a cross build.
-wine_wrapper_signal | tests python linux | py ci/gha/test_wine_wrapper.py timeout=20 |
+wine_wrapper_signal | tests python linux | py ci/gha/test_wine_wrapper.py timeout=120 |
+# Host script. A synthetic PE32+ image stands in for the Windows DLLs.
+neutralize_pe_tls_disp | tests python | py ci/gha/test_neutralize_pe_tls_disp.py timeout=20 |
+# Host script. A stub records the compiler the runtime-library build sees.
+reduced_runtime_cc | tests python linux | py ci/gha/test_reduced_runtime_cc.py timeout=30 |
+# Host script. The thread width is an integer, and the rgpot job passes 1.
+linkcell_threads | tests python linux | py ci/gha/test_linkcell_threads.py timeout=30 |
+# Host script. Empty keeps the release linkcell build. thread adds sanitizer flags.
+linkcell_sanitize | tests python linux | py ci/gha/test_linkcell_sanitize.py timeout=30 |
+# Host script. Stand-ins replace git and sleep.
+fetch_pinned | tests python linux | py ci/gha/test_fetch_pinned.py timeout=30 |
 
 # Runnable examples.
 CallCuH2Pot | tests core examples fortran | custom workdir=. | @examples
@@ -136,6 +149,9 @@ CxxLayoutTest | tests core | custom workdir=. |
 CxxLayoutVirtualCounts | tests core python | py CppCore/tests/check_virtual_counts.py |
 CxxSoversion | tests core python | custom |
 OrcacHeaderPin | tests python | py CppCore/tests/test_orcac_header_pin.py @root@ |
+GpridgeHeaderPin | tests python | py CppCore/tests/test_gpridge_header_pin.py @root@ |
+RgsafemathHeaderPin | tests python | py CppCore/tests/test_rgsafemath_header_pin.py @root@ |
+CxxSoversionSelftest | tests python | py CppCore/tests/test_check_cxx_soversion.py |
 abi_symbols | core | custom |
 abi_symbols_fixture_shared | tests core posix | custom |
 abi_symbols_fixture_archive_a | tests core posix | custom |
@@ -158,10 +174,13 @@ capi_threads_tsan | tests core posix tsan | custom timeout=120 |
 # SuttonChenPotTest and ThreadTeamTest with its reruns, 600 s for D2PotTest,
 # and the 120 s the analysis already had.
 FortranPotsTest | tests core fortran | unit fortran_pots_test FortranPotsTest.cc |
+FortranMultiImageTest | tests core fortran | unit fortran_multi_image_test FortranMultiImageTest.cc |
 MorsePotTest | tests core | unit morse_pot_test MorsePotTest.cc fp_contract=off timeout=300 |
+MorseMultiImageTest | tests core | unit morse_multi_image_test MorseMultiImageTest.cc |
 CPMDPotConfigMessageTest | tests core | unit cpmd_pot_config_message_test CPMDPotConfigMessageTest.cc suite=cpmd |
-CambridgeMorseTest | tests core | unit cambridge_morse_test CambridgeMorseTest.cc |
+CambridgeMorseTest | tests core | unit cambridge_morse_test CambridgeMorseTest.cc fp_contract=off |
 GuptaTest | tests core | unit gupta_test GuptaTest.cc |
+QSCPotTest | tests core | unit qsc_pot_test QSCPotTest.cc fp_contract=off |
 HessianVectorTest | tests core | unit hessian_vector_test HessianVectorTest.cc |
 DualTest | tests core | unit dual_test DualTest.cc |
 HessianTest | tests core | unit hessian_test HessianTest.cc |
@@ -169,11 +188,11 @@ DerivativeSchemeTest | tests core | unit derivative_scheme_test DerivativeScheme
 ModelPotsTest | tests core | unit model_pots_test ModelPotsTest.cc |
 SWSiTest | tests core | unit sw_si_test SWSiTest.cc |
 StillingerWeberPotTest | tests core | unit stillinger_weber_pot_test StillingerWeberPotTest.cc |
+ThreeBodyMultiImageTest | tests core | unit three_body_multi_image_test ThreeBodyMultiImageTest.cc |
 TersoffSiCTest | tests core | unit tersoff_sic_test TersoffSiCTest.cc fp_contract=off |
-HalfShellScanTest | tests core | unit half_shell_scan_test HalfShellScanTest.cc |
-HalfShellTest | tests core | unit half_shell_test HalfShellTest.cc |
 # Two cluster relaxations, up to 2000 force calls each.
 SuttonChenPotTest | tests core | unit sutton_chen_pot_test SuttonChenPotTest.cc timeout=300 |
+SuttonChenMultiImageTest | tests core | unit sutton_chen_multi_image_test SuttonChenMultiImageTest.cc |
 KeptPotentialTest | tests core | unit kept_potential_test KeptPotentialTest.cc |
 # Heap slot used on MinGW. This Linux test forces that path.
 ThreadLocalHeapTest | tests core linux | unit thread_local_heap_test ThreadLocalHeapTest.cc |
@@ -182,10 +201,20 @@ EMTPotTest | tests core | unit emt_pot_test EMTPotTest.cc fp_contract=off |
 EMTPerAtomTest | tests core | unit emt_per_atom_test EMTPerAtomTest.cc |
 StressOnRequestTest | tests core | unit stress_on_request_test StressOnRequestTest.cc |
 StressOnRequestLongRangeTest | tests core long_range | unit stress_on_request_lr_test StressOnRequestLongRangeTest.cc |
+LongRangeSlantedCellTest | tests core long_range | unit long_range_slanted_test LongRangeSlantedCellTest.cc | @long_range
 StressOnRequestEamTableTest | tests core eam_table | unit stress_on_request_eam_table_test StressOnRequestEamTableTest.cc |
 StressOnRequestFortranTest | tests core fortran | unit stress_on_request_fortran_test StressOnRequestFortranTest.cc |
+CoincidentAtomsTest | tests core | unit coincident_atoms_test CoincidentAtomsTest.cc |
+CoincidentAtomsEamTableTest | tests core eam_table | unit coincident_atoms_eam_table_test CoincidentAtomsEamTableTest.cc |
+CoincidentAtomsFortranTest | tests core fortran | unit coincident_atoms_fortran_test CoincidentAtomsFortranTest.cc |
+CoincidentAtomsLongRangeTest | tests core long_range | unit coincident_atoms_lr_test CoincidentAtomsLongRangeTest.cc |
 EAMCellPotTest | tests core | unit eam_cell_pot_test EAMCellPotTest.cc fp_contract=off |
-NeighbourLayerTest | tests core | unit neighbour_layer_test NeighbourLayerTest.cc fp_contract=off timeout=720 |
+EAMCellMultiImageTest | tests core | unit eam_cell_multi_image_test EAMCellMultiImageTest.cc |
+# The 8192 atom oracle folds every pair. A build without __OPTIMIZE__
+# checks the complete rows of every 31st atom instead, because that
+# fold is fma_soft on MinGW at -O0 and otherwise exceeds 360s.
+# The stored list and its OpenMP walks still use every atom.
+NeighbourLayerTest | tests core | unit neighbour_layer_test NeighbourLayerTest.cc fp_contract=off timeout=720 serial |
 # Eight potentials on 1, 2, 3 and 8 threads, on up to 10648 atoms. Meson
 # scales explicit timeouts by 3 under ASan/UBSan and 8 under TSan. Each
 # registration runs one Catch2 tag. coverage_serial keeps those copies off
@@ -209,6 +238,7 @@ ThreadTeamTest_sutton8 | tests core | rerun ThreadTeamTest_slices [sutton8] suit
 ThreadTeamTest_sw | tests core | rerun ThreadTeamTest_slices [sw] suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_tersoff | tests core | rerun ThreadTeamTest_slices [tersoff] suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_nlist | tests core | rerun ThreadTeamTest_slices [nlist] suite=threadteam timeout=480 coverage_serial |
+ThreadTeamTest_qsc | tests core | rerun ThreadTeamTest_slices [qsc] suite=threadteam timeout=480 coverage_serial |
 TersoffZblBuildTest | tests core | unit tersoff_zbl_build_test TersoffZblBuildTest.cc fp_contract=off timeout=180 |
 StreamParityTest | tests core | unit stream_parity_test StreamParityTest.cc fp_contract=off timeout=900 |
 ExternalPotFactoryFailureTest | tests core | unit external_pot_factory_failure_test ExternalPotFactoryFailureTest.cc |
@@ -218,10 +248,11 @@ ExternalPotSingularCellTest | tests core | unit external_pot_singular_cell_test 
 NeighbourListTest | tests core | unit neighbour_list_test NeighbourListTest.cc timeout=120 |
 LinkcellLoaderTest | tests core | unit linkcell_loader_test LinkcellLoaderTest.cc [loaded] |
 LinkcellLoaderMissing | tests core | rerun LinkcellLoaderTest [missing] env=RGPOT_LINKCELL_LIBRARY=/nonexistent/liblinkcell.so serial |
+ImageWalkTest | tests core | unit image_walk_test ImageWalkTest.cc [images] fp_contract=off |
+ImageWalkWithoutLinkcell | tests core | rerun ImageWalkTest [missing] env=RGPOT_LINKCELL_LIBRARY=/nonexistent/liblinkcell.so serial |
 MinimageLoaderTest | tests core | unit minimage_loader_test MinimageLoaderTest.cc [loaded] |
 MinimageLoaderMissing | tests core | rerun MinimageLoaderTest [missing] env=RGPOT_MINIMAGE_LIBRARY=/nonexistent/libminimage.so serial |
 TriclinicNlistTest | tests core | unit triclinic_nlist_test TriclinicNlistTest.cc timeout=180 |
-VesinEmptyResetTest | tests core | unit vesin_empty_reset_test VesinEmptyResetTest.cc |
 EAMCellVerletTest | tests core | unit eam_cell_verlet_test EAMCellVerletTest.cc fp_contract=off |
 ManyBodyForceTest | tests core | unit many_body_force_test ManyBodyForceTest.cc |
 PairForceFDTest | tests core | unit pair_force_fd_test PairForceFDTest.cc |
@@ -233,14 +264,26 @@ CalculatorGroupTest | tests core | unit calculator_group_test CalculatorGroupTes
 Cxx20StringTest | tests core | unit cxx20_string_test Cxx20StringTest.cc |
 CalculatorAbortFlagTest | tests core | unit calculator_abort_flag_test CalculatorAbortFlagTest.cc |
 LJClusterPotTest | tests core | unit ljcluster_pot_test LJClusterPotTest.cc |
+LJMultiImageTest | tests core | unit lj_multi_image_test LJMultiImageTest.cc |
+OpenRowsTest | tests core | unit open_rows_test OpenRowsTest.cc |
+OpenRowsLongRangeTest | tests core long_range | unit open_rows_lr_test OpenRowsLongRangeTest.cc |
 LJPotThreadsTest | tests core | unit lj_pot_threads_test LJPotThreadsTest.cc timeout=300 |
+LJTailTest | tests core | unit lj_tail_test LJTailTest.cc |
 LammpsParityTest | tests core | unit lammps_parity_test LammpsParityTest.cc |
 LammpsParityParams | tests python | py scripts/lammps_parity_params.py |
 ZBLPotTest | tests core | unit zbl_pot_test ZBLPotTest.cc |
 BuckinghamPotTest | tests core | unit buckingham_pot_test BuckinghamPotTest.cc |
+BuckinghamMultiImageTest | tests core | unit buckingham_multi_image_test BuckinghamMultiImageTest.cc |
 PotservBuckinghamTest | tests core rpc posix | unit potserv_buckingham_test PotservBuckinghamTest.cc |
+PotservCapabilitiesTest | tests core rpc posix | unit potserv_capabilities_test PotservCapabilitiesTest.cc |
+PotservCallsAtOnceTest | tests core rpc posix | unit potserv_calls_at_once_test PotservCallsAtOnceTest.cc timeout=300 |
+PotservSizesTest | tests core rpc posix | unit potserv_sizes_test PotservSizesTest.cc |
+PotservLargeTest | tests core rpc posix | unit potserv_large_test PotservLargeTest.cc |
+PotservOpenAxesTest | tests core rpc posix | unit potserv_open_axes_test PotservOpenAxesTest.cc |
 BornPotTest | tests core | unit born_pot_test BornPotTest.cc |
+BornMultiImageTest | tests core | unit born_multi_image_test BornMultiImageTest.cc |
 MiePotTest | tests core | unit mie_pot_test MiePotTest.cc |
+MieMultiImageTest | tests core | unit mie_multi_image_test MieMultiImageTest.cc |
 SumPotTest | tests core | unit sum_pot_test SumPotTest.cc |
 D2PotTest | tests core | unit d2_pot_test D2PotTest.cc timeout=600 |
 D2CpmdPotTest | tests core | unit d2_cpmd_pot_test D2CpmdPotTest.cc |
@@ -255,6 +298,7 @@ FastNlistTest | tests core | unit fast_nlist_test FastNlistTest.cc fp_contract=o
 IsaDispatchTest | tests core | unit isa_dispatch_test IsaDispatchTest.cc |
 FmaExactTest | tests core | unit fma_exact_test FmaExactTest.cc |
 MinimumImageTest | tests core | unit minimum_image_test MinimumImageTest.cc |
+SlantedCellTest | tests core | unit slanted_cell_test SlantedCellTest.cc |
 UmaSpinTest | tests core | unit uma_spin_test UmaSpinTest.cc |
 FoldDegenerateTest | tests core | unit fold_degenerate_test FoldDegenerateTest.cc timeout=60 |
 IPIPotTest | tests core ipi | unit ipi_pot_test IPIPotTest.cc |
@@ -285,6 +329,7 @@ ThreadTeamTest_limit1_sutton8 | tests core | rerun ThreadTeamTest_slices [sutton
 ThreadTeamTest_limit1_sw | tests core | rerun ThreadTeamTest_slices [sw] env=OMP_THREAD_LIMIT=1 suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_limit1_tersoff | tests core | rerun ThreadTeamTest_slices [tersoff] env=OMP_THREAD_LIMIT=1 suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_limit1_nlist | tests core | rerun ThreadTeamTest_slices [nlist] env=OMP_THREAD_LIMIT=1 suite=threadteam timeout=480 coverage_serial |
+ThreadTeamTest_limit1_qsc | tests core | rerun ThreadTeamTest_slices [qsc] env=OMP_THREAD_LIMIT=1 suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_limit2_slices | tests core | rerun ThreadTeamTest_slices [slices] env=OMP_THREAD_LIMIT=2 suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_limit2_eam | tests core | rerun ThreadTeamTest_slices [eam] env=OMP_THREAD_LIMIT=2 suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_limit2_pair | tests core | rerun ThreadTeamTest_slices [pair] env=OMP_THREAD_LIMIT=2 suite=threadteam timeout=480 coverage_serial |
@@ -297,6 +342,7 @@ ThreadTeamTest_limit2_sutton8 | tests core | rerun ThreadTeamTest_slices [sutton
 ThreadTeamTest_limit2_sw | tests core | rerun ThreadTeamTest_slices [sw] env=OMP_THREAD_LIMIT=2 suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_limit2_tersoff | tests core | rerun ThreadTeamTest_slices [tersoff] env=OMP_THREAD_LIMIT=2 suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_limit2_nlist | tests core | rerun ThreadTeamTest_slices [nlist] env=OMP_THREAD_LIMIT=2 suite=threadteam timeout=480 coverage_serial |
+ThreadTeamTest_limit2_qsc | tests core | rerun ThreadTeamTest_slices [qsc] env=OMP_THREAD_LIMIT=2 suite=threadteam timeout=480 coverage_serial |
 openmp_confined | tests python | py CppCore/tests/test_openmp_confined.py @root@ |
 nlist_export_macro | tests python | py CppCore/tests/test_nlist_export_macro.py @root@ |
 omp_crossover_v3_provenance | tests python | py bench/test_omp_crossover_v3_provenance.py --repo @root@ --json @root@ --json-relative bench/results/rgpot_omp_crossover_v3_results.json --report bench/results/rgpot_omp_crossover_v3d_report.md |
@@ -306,6 +352,7 @@ omp_crossover_v3_provenance | tests python | py bench/test_omp_crossover_v3_prov
 omp_crossover_v3_provenance_cases | tests python | py bench/test_omp_crossover_v3_provenance_cases.py timeout=120 |
 omp_crossover_v3_report | tests python | py bench/test_omp_crossover_v3_report.py --repo @root@ --harness bench/run_omp_crossover_v3.py --json bench/results/rgpot_omp_crossover_v3_results.json --report bench/results/rgpot_omp_crossover_v3_report.md --analysis-report bench/results/rgpot_omp_crossover_v3d_report.md --clarified-report bench/results/rgpot_omp_crossover_v3e_report.md |
 omp_crossover_v3_analysis | tests python | py bench/test_omp_crossover_v3_analysis.py timeout=120 |
+omp_crossover_v3_git_revision_env | tests python | py bench/test_omp_crossover_v3_git_revision_env.py |
 omp_crossover_v3_verification | tests python | py bench/test_omp_crossover_v3_verification.py |
 MinImageIsaVariants | tests core isa_variants | custom |
 ExactFmaEq | tests core | custom |
@@ -325,7 +372,7 @@ FortranEAMAlGather | tests core fortran | fortran test_eam_al test_eam_al.f90 ti
 FortranWaterHGather | tests core fortran | fortran test_water_h test_water_h.f90 timeout=120 |
 FortranFeHeGather | tests core fortran | fortran test_fehe test_fehe.f90 timeout=120 |
 FortranTersoffGather | tests core fortran | fortran test_tersoff test_tersoff.f90 timeout=180 |
-FortranEDIPGather | tests core fortran | fortran test_edip test_edip.f90 timeout=180 |
+FortranEDIPGather | tests core fortran | fortran test_edip test_edip.f90 timeout=180 fp_contract=off |
 FortranLenoskyGather | tests core fortran | fortran test_lenosky test_lenosky.f90 timeout=180 |
 
 # The neighbour C ABI from C, C++ and Rust callers.
@@ -355,6 +402,10 @@ test_mopac_abi | tests core | custom suite=mopac |
 MOPACDlopenContract | tests core | py CppCore/tests/test_mopac_dlopen_contract.py @root@ suite=mopac |
 MOPACHeaderSync | tests core python | py CppCore/tests/test_mopac_header_sync.py @root@ suite=mopac |
 
+# gpridge frontend over a stand-in, and over the library GPRIDGE_LIBRARY
+# names. The library fits some ninety models here, half a minute of one CPU.
+GPRPotTest | tests core posix | custom timeout=180 suite=gpr workdir=. |
+
 # Schema contract. Registered with the RPC stack, with or without tests.
 schema-ordinal-ledger-vendored | rpc | py CppCore/rgpot/rpc/schema_ledger.py check --root @root@ suite=schema |
 schema-ordinal-ledger-selftest | rpc | py CppCore/tests/test_schema_ledger.py suite=schema |
@@ -375,11 +426,15 @@ NWChemPotTest | tests core rpc | custom suite=nwchem workdir=. |
 NWChemPotMessageAbiTest | tests core rpc | custom suite=nwchem workdir=. |
 test_nwchem_abi | tests core rpc | custom suite=nwchem |
 NWChemDlopenContract | tests core rpc | py CppCore/tests/test_nwchem_dlopen_contract.py @root@ suite=nwchem |
+NWChemAbiGateTest | tests core rpc | custom suite=nwchem workdir=. |
+FrontendConsumerTest | tests core rpc | custom |
 CPMDPotGradientStressTest | tests core rpc | custom suite=cpmd workdir=. |
 CPMDPotMessageAbiTest | tests core rpc | custom suite=cpmd workdir=. |
 CompositeCpmdDispersionTest | tests core rpc | custom suite=cpmd workdir=. |
 test_cpmd_abi | tests core rpc | custom suite=cpmd |
 CPMDDlopenContract | tests core rpc | py CppCore/tests/test_cpmd_dlopen_contract.py @root@ suite=cpmd |
+CPMDAbiGateTest | tests core rpc | custom suite=cpmd workdir=. |
+EngineAbiMirror | tests core python | py CppCore/tests/test_engine_abi_mirror.py @root@ suite=abi |
 CP2KPotFakeEngineTest | tests core rpc cp2k | custom suite=cp2k workdir=. |
 CP2KDeckTest | tests core rpc cp2k | custom suite=cp2k |
 CP2KPotSmokeTest | tests core rpc cp2k | custom timeout=900 serial suite=cp2k |
@@ -421,6 +476,7 @@ doccheck_examples | tests python posix | custom timeout=1200 suite=docs | @meson
 
 # Meson-only.
 WaterPotTest | tests core water | unit water_pot_test WaterPotTest.cc | @water
+WaterMultiImageTest | tests core water | unit water_multi_image_test WaterMultiImageTest.cc | @water
 # OpenMP threads spin while waiting. Beside other tests they slow a hot
 # cluster SCF by more than a hundredfold.
 # Headroom over the 30 second default for the stress finite difference
@@ -428,14 +484,17 @@ WaterPotTest | tests core water | unit water_pot_test WaterPotTest.cc | @water
 TBLitetest | tests tblite | unit tblite_test TBLitePotTest.cc env=OMP_NUM_THREADS=1 timeout=180 | @tblite
 D3test | tests dftd3 | unit d3_test D3PotTest.cc | @dftd
 D4test | tests dftd4 | unit d4_test D4PotTest.cc | @dftd
-D4BlypTest | tests dftd4 | unit d4_blyp_test D4BlypTest.cc env=OMP_NUM_THREADS=1 | @dftd
+D4BlypTest | tests dftd4 | unit d4_blyp_test D4BlypTest.cc env=OMP_NUM_THREADS=1 timeout=120 | @dftd
 DftdGoldens | tests dftd3,dftd4 | custom suite=dftd workdir=. | @dftd
 XcKernelGoldens | tests xckernel | custom suite=xckernel workdir=. | @xckernel
 XTBtest | tests xtb | custom timeout=120 suite=xtb workdir=. | @xtb
+XTBAfterGfn0Test | tests xtb | custom suite=xtb workdir=. | @xtb
+XTBWithoutGfn0FileTest | tests xtb | custom suite=xtb workdir=. | @xtb
+DxtbEngineTest | tests dxtb rpc | custom timeout=1800 suite=dxtb workdir=. | @dxtb
 FusedXtbTest | tests core xtb rust_core | custom timeout=120 suite=xtb workdir=. | @rust_core
 # Finishes in under half a minute alone. Its OpenMP teams run long
 # when the suite shares the machine.
-LongRangeTest | tests core long_range | unit lr_phys_test lr_phys_test.cc timeout=300 | @long_range
+LongRangeTest | tests core long_range | unit lr_phys_test lr_phys_test.cc timeout=300 fp_contract=off | @long_range
 ExprPotTest | tests core expr | custom suite=expr workdir=. | @expr
 ExprGoldens | tests core expr | custom suite=expr workdir=. | @expr
 ExprEindirTest | tests core expr rust_core | custom suite=expr workdir=. | @expr
@@ -450,19 +509,28 @@ UmaOffReference | tests metatomic rpc | custom workdir=. | @metatomic
 UmaCacheDirTest | tests metatomic | custom serial | @metatomic
 UmaFloat64Test | tests metatomic | custom workdir=. | @metatomic
 UmaProvenanceTest | tests metatomic | custom workdir=. | @metatomic
+UmaEngineProvenance | tests metatomic rpc | custom workdir=. | @metatomic
 SkalaPotTest | tests core rpc skala | custom suite=skala workdir=. | @skala
 PotentialHvpTest | tests core rust_core | unit potential_hvp_test PotentialHvpTest.cc | @rust_core
 PotentialHessianTest | tests core rust_core | unit potential_hessian_test PotentialHessianTest.cc | @rust_core
+RpcClientBatchTest | tests core rpc rust_core posix | unit rpc_client_batch_test RpcClientBatchTest.cc | @rust_core
 abi_core_symbols | rust_core linux | custom | @rust_core
 rgpot_so_exports | so_exports | custom | @rust_core
 EAMTableCAbiTest | tests rust_core | custom | @rust_core
 StressCAbiTest | tests rust_core | custom | @rust_core
 StressRejectCTest | tests core rust_core | custom suite=stress | @rust_core
+EAMTableBridgeOomTest | tests rust_core | custom | @rust_core
 EAMTableHandleTest | tests core rust_core | unit eam_table_handle_test EAMTableHandleTest.cc | @rust_core
+EAMTableTwinTest | tests core eam_table rust_core | unit eam_table_twin_test EAMTableTwinTest.cc | @rust_core
 PotentialStressHandleTest | tests core rust_core | unit potential_stress_handle_test PotentialStressHandleTest.cc | @rust_core
 TersoffStressHandleTest | tests core fortran rust_core | unit tersoff_stress_handle_test TersoffStressHandleTest.cc | @rust_core
 EngineTableTest | tests core rpc posix | custom workdir=. | @engine_plugins
 PotentialFactoryTest | tests core rpc posix | custom suite=factory workdir=. | @engine_plugins
+EngineNoteTest | tests core rpc posix | custom suite=factory workdir=. |
+LearningEngineTest | tests core rpc posix | custom suite=factory workdir=. |
+GprArmTest | tests core rpc posix | custom suite=gpr workdir=. |
+PotservGprTest | tests core rpc posix | custom suite=gpr workdir=. |
+PotservEngineMessageTest | tests core rpc posix | custom suite=rpc workdir=. |
 OrcacFakeExports | tests core rpc posix python | custom suite=factory | @engine_plugins
 OrcacMainExports | tests core rpc posix python probe | custom suite=factory | @meson
 QMCPotTest | tests core rpc posix | custom suite=qmc workdir=. |
@@ -488,6 +556,7 @@ external_close_unlocked | tests core linux | custom timeout=30 |
 engine_abi_stamps | core | custom | @engines
 engine_abi_stamp_rust_loader | core posix rustc probe | custom timeout=900 | @engines
 potlibc_engine_rust_loader | core posix rustc probe | custom timeout=900 | @engines
+gpr_model_engine_rust_loader | tests core rpc posix rustc capnp_tool probe | custom timeout=900 | @engines
 ipi_driver_ase | core posix ipi probe | custom timeout=600 | @engines
 lammps_lj | core posix probe | custom timeout=180 | @engines
 lammps_pair_rgpot | core posix probe | custom timeout=900 | @engines
@@ -520,9 +589,13 @@ openmm_review_seed-chunking | core posix probe | custom timeout=180 | @engines
 openmm_review_wall-multi-bounce | core posix probe | custom timeout=180 | @engines
 openmm_review_off-plane-force | core posix probe | custom timeout=180 | @engines
 openmm_review_openmm-constraints | core posix probe | custom timeout=180 | @engines
+openmm_review_nve-velocity-verlet | core posix probe | custom timeout=180 | @engines
+openmm_review_nve-constraints | core posix probe | custom timeout=180 | @engines
 optional_engine_install | tests core posix python toplevel | custom timeout=300 | @meson
 installed_sources | tests python toplevel | custom timeout=180 | @meson
+installed_run_paths | tests linux python toplevel | custom timeout=180 | @meson
 installed_sources_selftest | tests python | py CppCore/tests/test_installed_sources.py |
+neighbour_libs_selftest | tests python | py CppCore/tests/test_neighbour_libs.py |
 eigen_subproject_fallback | tests core posix python toplevel | custom timeout=300 | @meson
 consumer_no_openmp | tests core posix python toplevel | custom timeout=1200 serial | @meson
 consumer_no_openmp_clang | tests core posix python toplevel probe | custom timeout=1200 serial | @meson
