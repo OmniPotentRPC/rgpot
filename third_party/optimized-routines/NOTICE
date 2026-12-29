@@ -15,10 +15,8 @@ Upstream
   `EXP_POLY_ORDER=5`, `TOINT_INTRINSICS=0`, `EXP_POLY_WIDE=0`,
   `EXP_USE_TOINT_NARROW=0`
 
-The adapted sources live in `rgsafemath_scalar.hpp` at the revision in
-`subprojects/rgsafemath.wrap`. The EAM adapter supplies `rgpot::simd::exact_fma`
-for each fused scale step. The script `scripts/vendor/fetch_arm_eam_exp.sh`
-stages the checked header for offline CMake builds.
+The adapted sources live in `third_party/rgsafemath/rgsafemath_scalar.hpp`.
+The EAM adapter supplies `rgpot::simd::exact_fma` for each fused scale step.
 
 Licence
 -------

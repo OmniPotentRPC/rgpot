@@ -15,4 +15,5 @@ include = ["build.rs", "src/**/*.rs", "csrc/**/*", "README.md", "Cargo.toml"]
 cc = "1.4.2"
 
 [dependencies]
-rgsafemath-core = "0.18.0"
+# third_party/rgsafemath holds the C headers of the same version.
+rgsafemath-core = "0.18.2"

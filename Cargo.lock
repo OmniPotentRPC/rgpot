@@ -754,9 +754,9 @@ dependencies = [
 
 [[package]]
 name = "rgsafemath-core"
-version = "0.18.0"
+version = "0.18.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dec80c14275a42b394bb5c8f135499aefdba78794a47f3ec0eb5a65915974c45"
+checksum = "78d1b83baec942aa26751b60e9dee88860677e95023683d91bf5ef7f8935a2eb"
 
 [[package]]
 name = "rustix"

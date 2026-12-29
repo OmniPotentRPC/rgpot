@@ -215,8 +215,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   generator frame's `previous` pointer read by `PyFrame_GetBack`.
   A race whose top frame is in rgpot is still reported.
 - The EAM kernel uses the scalar exponential in rgsafemath. Both build systems
-  install the header with the EAM interface. CMake accepts a local copy through
-  `FETCHCONTENT_SOURCE_DIR_RGPOT_SCALAR` and checks its SHA-256 against the Meson pin.
+  install the header with the EAM interface. The two headers of rgsafemath are in
+  `third_party/rgsafemath`, so a build needs no network for them. A test compares
+  them with their checksums and with the version that `rgpot-pair` asks for.
 - The Rust core test job of CI builds the linkcell library that the EAM table tests load.
   On macOS the C ABI stress test links the C++ library, the layout check reads mangled symbol names, and the EDIP test does not fuse the sum that it compares bit by bit.
 - The Rust coverage job installs the OpenMP library of its clang, which the linkcell build needs.

@@ -19,7 +19,7 @@ morse = static_library(
     'morse',
     'MorsePot.cc',
     'cambridge_morse.c',
-    dependencies: _deps + [_scalar.get_variable('rgsafemath_scalar_dep')],
+    dependencies: _deps + [_scalar_dep],
     cpp_args: _args + _vector_loops,
     c_args: _fp_contract_off_c + _c99_args,
     include_directories: ['../../', '.'],

@@ -1281,15 +1281,16 @@ else
 endif
 
 if not get_option('with_rpc_client_only')
-    # EAM is also compiled by standalone tests that do not link librgpot.
-    _scalar = subproject(
-        'rgsafemath',
-        default_options: ['scalar_only=true', 'build_tests=false'],
-    )
-    _incdirs += [_scalar.get_variable('rgsafemath_scalar_inc')]
+    # The scalar headers of rgsafemath, at the commit third_party/rgsafemath/PIN
+    # names. EAM is also compiled by standalone tests that do not link librgpot.
+    _scalar_inc = include_directories('third_party/rgsafemath')
+    _scalar_dep = declare_dependency(include_directories: _scalar_inc)
+    _incdirs += [_scalar_inc]
     if not meson.is_subproject()
-        install_headers(_scalar.get_variable('rgsafemath_scalar_header'))
-        install_headers(_scalar.get_variable('rgsafemath_exp_header'))
+        install_headers(
+            'third_party/rgsafemath/rgsafemath_scalar.hpp',
+            'third_party/rgsafemath/rgsafemath_exp.h',
+        )
     endif
 endif
 
