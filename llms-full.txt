@@ -31676,9 +31676,10 @@ potserv <port> <PotentialType> [--jobs <N>]
 ```
 
 - Inputs :: `port`, the TCP port to listen on, and `PotentialType`, the backend
-  name. Use `0` to let the operating system assign a free port. Read the
-  port number from the startup line before connecting. The server owns
-  that port as long as it is listening.
+  name.
+  Use `0` to let the operating system assign a free port.
+  Read the port number from the startup line before connecting.
+  The server owns that port as long as it is listening.
   `LJ`, `LJCluster`, `Morse`, `SWSi`, `ZBL`, `Buckingham`, `Eckart`,
   `MullerBrown`, `ModifiedMullerBrown`, `LEPS-HH2`, `LEPS-HCl2`, `LEPS-FH2`,
   `DoubleWell`, `CoupledProtonWell`, `Composite`, `D2`, `D2Cpmd`,
@@ -32222,8 +32223,9 @@ That moves the last bits.
 Pass a Boolean option as `-DNAME=ON` or `-DNAME=OFF` to `cmake`.
 
 For an offline build, run `scripts/vendor/fetch_arm_eam_exp.sh DIR` on a
-connected machine. Copy the directory and set
-`FETCHCONTENT_SOURCE_DIR_RGPOT_SCALAR` to its path. EAM includes
+connected machine.
+Copy the directory and set `FETCHCONTENT_SOURCE_DIR_RGPOT_SCALAR` to its path.
+EAM includes
 `rgsafemath_scalar.hpp` and Cambridge Morse includes `rgsafemath_exp.h`.
 CMake checks both files against the SHA-256 digests in the Meson pin.
 

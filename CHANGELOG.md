@@ -230,6 +230,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `prepare` job checks the commits of a pull request again. It started inside one of the two copies of the older history and reported the subjects of the other.
 - Use the server from the build tree for the RPC batch test and check process state and socket inheritance on systems without a mounted `/proc`.
 
+- The Meson and CMake test jobs and the job that runs the tests under `OMP_THREAD_LIMIT` may take 45 minutes instead of 30. On a slow machine they were stopped although no test had failed.
+
 ### Changed
 
 - Cambridge Morse and the Rust pair functions use the rgsafemath exponential. The host math library no longer determines the Morse energy or the number of calls in a quench.
