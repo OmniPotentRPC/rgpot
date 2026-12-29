@@ -46080,7 +46080,12 @@ towncrier marker.
 
 ## Unreleased
 
+Refreshed the weekly public adoption statistics.
+
 The test of the CH5 2008 jets compares them with the compiled surface again. Its stored forces and Hessian products come from a library whose forces have the unit of its energy.
+
+The Meson and CMake test jobs and the job that runs the tests under `OMP_THREAD_LIMIT` may take 45 minutes instead of 30.
+On a slow machine they were stopped although no test had failed.
 
 On CPython 3.14 the ThreadSanitizer pytest job suppresses a data race
 whose top frame is `clear_gen_frame`, the interpreter write of a
@@ -46108,6 +46113,10 @@ A release puts the Linux wheels on PyPI as soon as they pass. The macOS wheels a
 The Rust coverage job installs the OpenMP library of its clang, which the linkcell build needs.
 
 The Tersoff test that compares thread settings runs once in the parallel test jobs, where five repeats took much of the test timeout under ThreadSanitizer.
+
+The Meson test `RpcClientBatchTest` runs on macOS.
+It looked for `potserv` through `/proc/self/exe`, which only Linux has.
+The tests of ORCA and of the dxtb engine no longer need `/proc` either.
 
 Three test files read the tutorial, the workflows and the type stub from the checkout, so they also pass in the wheel jobs.
 Each pull request that starts the Python jobs now runs the Python tests once from a copy of the folder that the wheel jobs use.
@@ -46155,9 +46164,9 @@ Machine-readable snapshot (including longitudinal history):
 
 | Channel | Package / Artifact | Latest | Total Downloads | Recent / Notes |
 |---------|--------------------|--------|-----------------|----------------|
-| [crates.io](https://crates.io/crates/rgpot-core) | `rgpot-core` | `3.8.0` | 19,657 | 16,936 (90d), 24 versions |
-| [PyPI](https://pypi.org/project/rgpot/) | `rgpot` | `3.7.1` | 7,036 | 1,560 (30d), 21 releases |
-| [GitHub Releases](https://github.com/OmniPotentRPC/rgpot/releases) | `Release assets & installers` | `v3.7.1` | 0 | 29 tagged releases |
+| [crates.io](https://crates.io/crates/rgpot-core) | `rgpot-core` | `4.0.0` | 23,918 | 21,198 (90d), 25 versions |
+| [PyPI](https://pypi.org/project/rgpot/) | `rgpot` | `3.7.1` | 7,315 | 1,620 (30d), 21 releases |
+| [GitHub Releases](https://github.com/OmniPotentRPC/rgpot/releases) | `Release assets & installers` | `v4.0.0` | 0 | 30 tagged releases |
 
 ## Documentation Traffic
 
@@ -46171,7 +46180,7 @@ View the live read-only public dashboard:
 This page and
 `docs/source/_static/stats.json` are regenerated automatically each week by `.github/workflows/update_stats.yml`
 using `TurtleTech-ehf/meerkat`.
-Last updated: *2026-12-21T14:48:56Z*.
+Last updated: *2026-12-28T16:06:45Z*.
 
 ---
 

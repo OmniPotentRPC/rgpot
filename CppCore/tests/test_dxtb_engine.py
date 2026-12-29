@@ -6,12 +6,14 @@ from __future__ import annotations
 import ast
 import ctypes
 import errno
+import inspect
 import json
 import os
 from pathlib import Path
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import threading
@@ -1229,14 +1231,15 @@ def test_unknown_method_is_refused_at_creation():
         Engine(os.environ["RGPOT_ENGINE_DXTB"], "dxtb", "gfn0")
 
 
-def socket_descriptors(pid_path="/proc/self/fd"):
+def socket_descriptors():
+    """The open descriptors that are sockets. Linux and macOS have /dev/fd."""
     found = []
-    for entry in sorted(os.listdir(pid_path), key=int):
+    for entry in sorted(os.listdir("/dev/fd"), key=int):
         try:
-            target = os.readlink(os.path.join(pid_path, entry))
+            mode = os.fstat(int(entry)).st_mode
         except OSError:
             continue
-        if target.startswith("socket:"):
+        if stat.S_ISSOCK(mode):
             found.append(entry)
     return found
 
@@ -1249,15 +1252,16 @@ def test_worker_sockets_do_not_leak_into_other_children():
             [
                 sys.executable,
                 "-c",
-                "import os; print(*[os.readlink('/proc/self/fd/' + e) for e in "
-                "os.listdir('/proc/self/fd') if os.path.exists('/proc/self/fd/' + e)])",
+                "import os, stat\n"
+                + inspect.getsource(socket_descriptors)
+                + "print(socket_descriptors())",
             ],
             close_fds=False,
             capture_output=True,
             text=True,
             check=True,
         )
-        assert "socket:" not in listing.stdout
+        assert listing.stdout.strip() == "[]"
     finally:
         engine.close()
 
@@ -1265,6 +1269,7 @@ def test_worker_sockets_do_not_leak_into_other_children():
 STDIO_CLOSED = r'''
 import ctypes
 import os
+import stat
 import sys
 
 import numpy as np
@@ -1297,7 +1302,7 @@ result = open(result_path, "w")
 os.close(0)
 os.close(1)
 handle = lib.rgpot_engine_create(storage, len(params), error, len(error))
-held = os.readlink("/proc/self/fd/0") if handle else ""
+held = bool(handle) and stat.S_ISSOCK(os.fstat(0).st_mode)
 status = -1
 if handle:
     status = lib.rgpot_engine_force(
@@ -1346,7 +1351,7 @@ def test_worker_starts_when_stdin_and_stdout_are_closed(tmp_path):
     created, error, held, status, energy = ast.literal_eval(result_path.read_text())
     assert created, error
     # Descriptors 0 and 1 were free, so the engine's own socket took them.
-    assert held.startswith("socket:")
+    assert held
     assert status == 0
     ref_energy, _ = direct_force(
         [1, 1], [[0.0, 0.0, -0.37], [0.0, 0.0, 0.37]], "gfn1", charge=0.0, uhf=0
