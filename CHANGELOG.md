@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- towncrier release notes start -->
 
-## [4.1.0] - 2026-12-27
+## [4.1.0] - 2026-12-29
 
 [4.1.0]: https://github.com/OmniPotentRPC/rgpot/tree/v4.1.0
 
@@ -206,6 +206,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The reduced Python build keeps Meson below 1.13, and the schema ledger stops a pinned-schema fetch that does not finish.
   The free-threaded test suite looks up SciPy's BLAS and LAPACK routines before its parallel threads start.
 - `PotservLargeTest` asks `potserv` for a Hessian-vector product of one million atoms, which passes only when the server reads each list of the request once.
+
+- A release puts the Linux wheels on PyPI as soon as they pass. The macOS wheels and the source package follow when a Mac has built them, so a missing Mac no longer stops the whole upload.
+- On CPython 3.14 the ThreadSanitizer pytest job suppresses a data race
+  whose top frame is `clear_gen_frame`, the interpreter write of a
+  generator frame's `previous` pointer read by `PyFrame_GetBack`.
+  A race whose top frame is in rgpot is still reported.
+- The EAM kernel uses the scalar exponential in rgsafemath. Both build systems
+  install the header with the EAM interface. CMake accepts a local copy through
+  `FETCHCONTENT_SOURCE_DIR_RGPOT_SCALAR` and checks its SHA-256 against the Meson pin.
+- The Rust core test job of CI builds the linkcell library that the EAM table tests load.
+  On macOS the C ABI stress test links the C++ library, the layout check reads mangled symbol names, and the EDIP test does not fuse the sum that it compares bit by bit.
+- The Rust coverage job installs the OpenMP library of its clang, which the linkcell build needs.
+- The Tersoff test that compares thread settings runs once in the parallel test jobs, where five repeats took much of the test timeout under ThreadSanitizer.
+- The dual annealing test of the LJ7 tutorial skips under ThreadSanitizer, where it needs about as long as the test timeout allows.
+- The macOS wheel job of CI counts the Fortran kernels again. They are private symbols of librgpot now, and the job listed only the public ones.
+- The test of the CH5 2008 jets compares them with the compiled surface again. Its stored forces and Hessian products come from a library whose forces have the unit of its energy.
+- Three test files read the tutorial, the workflows and the type stub from the checkout, so they also pass in the wheel jobs.
+  Each pull request that starts the Python jobs now runs the Python tests once from a copy of the folder that the wheel jobs use.
 
 ### Changed
 
@@ -463,6 +481,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A unit that the server cannot convert now fails the request.
 - macOS builds keep the Fortran kernels' C entry points inside librgpot. Those names stay available to the C++ potentials and are not part of the shared library's export set, matching the Linux library.
 
+- The LJ7 ground-state tutorial and `tests/ase_vs_anneal.py` relax the
+  disordered start with ASE's `LBFGSLineSearch`.
+  Plain `LBFGS` has no line search, and from this start the rounding of the
+  machine decided where it ended.
+  The minimum at -12.3029 that the tutorial named had lost an atom.
+  `LBFGSLineSearch` ends at -15.5331 on every OpenBLAS kernel tried.
+  The tests check energies, forces and that the cluster is whole, and no
+  longer the number of steps.
+- With port zero, `potserv` reports the TCP port it has bound. Concurrent clients can start independent servers without racing to reserve a port.
 
 ## [4.0.0] - 2026-12-26
 
