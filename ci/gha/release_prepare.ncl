@@ -67,12 +67,13 @@ in
           "if" = "github.event_name == 'workflow_dispatch'",
           run = "potctl ci cog-bump-dry-run --bump ${{ inputs.bump }}",
         },
-        # Newest landed subject with no type separator. The revision is
-        # exclusive. A pull-request base range and a latest-tag range both
-        # include that subject, and skipping multi-parent commits does not.
+        # The merge that has every landed subject with no type separator
+        # behind it, both copies of the history before it included. A
+        # pull-request base range and a latest-tag range include those
+        # subjects, and skipping multi-parent commits does not drop them.
         {
           name = "Cog check (commits after the baseline)",
-          run = "potctl ci cog-check --from 6cb910afc9f9f37f43688f9b66b3e489a21ff43c",
+          run = "potctl ci cog-check --from 5185e13da3a0fa531ed1322ac66b156a8fd122dc",
         },
       ],
     },
