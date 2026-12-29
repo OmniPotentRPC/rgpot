@@ -829,6 +829,11 @@ public:
 /// Builds a potential, as often as calls that run together need one.
 using MakePotential = std::function<std::unique_ptr<rgpot::PotentialBase>()>;
 
+void reportListening(unsigned port, const std::string &type) {
+  std::cout << "Server running on port " << port << " with " << type
+            << " potential." << std::endl;
+}
+
 #ifndef _WIN32
 /// One client's view of the instances that serve the calls of every client.
 class PooledPotImpl final : public Potential::Server {
@@ -891,10 +896,9 @@ private:
   std::thread acceptor([&] {
     KJ_IF_MAYBE(error, kj::runCatchingExceptions([&] {
       rgpot::rpc::acceptFor(
-          threads, "localhost", static_cast<unsigned>(port), [&] {
-            std::cout << "Computing at most " << atOnce << " calls at once.\n"
-                      << "Server running on port " << port << " with "
-                      << pot_type << " potential." << std::endl;
+          threads, "localhost", static_cast<unsigned>(port), [&](unsigned bound) {
+            std::cout << "Computing at most " << atOnce << " calls at once.\n";
+            reportListening(bound, pot_type);
           });
     })) {
       home.fail(kj::mv(*error));
@@ -920,8 +924,7 @@ private:
                       .parseAddress("localhost", static_cast<unsigned>(port))
                       .wait(io.waitScope)
                       ->listen();
-  std::cout << "Server running on port " << port << " with " << pot_type
-            << " potential." << std::endl;
+  reportListening(listener->getPort(), pot_type);
   server.listen(*listener).wait(io.waitScope);
   KJ_UNREACHABLE;
 }

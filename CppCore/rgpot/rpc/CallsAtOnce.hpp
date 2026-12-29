@@ -445,16 +445,16 @@ private:
 };
 
 /// Accepts connections on @p host and @p port for @p threads, and does not
-/// return. @p listening is called once the port is bound. Throws only before
-/// that.
+/// return. @p listening receives the bound port, including when @p port is
+/// zero. The function throws only before it starts accepting connections.
 [[noreturn]] inline void acceptFor(ConnectionThreads &threads, const char *host,
                                    unsigned port,
-                                   const std::function<void()> &listening) {
+                                   const std::function<void(unsigned)> &listening) {
   auto io = kj::setupAsyncIo();
   auto address =
       io.provider->getNetwork().parseAddress(host, port).wait(io.waitScope);
   auto listener = address->listen();
-  listening();
+  listening(listener->getPort());
   for (;;) {
     try {
       auto connection = listener->accept().wait(io.waitScope);

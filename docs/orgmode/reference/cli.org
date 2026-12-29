@@ -28,7 +28,9 @@ potserv <port> <PotentialType> [--jobs <N>]
 #+end_src
 
 - Inputs :: =port=, the TCP port to listen on, and =PotentialType=, the backend
-  name.
+  name. Use =0= to let the operating system assign a free port. Read the
+  port number from the startup line before connecting. The server owns
+  that port as long as it is listening.
   =LJ=, =LJCluster=, =Morse=, =SWSi=, =ZBL=, =Buckingham=, =Eckart=,
   =MullerBrown=, =ModifiedMullerBrown=, =LEPS-HH2=, =LEPS-HCl2=, =LEPS-FH2=,
   =DoubleWell=, =CoupledProtonWell=, =Composite=, =D2=, =D2Cpmd=,

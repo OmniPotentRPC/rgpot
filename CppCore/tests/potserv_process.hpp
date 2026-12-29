@@ -5,16 +5,17 @@
 // The potserv of this build as a child process. RGPOT_POTSERV names it, and
 // without that variable it is the one beside the test. POSIX only.
 
+#include <charconv>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <thread>
 #include <vector>
 
 #include <netdb.h>
-#include <netinet/in.h>
 #include <signal.h>
 #include <sys/select.h>
 #include <sys/socket.h>
@@ -28,7 +29,7 @@ namespace rgpot::tests {
 /// `potserv <port> TYPE OPTIONS`, which ends with the object.
 ///
 /// The constructor returns once the server accepts connections or has ended.
-/// It takes a free port unless the caller names one.
+/// The server binds its own port before it announces it to the client.
 class PotservProcess {
 public:
   explicit PotservProcess(const std::string &type,
@@ -36,9 +37,7 @@ public:
                           int port_to_use = 0) {
     const std::filesystem::path program = path();
     REQUIRE(std::filesystem::is_regular_file(program));
-    m_port = port_to_use > 0 ? port_to_use : freePort();
-    REQUIRE(m_port > 0);
-    const std::string port = std::to_string(m_port);
+    const std::string port = std::to_string(port_to_use);
     // The loader reports a program by the name it was started with, and
     // potserv looks for liblinkcell in the directory of that name.
     std::vector<const char *> arguments{program.c_str(), port.c_str(),
@@ -60,8 +59,7 @@ public:
     }
     ::close(ends[1]);
     m_pipe = ends[0];
-    awaitStart("Server running on port " + port + " with " + type +
-               " potential.");
+    awaitStart(type, port_to_use);
   }
 
   ~PotservProcess() {
@@ -100,25 +98,29 @@ private:
            "potserv";
   }
 
-  static int freePort() {
-    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
-    if (fd < 0) {
-      return -1;
+  // The pipe can split the startup line at any byte. Require the complete
+  // suffix and, for an explicit port, the exact number the caller requested.
+  bool reportedPort(std::string_view suffix, int requested) {
+    constexpr std::string_view prefix = "Server running on port ";
+    const auto line = m_output.rfind(prefix);
+    if (line == std::string::npos) {
+      return false;
     }
-    sockaddr_in addr{};
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    socklen_t len = sizeof(addr);
-    const bool bound =
-        ::bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) == 0 &&
-        ::getsockname(fd, reinterpret_cast<sockaddr *>(&addr), &len) == 0;
-    ::close(fd);
-    return bound ? ntohs(addr.sin_port) : -1;
+    const char *begin = m_output.data() + line + prefix.size();
+    const char *end = m_output.data() + m_output.size();
+    unsigned port = 0;
+    const auto [last, error] = std::from_chars(begin, end, port);
+    if (error != std::errc{} || port == 0 || port > 65535 ||
+        (requested != 0 && port != static_cast<unsigned>(requested)) ||
+        !std::string_view(last, end - last).starts_with(suffix)) {
+      return false;
+    }
+    m_port = static_cast<int>(port);
+    return true;
   }
 
-  /// Waits for @p line, which the server prints once its port is bound, and
-  /// for a connection to it.
-  void awaitStart(const std::string &line) {
+  void awaitStart(const std::string &type, int requested) {
+    const std::string suffix = " with " + type + " potential.";
     const auto deadline =
         std::chrono::steady_clock::now() + std::chrono::seconds(60);
     while (std::chrono::steady_clock::now() < deadline) {
@@ -127,7 +129,7 @@ private:
       if (over) {
         return;
       }
-      if (m_output.find(line) != std::string::npos && accepts()) {
+      if (reportedPort(suffix, requested) && accepts()) {
         m_running = true;
         return;
       }
