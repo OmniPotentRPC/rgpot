@@ -62,7 +62,7 @@ Construction
 
 Constructor opens the DB at the given path.
 
-Initializes the RocksDB options, specifically setting ``create_if_missing``. It attempts to open the database at the specified path. If the open fails, an error is printed to stderr and the internal database pointer remains null. If successful, the ``:ref:`own_db_ <doxid-classrgpot_1_1cache_1_1_potential_cache_1ab44fbbd70f248a58f6eb0f3f205de089>``` flag is set to true.
+Initializes the RocksDB options, specifically setting ``create_if_missing``. It attempts to open the database at the specified path. If the open fails, an error is printed to stderr and the internal database pointer remains null. If successful, the ``own_db_`` flag is set to true.
 
 
 

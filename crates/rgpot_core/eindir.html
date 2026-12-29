@@ -2,54 +2,39 @@
 <html lang="en" data-accent-color="teal" data-content_root="../../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>mod eindir - rgpot</title><link rel="shortcut icon" href="../../_static/favicon.svg"/><link rel="index" title="Index" href="../../genindex.html" /><link rel="search" title="Search" href="../../search.html" /><link rel="next" title="mod fused" href="fused.html" /><link rel="prev" title="mod zhou" href="eam_table/zhou.html" />
-      <script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>mod eindir - rgpot 3.9.0 documentation</title><link rel="shortcut icon" href="../../_static/favicon.svg"/><link rel="index" title="Index" href="../../genindex.html" /><link rel="search" title="Search" href="../../search.html" /><link rel="next" title="mod fused" href="fused.html" /><link rel="prev" title="mod zhou" href="eam_table/zhou.html" />
+      <link rel="canonical" href="https://rgpot.rgoswami.me/crates/rgpot_core/eindir.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=e1a1ceaf" />
-    <link rel="stylesheet" type="text/css" href="../../_static/shibuya.css?v=2ceb65ce" />
-    <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
-    <link rel="stylesheet" type="text/css" href="../../_static/meerkat-site.css?v=5295e955" />
-    <link rel="stylesheet" type="text/css" href="../../_static/meerkat-services.css?v=572dd5fb" />
+    <link rel="stylesheet" type="text/css" href="../../_static/shibuya.css?v=44020203" />
     <link rel="stylesheet" type="text/css" href="../../_static/doxyrest-pygments.css?v=ff3f4257" />
-    <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
-    <link rel="stylesheet" type="text/css" href="../../_static/fonts/atkinson-hyperlegible-next@5.3.1/index.css?v=2b35a5a9" />
-    <link rel="stylesheet" type="text/css" href="../../_static/fonts/atkinson-hyperlegible-next@5.3.1/wght-italic.css?v=9c735437" />
-    <link rel="stylesheet" type="text/css" href="../../_static/fonts/jetbrains-mono@5.3.1/index.css?v=8158df02" />
+    <link rel="stylesheet" type="text/css" href="../../_static/doxyrest-shibuya.css" />
     <link media="print" rel="stylesheet" type="text/css" href="../../_static/print.css?v=20ff2c19" />
     <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=23824103" />
-    <style>
-  :root {
-    --sy-f-text: "Atkinson Hyperlegible Next Variable", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-    --sy-f-heading: var(--sy-f-text);
-    --sy-f-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  }
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
 </style>
-    
+    <meta property="og:type" content="website"/>
+  <meta property="og:url" content="https://rgpot.rgoswami.me/crates/rgpot_core/eindir.html"/>
+  <meta property="og:title" content="mod eindir"/>
+    <meta name="twitter:card" content="summary"/>
   <!-- Sized PNG icons, apple touch icon, and manifest. html_favicon is favicon.svg. -->
 <link rel="icon" type="image/png" sizes="16x16" href="../../_static/favicons/favicon-16x16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../../_static/favicons/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../../_static/favicons/android-chrome-192x192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="../../_static/favicons/android-chrome-512x512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../../_static/favicons/apple-touch-icon.png">
-<link rel="manifest" href="../../_static/favicons/site.webmanifest"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="description" content="rgpot as a strict superset of eindir: first-member struct embedding." />
-<link rel="canonical" href="https://rgpot.rgoswami.me/crates/rgpot_core/eindir.html" />
-<meta property="og:url" content="https://rgpot.rgoswami.me/crates/rgpot_core/eindir.html" />
-<meta property="og:title" content="mod eindir" />
-<meta name="twitter:title" content="mod eindir" />
-<meta property="og:description" content="rgpot as a strict superset of eindir: first-member struct embedding." />
-<meta name="twitter:description" content="rgpot as a strict superset of eindir: first-member struct embedding." />
-<meta property="og:type" content="website" />
-<meta property="og:site_name" content="rgpot" />
-<meta name="twitter:card" content="summary" />
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://rgpot.rgoswami.me/#software","name":"rgpot","version":"4.0.0","description":"rgpot is a potential-energy library and Cap'n Proto RPC server for atomistic simulation codes.","url":"https://rgpot.rgoswami.me/","codeRepository":"https://github.com/OmniPotentRPC/rgpot","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://crates.io/crates/rgpot-core","https://pypi.org/project/rgpot/","https://github.com/OmniPotentRPC/rgpot"]},{"@type":"WebPage","@id":"https://rgpot.rgoswami.me/crates/rgpot_core/eindir.html#webpage","name":"mod eindir","description":"rgpot as a strict superset of eindir: first-member struct embedding.","url":"https://rgpot.rgoswami.me/crates/rgpot_core/eindir.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://rgpot.rgoswami.me/#website","name":"rgpot","url":"https://rgpot.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://rgpot.rgoswami.me/crates/rgpot_core/eindir.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://rgpot.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Crates","item":"https://rgpot.rgoswami.me/crates.html"},{"@type":"ListItem","position":3,"name":"Rgpot core","item":"https://rgpot.rgoswami.me/crates/rgpot_core.html"},{"@type":"ListItem","position":4,"name":"mod eindir","item":"https://rgpot.rgoswami.me/crates/rgpot_core/eindir.html"}]}]}</script>
-<script defer src="https://antics-api.turtletech.us/antics.js" data-token="e1dd6884b0249e42f0db087e1510fe0e" data-errors="true"></script>
-<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
-<script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
-<link rel="apple-touch-icon" href="../../_static/favicons/apple-touch-icon.png" />
-<link rel="manifest" href="../../_static/favicons/site.webmanifest" />
-</head>
+<link rel="manifest" href="../../_static/favicons/site.webmanifest">
+<!-- Antics analytics -->
+<script defer src="https://antics-api.turtletech.us/antics.js"></script>
+<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href})});</script></head>
 <body><div class="sy-head">
   <div class="sy-head-blur"></div>
   <div class="sy-head-inner sy-container mx-auto">
@@ -59,56 +44,44 @@
       <strong>rgpot</strong>
     </a>
     <div class="sy-head-nav" id="head-nav">
-      <nav class="sy-head-links"><ul><li class="link"><a href="../../tutorials/quickstart.html">Tutorials</a></li><li class="link"><a href="../../howto/pip-python.html">How-to</a></li><li class="link"><a href="../../reference/architecture.html">Reference</a></li><li class="link"><a href="../../explanation/index.html">Explanation</a></li>
-      <li class="link"><button class="js-menu" type="button" id="nav-trigger-5" aria-controls="nav-children-5">
+      <nav class="sy-head-links"><ul>
+      <li class="link"><button class="js-menu" type="button" id="nav-trigger-1" aria-controls="nav-children-1">
             <span>Ecosystem</span>
             <i class="i-lucide chevron-down"></i>
           </button>
-        <ul id="nav-children-5" aria-labelledby="nav-trigger-5"><li><a href="https://research.rgoswami.me/software/">
-                <span>Research Portal</span>
-                <small>Research software catalog</small>
-              </a></li><li><a href="https://scimap.rgoswami.me/">
-                <span>SciMap</span>
-                <small>Research software and its dependencies</small>
-              </a></li><li><a href="https://eondocs.org/">
+        <ul id="nav-children-1" aria-labelledby="nav-trigger-1"><li><a href="https://eondocs.org">
                 <span>eOn</span>
-                <small>Saddle searches on potential energy surfaces</small>
-              </a></li><li><a href="https://gpridge.rgoswami.me/">
-                <span>GPRidge</span>
-                <small>Gaussian-process minimum-energy paths and saddles</small>
-              </a></li><li><a href="https://rgconf.rgoswami.me/">
-                <span>rgconf</span>
-                <small>Cap'n Proto configuration schema, 8-layer resolver, and RFC 9162 provenance</small>
-              </a></li><li><a href="https://rgdesc.rgoswami.me/">
-                <span>rgdesc</span>
-                <small>Differentiable atomistic structural descriptors and pullback geometry</small>
-              </a></li><li><a href="https://rgmin.rgoswami.me/">
+                <small>Saddle point finding on potential energy surfaces</small>
+              </a></li><li><a href="https://rgpot.rgoswami.me">
+                <span>rgpot</span>
+                <small>Potential-energy library and Cap'n Proto RPC server</small>
+              </a></li><li><a href="https://omnipotentrpc.github.io/rgmin">
                 <span>rgmin</span>
-                <small>Local first-order minimization over eindir objectives</small>
-              </a></li><li><a href="https://rgsaddle.rgoswami.me/">
+                <small>Local minimization over eindir objectives</small>
+              </a></li><li><a href="https://omnipotentrpc.github.io/rgsaddle">
                 <span>rgsaddle</span>
-                <small>Saddle-point band, minimum-mode, and IRC sessions over rgmin</small>
-              </a></li><li><a href="https://cpmdc.rgoswami.me/">
+                <small>Band and minimum-mode saddle mechanics over rgmin</small>
+              </a></li><li><a href="https://cpmdc.rgoswami.me">
                 <span>cpmdc</span>
-                <small>Stable C ABI and Cap'n Proto interface for embedding OpenCPMD</small>
-              </a></li><li><a href="https://rgsafemath.rgoswami.me/">
-                <span>rgsafemath</span>
-                <small>Safe numeric helpers for scientific code</small>
-              </a></li><li><a href="https://docs.dseams.info/">
-                <span>d-SEAMS</span>
-                <small>Molecular structure analysis</small>
-              </a></li><li><a href="https://rgpycrumbs.rgoswami.me/">
+                <small>C ABI layer for embedding OpenCPMD</small>
+              </a></li><li><a href="https://rgpycrumbs.rgoswami.me">
                 <span>rgpycrumbs</span>
-                <small>Small Python helpers for scientific workflows</small>
-              </a></li><li><a href="https://chemparseplot.rgoswami.me/">
-                <span>chemparseplot</span>
-                <small>Parse and plot computational chemistry output</small>
-              </a></li><li><a href="https://anneal.rgoswami.me/">
-                <span>anneal</span>
-                <small>Simulated annealing utilities</small>
-              </a></li><li><a href="https://rsx.rgoswami.me/">
-                <span>rsx-rs</span>
-                <small>Streaming RAD-seq sex determination toolkit</small>
+                <small>Pure-Python computational library and CLI for chemical physics</small>
+              </a></li><li><a href="https://lode-org.github.io/minimage">
+                <span>minimage</span>
+                <small>Minimum-image convention on a general parallelepiped</small>
+              </a></li><li><a href="https://docs.rs/linkcell">
+                <span>linkcell</span>
+                <small>Periodic linked-cell k-nearest neighbour search</small>
+              </a></li><li><a href="https://lode-org.github.io/readcon-core">
+                <span>readcon</span>
+                <small>Reference implementation of versioned CON checkpoints</small>
+              </a></li><li><a href="https://lode-org.github.io/readcon-db">
+                <span>readcon-db</span>
+                <small>Mmap-backed CON campaign corpus store</small>
+              </a></li><li><a href="https://github.com/lode-org/readcon-ops">
+                <span>readcon-ops</span>
+                <small>Comparisons and rigid alignment of coordinate frames</small>
               </a></li></ul>
       </li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../../search.html" method="get">
@@ -270,18 +243,37 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../api/page_bug.html">Bug List</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../api/page_deprecated.html">Deprecated List</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../api/global.html">Global Namespace</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../api/namespace_OpenMM.html">namespace OpenMM</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_cache.html">namespace cache</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_cp2k.html">namespace cp2k</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_detail.html">namespace detail</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_detail-2.html">namespace detail</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_engine.html">namespace engine</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/namespace_eonc.html">namespace eonc</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_forcefields.html">namespace forcefields</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_forcefields.html">namespace forcefields</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_forcefields-2.html">namespace forcefields</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_forcefields-3.html">namespace forcefields</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_forcefields_unit_system.html">namespace forcefields::unit_system</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_forcefields_zhu_philpott_parameters.html">namespace forcefields::zhu_philpott_parameters</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/struct_forcefields_Molecule.html">struct forcefields::Molecule</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_forcefields_Ccl.html">class forcefields::Ccl</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_forcefields_PotentialBase.html">class forcefields::PotentialBase</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_forcefields_SpceCcl.html">class forcefields::SpceCcl</a></li>
@@ -289,11 +281,143 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_forcefields_ZhuPhilpott.html">template class forcefields::ZhuPhilpott</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_fortranpots.html">namespace fortranpots</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_lr.html">namespace lr</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_lr-2.html">namespace lr</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_lr-3.html">namespace lr</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_lr-4.html">namespace lr</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_lr-5.html">namespace lr</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_lr-6.html">namespace lr</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_lr-7.html">namespace lr</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_nlist.html">namespace nlist</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_nlist-2.html">namespace nlist</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../api/enum_nlist_Hit.html">enum nlist::Hit</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_nlist-3.html">namespace nlist</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_nlist-4.html">namespace nlist</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_nlist-5.html">namespace nlist</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../api/enum_nlist_ScaledInverse.html">enum nlist::ScaledInverse</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_orca.html">namespace orca</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_plugin.html">namespace plugin</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_plugin-2.html">namespace plugin</a><ul class="simple">
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/namespace_pocketfft.html">namespace pocketfft</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_pocketfft_detail.html">namespace pocketfft::detail</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot.html">namespace rgpot</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-2.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-3.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-4.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-5.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-6.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-7.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-8.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-9.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-10.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-11.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-12.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-13.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-14.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-15.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-16.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-17.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-18.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-19.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-20.html">namespace rgpot</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../api/enum_rgpot_WaitKind.html">enum rgpot::WaitKind</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-21.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-22.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-23.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-24.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-25.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-26.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-27.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-28.html">namespace rgpot</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_abi.html">namespace rgpot::abi</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_ad.html">namespace rgpot::ad</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_aoti_execstack.html">namespace rgpot::aoti_execstack</a></li>
@@ -311,7 +435,6 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_lr.html">namespace rgpot::lr</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_md.html">namespace rgpot::md</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_nlist.html">namespace rgpot::nlist</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_npz.html">namespace rgpot::npz</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_orca.html">namespace rgpot::orca</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_pair_hessian.html">namespace rgpot::pair_hessian</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_plugin.html">namespace rgpot::plugin</a></li>
@@ -322,16 +445,11 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_types.html">namespace rgpot::types</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_uma.html">namespace rgpot::uma</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_units.html">namespace rgpot::units</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_zip.html">namespace rgpot::zip</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../api/namespace_rgpot_vesin_compat.html">namespace rgpot::vesin_compat</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/enum_rgpot_D3Damping.html">enum rgpot::D3Damping</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/enum_rgpot_EAMTableFormat.html">enum rgpot::EAMTableFormat</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/enum_rgpot_FusedSource.html">enum rgpot::FusedSource</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/enum_rgpot_GFNMethod.html">enum rgpot::GFNMethod</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/enum_rgpot_GPRErrorCode.html">enum rgpot::GPRErrorCode</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/enum_rgpot_GPRFitObjective.html">enum rgpot::GPRFitObjective</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/enum_rgpot_GPRPosteriorSolver.html">enum rgpot::GPRPosteriorSolver</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/enum_rgpot_GPRPriorMean.html">enum rgpot::GPRPriorMean</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/enum_rgpot_GPRProcess.html">enum rgpot::GPRProcess</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/enum_rgpot_HessianScheme.html">enum rgpot::HessianScheme</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/enum_rgpot_HvpScheme.html">enum rgpot::HvpScheme</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/enum_rgpot_LepsCollinearPreset.html">enum rgpot::LepsCollinearPreset</a></li>
@@ -365,9 +483,6 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_FusedFingerprint.html">struct rgpot::FusedFingerprint</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_FusedKey.html">struct rgpot::FusedKey</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_FusedSettingsSpec.html">struct rgpot::FusedSettingsSpec</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_GPRConfig.html">struct rgpot::GPRConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_GPRModelReport.html">struct rgpot::GPRModelReport</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_GPRTrainingSet.html">struct rgpot::GPRTrainingSet</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_HalfList.html">struct rgpot::HalfList</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_HvpCentre.html">struct rgpot::HvpCentre</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_HvpCounts.html">struct rgpot::HvpCounts</a></li>
@@ -407,7 +522,6 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_TeamFrom.html">struct rgpot::TeamFrom</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_UmaCheckpointProvenance.html">struct rgpot::UmaCheckpointProvenance</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_UmaConfig.html">struct rgpot::UmaConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_UmaContract.html">struct rgpot::UmaContract</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_WaterConfig.html">struct rgpot::WaterConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_XTBConfig.html">struct rgpot::XTBConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/struct_rgpot_XTBDlopenConfig.html">struct rgpot::XTBDlopenConfig</a></li>
@@ -442,8 +556,6 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_EnginePot.html">class rgpot::EnginePot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_ExprPot.html">class rgpot::ExprPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_FusedCache.html">template class rgpot::FusedCache</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_GPRError.html">class rgpot::GPRError</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_GPRPot.html">class rgpot::GPRPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_GradientJet.html">class rgpot::GradientJet</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_GromacsPot.html">class rgpot::GromacsPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_HessianVectorCache.html">class rgpot::HessianVectorCache</a></li>
@@ -489,14 +601,76 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_TeamCap.html">class rgpot::TeamCap</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_TeamThreshold.html">class rgpot::TeamThreshold</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_TersoffSiC.html">class rgpot::TersoffSiC</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_UmaContractError.html">class rgpot::UmaContractError</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_UmaPot.html">class rgpot::UmaPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_UmaShapeError.html">class rgpot::UmaShapeError</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_XTBDlopen.html">class rgpot::XTBDlopen</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_XTBPot.html">class rgpot::XTBPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_XcKernel.html">class rgpot::XcKernel</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_ZBLPot.html">class rgpot::ZBLPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/class_rgpot_registry.html">template class rgpot::registry</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-29.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-30.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-31.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-32.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-33.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-34.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-35.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-36.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-37.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-38.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-39.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-40.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-41.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-42.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-43.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-44.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-45.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-46.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-47.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-48.html">namespace rgpot</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../api/enum_rgpot_FoldKind.html">enum rgpot::FoldKind</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot-49.html">namespace rgpot</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot_cuh2.html">namespace rgpot_cuh2</a><ul class="simple">
@@ -567,16 +741,28 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../api/namespace_rgpot_workspace.html">namespace rgpot_workspace</a><ul class="simple">
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_simd.html">namespace simd</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_simd-2.html">namespace simd</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../api/enum_simd_Mode.html">enum simd::Mode</a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/namespace_std.html">namespace std</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/namespace_string_literals.html">namespace string_literals</a><ul class="simple">
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/namespace_vesin.html">namespace vesin</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../api/namespace_vesin_cpu.html">namespace vesin::cpu</a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/namespace_xckernel.html">namespace xckernel</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/enum_CPMDCFeatureKind.html">enum CPMDCFeatureKind</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/enum_OrcaCStatus.html">enum OrcaCStatus</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/enum_rgpot_builtin_kind.html">enum rgpot_builtin_kind</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/enum_rgpot_engine_acquire_reason.html">enum rgpot_engine_acquire_reason</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/enum_rgpot_plugin_caps_t.html">enum rgpot_plugin_caps_t</a></li>
@@ -603,6 +789,9 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/struct_NWChemCResult.html">struct NWChemCResult</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/struct_OrcaCConfig.html">struct OrcaCConfig</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/struct_OrcaCResult.html">struct OrcaCResult</a><ul class="simple">
@@ -782,9 +971,6 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../api/class_NeighborList.html">class NeighborList</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../../api/class_PooledPotImpl.html">class PooledPotImpl</a><ul class="simple">
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/class_PotClient.html">class PotClient</a><ul class="simple">
 </ul>
 </li>
@@ -847,7 +1033,6 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../../changelog.html">Changelog</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../../citing.html">Citing rgpot</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../../stats.html">Usage &amp; Adoption Statistics</a></li>
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Development</span></p>
@@ -994,7 +1179,9 @@ data-aria-dark="Switch to auto color mode">
       </span>
     </span>
   </span>
-</a></div>
+</a><div class="edit-this-page">
+  <a href="https://github.com/OmniPotentRPC/rgpot/blob/main/docs/source/crates/rgpot_core/eindir.rst">Edit this page</a>
+</div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
   <main class="sy-main w-full max-sm:max-w-full print:pt-6">
@@ -1030,12 +1217,47 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <article class="yue dark-code" role="main">
+  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
+  <div id="copy-page-trigger">
+    <button
+      type="button"
+      class="js-copy px-3 py-1 inline-flex items-center gap-1"
+      data-url="https://rgpot.rgoswami.me/_sources/crates/rgpot_core/eindir.rst.txt"
+    >
+      <i class="i-lucide" data-icon="copy"></i>
+      <span>Copy page</span>
+    </button>
+    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
+      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
+      <i class="i-lucide chevron-down"></i>
+    </button>
+  </div>
+  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
+    <div role="presentation">
+      <div class="flex flex-col" role="group">
+        <button class="js-copy" type="button" role="menuitem"
+          data-url="https://rgpot.rgoswami.me/_sources/crates/rgpot_core/eindir.rst.txt">
+          <span class="iconify-icon">
+            <i class="i-lucide" data-icon="copy"></i>
+          </span>
+          <span>Copy page</span>
+        </button>
+        <a role="menuitem" href="https://rgpot.rgoswami.me/_sources/crates/rgpot_core/eindir.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
+            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//rgpot.rgoswami.me/_sources/crates/rgpot_core/eindir.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
+          <iconify-icon icon="bi:openai"></iconify-icon>
+          <span>Open in ChatGPT</span>
+        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//rgpot.rgoswami.me/_sources/crates/rgpot_core/eindir.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
+          <iconify-icon icon="bi:claude"></iconify-icon>
+          <span>Open in Claude</span>
+        </a></div>
+    </div>
+  </div>
+</div><article class="yue dark-code" role="main">
           <section id="mod-eindir">
-<h1><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">eindir</span></code><a class="headerlink" href="#mod-eindir" title="Link to this heading">#</a></h1>
+<h1><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">eindir</span></code><a class="headerlink" href="#mod-eindir" title="Link to this heading">¶</a></h1>
 <dl class="rust module">
 <dt class="sig sig-object rust" id="rgpot_core-eindir">
-<span class="sig-name descname"><span class="k"><span class="pre">module</span></span><span class="w"> </span><span class="n"><span class="pre">eindir</span></span></span><a class="headerlink" href="#rgpot_core-eindir" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">module</span></span><span class="w"> </span><span class="n"><span class="pre">eindir</span></span></span><a class="headerlink" href="#rgpot_core-eindir" title="Link to this definition">¶</a></dt>
 <dd><p>rgpot as a strict superset of eindir: first-member struct embedding.</p>
 <p><code class="docutils literal notranslate"><span class="pre">rgpot_potential_t</span></code> embeds <code class="docutils literal notranslate"><span class="pre">eindir_objective_t</span></code> as its FIRST member, so a
 <code class="docutils literal notranslate"><span class="pre">rgpot_potential_t*</span></code> IS-A <code class="docutils literal notranslate"><span class="pre">eindir_objective_t*</span></code> at the C ABI with zero cost:</p>
@@ -1046,24 +1268,24 @@ data-aria-dark="Switch to auto color mode">
 </span></pre></div>
 </div>
 <p>The eval_fn / grad_fn stored in the embedded base call through to the
-rgpot callback, so evaluation logic lives once -- there is no duplicate
+rgpot callback, so evaluation logic lives once – there is no duplicate
 eval path and no conversion method.</p>
 <p class="rubric">Re-exports</p>
 <ul class="simple">
-<li><p><code class="xref rust rust-any docutils literal notranslate"><span class="pre">eindir_core::ffi::eindir_status_t</span></code></p></li>
-<li><p><code class="xref rust rust-any docutils literal notranslate"><span class="pre">eindir_core::ffi::EindirEvalFn</span></code></p></li>
-<li><p><code class="xref rust rust-any docutils literal notranslate"><span class="pre">eindir_core::ffi::EindirFreeFn</span></code></p></li>
-<li><p><code class="xref rust rust-any docutils literal notranslate"><span class="pre">eindir_core::ffi::EindirGradFn</span></code></p></li>
-<li><p><code class="xref rust rust-any docutils literal notranslate"><span class="pre">eindir_core::ffi::eindir_abi_stamp_t</span></code></p></li>
-<li><p><code class="xref rust rust-any docutils literal notranslate"><span class="pre">eindir_core::ffi::eindir_objective_eval</span></code></p></li>
-<li><p><code class="xref rust rust-any docutils literal notranslate"><span class="pre">eindir_core::ffi::eindir_objective_grad</span></code></p></li>
-<li><p><code class="xref rust rust-any docutils literal notranslate"><span class="pre">eindir_core::ffi::eindir_objective_has_grad</span></code></p></li>
-<li><p><code class="xref rust rust-any docutils literal notranslate"><span class="pre">eindir_core::ffi::eindir_objective_t</span></code></p></li>
+<li><p>:rust:any:<code class="docutils literal notranslate"><span class="pre">eindir_core::ffi::eindir_status_t</span></code></p></li>
+<li><p>:rust:any:<code class="docutils literal notranslate"><span class="pre">eindir_core::ffi::EindirEvalFn</span></code></p></li>
+<li><p>:rust:any:<code class="docutils literal notranslate"><span class="pre">eindir_core::ffi::EindirFreeFn</span></code></p></li>
+<li><p>:rust:any:<code class="docutils literal notranslate"><span class="pre">eindir_core::ffi::EindirGradFn</span></code></p></li>
+<li><p>:rust:any:<code class="docutils literal notranslate"><span class="pre">eindir_core::ffi::eindir_abi_stamp_t</span></code></p></li>
+<li><p>:rust:any:<code class="docutils literal notranslate"><span class="pre">eindir_core::ffi::eindir_objective_eval</span></code></p></li>
+<li><p>:rust:any:<code class="docutils literal notranslate"><span class="pre">eindir_core::ffi::eindir_objective_grad</span></code></p></li>
+<li><p>:rust:any:<code class="docutils literal notranslate"><span class="pre">eindir_core::ffi::eindir_objective_has_grad</span></code></p></li>
+<li><p>:rust:any:<code class="docutils literal notranslate"><span class="pre">eindir_core::ffi::eindir_objective_t</span></code></p></li>
 </ul>
 <p class="rubric">Functions</p>
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_eindir_abi_compatible">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_eindir_abi_compatible</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">stamp</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">eindir_abi_stamp_t</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">i32</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_eindir_abi_compatible" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_eindir_abi_compatible</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">stamp</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">eindir_abi_stamp_t</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">i32</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_eindir_abi_compatible" title="Link to this definition">¶</a></dt>
 <dd><p>Return nonzero when the eindir-core compiled into this library can
 consume an objective described by <code class="docutils literal notranslate"><span class="pre">stamp</span></code>.</p>
 <p>This is <code class="docutils literal notranslate"><span class="pre">eindir_core_abi_compatible</span></code> reached through rgpot, so a caller
@@ -1075,7 +1297,7 @@ built the <code class="docutils literal notranslate"><span class="pre">eindir_ob
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_eindir_abi_stamp">
-<span class="sig-name descname"><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_eindir_abi_stamp</span></span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">eindir_abi_stamp_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_eindir_abi_stamp" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_eindir_abi_stamp</span></span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">eindir_abi_stamp_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_eindir_abi_stamp" title="Link to this definition">¶</a></dt>
 <dd><p>The eindir ABI stamp of the <code class="docutils literal notranslate"><span class="pre">eindir_objective_t</span></code> base that
 <code class="docutils literal notranslate"><span class="pre">rgpot_potential_t</span></code> embeds as its first member.</p>
 <p>A consumer that takes the potential as an eindir objective (rgmin’s
@@ -1086,7 +1308,7 @@ revision is refused instead of read as the wrong struct.</p>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_default">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_fused_settings_default</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">out</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_fused_settings_t" title="rgpot_core::eindir::rgpot_fused_settings_t"><span class="n"><span class="pre">rgpot_fused_settings_t</span></span></a><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_default" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_fused_settings_default</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">out</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_fused_settings_t" title="rgpot_core::eindir::rgpot_fused_settings_t"><span class="n"><span class="pre">rgpot_fused_settings_t</span></span></a><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_default" title="Link to this definition">¶</a></dt>
 <dd><p>Fill <code class="docutils literal notranslate"><span class="pre">out</span></code> with the default settings and the size of this library’s
 struct.</p>
 <p><strong>Safety</strong></p>
@@ -1095,7 +1317,7 @@ struct.</p>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_eval_counts">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_eval_counts</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">pot</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">out</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_eval_counts_t" title="rgpot_core::eindir::rgpot_eval_counts_t"><span class="n"><span class="pre">rgpot_eval_counts_t</span></span></a><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><a class="reference internal" href="status.html#rgpot_core-status-rgpot_status_t" title="rgpot_core::status::rgpot_status_t"><span class="n"><span class="pre">rgpot_status_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_eval_counts" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_eval_counts</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">pot</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">out</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_eval_counts_t" title="rgpot_core::eindir::rgpot_eval_counts_t"><span class="n"><span class="pre">rgpot_eval_counts_t</span></span></a><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><a class="reference internal" href="status.html#rgpot_core-status-rgpot_status_t" title="rgpot_core::status::rgpot_status_t"><span class="n"><span class="pre">rgpot_status_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_eval_counts" title="Link to this definition">¶</a></dt>
 <dd><p>Read the computed and served counters of <code class="docutils literal notranslate"><span class="pre">pot</span></code> into <code class="docutils literal notranslate"><span class="pre">out</span></code>.</p>
 <p><strong>Safety</strong></p>
 <p><code class="docutils literal notranslate"><span class="pre">pot</span></code> must be NULL or a live pointer from <code class="docutils literal notranslate"><span class="pre">rgpot_potential_new_eindir</span></code>,
@@ -1105,7 +1327,7 @@ and <code class="docutils literal notranslate"><span class="pre">out</span></cod
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_free_eindir">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_free_eindir</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">pot</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_free_eindir" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_free_eindir</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">pot</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_free_eindir" title="Link to this definition">¶</a></dt>
 <dd><p>Free a potential created by <code class="docutils literal notranslate"><span class="pre">rgpot_potential_new_eindir</span></code>.</p>
 <p>Calls <code class="docutils literal notranslate"><span class="pre">pot_free_fn(pot_user_data)</span></code> if provided, frees all owned arrays,
 then frees the struct.  Do NOT call <code class="docutils literal notranslate"><span class="pre">eindir_objective_free</span></code> on the embedded
@@ -1118,7 +1340,7 @@ invalid after the call.</p>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_fused_error_kind">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_fused_error_kind</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">pot</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><a class="reference internal" href="fused.html#rgpot_core-fused-rgpot_fused_error_kind_t" title="rgpot_core::fused::rgpot_fused_error_kind_t"><span class="n"><span class="pre">rgpot_fused_error_kind_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_fused_error_kind" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_fused_error_kind</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">pot</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><a class="reference internal" href="fused.html#rgpot_core-fused-rgpot_fused_error_kind_t" title="rgpot_core::fused::rgpot_fused_error_kind_t"><span class="n"><span class="pre">rgpot_fused_error_kind_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_fused_error_kind" title="Link to this definition">¶</a></dt>
 <dd><p>The kind of failure stored for the last geometry <code class="docutils literal notranslate"><span class="pre">pot</span></code> evaluated through
 its fused cache: <code class="docutils literal notranslate"><span class="pre">RGPOT_FUSED_SCC_NOT_CONVERGED</span></code> for an SCC that did not
 converge, <code class="docutils literal notranslate"><span class="pre">RGPOT_FUSED_ENGINE_FAILED</span></code> or <code class="docutils literal notranslate"><span class="pre">RGPOT_FUSED_INVALID_RESULT</span></code> for
@@ -1133,7 +1355,7 @@ failure. Query the kind after either to tell the failures apart.</p>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_new_eindir">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_new_eindir</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span> </span><a class="reference internal" href="potential.html#rgpot_core-potential-PotentialCallback" title="rgpot_core::potential::PotentialCallback"><span class="n"><span class="pre">PotentialCallback</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">user_data</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="n"><span class="pre">c_void</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">free_fn</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="n"><span class="pre">c_void</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">n_atoms</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">usize</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">atomic_numbers</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">i32</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">box_matrix</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">bounds_low</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">bounds_high</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_new_eindir" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_new_eindir</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span> </span><a class="reference internal" href="potential.html#rgpot_core-potential-PotentialCallback" title="rgpot_core::potential::PotentialCallback"><span class="n"><span class="pre">PotentialCallback</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">user_data</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="n"><span class="pre">c_void</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">free_fn</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="n"><span class="pre">c_void</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">n_atoms</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">usize</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">atomic_numbers</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">i32</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">box_matrix</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">bounds_low</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">bounds_high</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_new_eindir" title="Link to this definition">¶</a></dt>
 <dd><p>Create a potential that is ALSO a valid eindir objective.</p>
 <p>The returned pointer is simultaneously a <code class="docutils literal notranslate"><span class="pre">rgpot_potential_t*</span></code> and (via
 zero-cost cast to the first member) an <code class="docutils literal notranslate"><span class="pre">eindir_objective_t*</span></code>.</p>
@@ -1155,7 +1377,7 @@ safe to call with <code class="docutils literal notranslate"><span class="pre">u
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_reset_eval_counts">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_reset_eval_counts</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">pot</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_reset_eval_counts" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_reset_eval_counts</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">pot</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_reset_eval_counts" title="Link to this definition">¶</a></dt>
 <dd><p>Zero the counters of <code class="docutils literal notranslate"><span class="pre">pot</span></code>.</p>
 <p><strong>Safety</strong></p>
 <p><code class="docutils literal notranslate"><span class="pre">pot</span></code> must be NULL or a live pointer from <code class="docutils literal notranslate"><span class="pre">rgpot_potential_new_eindir</span></code>.</p>
@@ -1163,7 +1385,7 @@ safe to call with <code class="docutils literal notranslate"><span class="pre">u
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_set_fused_settings">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_set_fused_settings</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">pot</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">settings</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_fused_settings_t" title="rgpot_core::eindir::rgpot_fused_settings_t"><span class="n"><span class="pre">rgpot_fused_settings_t</span></span></a><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><a class="reference internal" href="status.html#rgpot_core-status-rgpot_status_t" title="rgpot_core::status::rgpot_status_t"><span class="n"><span class="pre">rgpot_status_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_set_fused_settings" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_set_fused_settings</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">pot</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">settings</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_fused_settings_t" title="rgpot_core::eindir::rgpot_fused_settings_t"><span class="n"><span class="pre">rgpot_fused_settings_t</span></span></a><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><a class="reference internal" href="status.html#rgpot_core-status-rgpot_status_t" title="rgpot_core::status::rgpot_status_t"><span class="n"><span class="pre">rgpot_status_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_set_fused_settings" title="Link to this definition">¶</a></dt>
 <dd><p>Install the engine settings that key the fused cache of <code class="docutils literal notranslate"><span class="pre">pot</span></code>.</p>
 <p>The stored outcome stays, and a request made under other settings has
 another key, so it runs the engine even at the stored positions. A request
@@ -1177,7 +1399,7 @@ strings NULL or NUL-terminated.</p>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_set_peer_capabilities">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_set_peer_capabilities</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">pot</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">caps</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">u8</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">size</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">usize</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><a class="reference internal" href="status.html#rgpot_core-status-rgpot_status_t" title="rgpot_core::status::rgpot_status_t"><span class="n"><span class="pre">rgpot_status_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_set_peer_capabilities" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_set_peer_capabilities</span></span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">pot</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">caps</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">u8</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">size</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">usize</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><a class="reference internal" href="status.html#rgpot_core-status-rgpot_status_t" title="rgpot_core::status::rgpot_status_t"><span class="n"><span class="pre">rgpot_status_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_set_peer_capabilities" title="Link to this definition">¶</a></dt>
 <dd><p>Install the <code class="docutils literal notranslate"><span class="pre">Capabilities</span></code> message of the peer behind <code class="docutils literal notranslate"><span class="pre">pot</span></code>, checked
 against what this build speaks.</p>
 <p>A compatible peer is accepted. An incompatible one makes
@@ -1197,7 +1419,7 @@ bytes.</p>
 <p class="rubric">Structs and Unions</p>
 <dl class="rust struct">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_eval_counts_t">
-<span class="sig-name descname"><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_eval_counts_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_eval_counts_t" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_eval_counts_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_eval_counts_t" title="Link to this definition">¶</a></dt>
 <dd><p>Evaluations a potential handle has answered, split by origin.</p>
 <p><code class="docutils literal notranslate"><span class="pre">computed</span></code> counts callback invocations made through the fused cache;
 <code class="docutils literal notranslate"><span class="pre">served</span></code> counts requests, energy or gradient, success or failure, answered
@@ -1205,13 +1427,13 @@ from the stored outcome without invoking the callback. A caller that
 charges evaluations chooses which field to bill.</p>
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_eval_counts_t-computed">
-<span class="sig-name descname"><span class="n"><span class="pre">computed</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">u64</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_eval_counts_t-computed" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">computed</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">u64</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_eval_counts_t-computed" title="Link to this definition">¶</a></dt>
 <dd><p>Number of callback evaluations.</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_eval_counts_t-served">
-<span class="sig-name descname"><span class="n"><span class="pre">served</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">u64</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_eval_counts_t-served" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">served</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">u64</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_eval_counts_t-served" title="Link to this definition">¶</a></dt>
 <dd><p>Number of results served from the fused cache.</p>
 </dd></dl>
 
@@ -1219,19 +1441,19 @@ charges evaluations chooses which field to bill.</p>
 
 <dl class="rust struct">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_cache_t">
-<span class="sig-name descname"><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_fused_cache_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_cache_t" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_fused_cache_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_cache_t" title="Link to this definition">¶</a></dt>
 <dd><p>Opaque cache of the last fused energy and gradient evaluation.</p>
 <p class="rubric">Implementations</p>
 <dl class="rust impl">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_cache_t">
-<span class="sig-name descname"><span class="k"><span class="pre">impl</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_fused_cache_t" title="rgpot_core::eindir::rgpot_fused_cache_t"><span class="n"><span class="pre">rgpot_fused_cache_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_cache_t" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">impl</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_fused_cache_t" title="rgpot_core::eindir::rgpot_fused_cache_t"><span class="n"><span class="pre">rgpot_fused_cache_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_cache_t" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </dd></dl>
 
 <dl class="rust struct">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t">
-<span class="sig-name descname"><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_fused_settings_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_fused_settings_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t" title="Link to this definition">¶</a></dt>
 <dd><p>Engine settings that change the answer of a fused evaluation, for the C
 ABI.</p>
 <p>Fill it with <code class="docutils literal notranslate"><span class="pre">rgpot_fused_settings_default</span></code>, set the fields that
@@ -1243,108 +1465,108 @@ struct; a library that grows the struct reads only the fields the caller’s
 size covers.</p>
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-struct_size">
-<span class="sig-name descname"><span class="n"><span class="pre">struct_size</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">usize</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-struct_size" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">struct_size</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">usize</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-struct_size" title="Link to this definition">¶</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">sizeof</span></code> of the struct the caller compiled against.</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-periodic">
-<span class="sig-name descname"><span class="n"><span class="pre">periodic</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">u32</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-periodic" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">periodic</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">u32</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-periodic" title="Link to this definition">¶</a></dt>
 <dd><p>Bit <code class="docutils literal notranslate"><span class="pre">i</span></code> is set when the cell is periodic along vector <code class="docutils literal notranslate"><span class="pre">i</span></code>.</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-spin">
-<span class="sig-name descname"><span class="n"><span class="pre">spin</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">i32</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-spin" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">spin</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">i32</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-spin" title="Link to this definition">¶</a></dt>
 <dd><p>Number of unpaired electrons.</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-scc_max_iterations">
-<span class="sig-name descname"><span class="n"><span class="pre">scc_max_iterations</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">u32</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-scc_max_iterations" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">scc_max_iterations</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">u32</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-scc_max_iterations" title="Link to this definition">¶</a></dt>
 <dd><p>SCC iteration budget.</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-charge">
-<span class="sig-name descname"><span class="n"><span class="pre">charge</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-charge" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">charge</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-charge" title="Link to this definition">¶</a></dt>
 <dd><p>Total charge, in elementary charges.</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-accuracy">
-<span class="sig-name descname"><span class="n"><span class="pre">accuracy</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-accuracy" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">accuracy</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-accuracy" title="Link to this definition">¶</a></dt>
 <dd><p>Numerical accuracy level of the engine.</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-electronic_temperature">
-<span class="sig-name descname"><span class="n"><span class="pre">electronic_temperature</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-electronic_temperature" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">electronic_temperature</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-electronic_temperature" title="Link to this definition">¶</a></dt>
 <dd><p>Electronic temperature, in kelvin.</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-scc_mixer">
-<span class="sig-name descname"><span class="n"><span class="pre">scc_mixer</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">c_char</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-scc_mixer" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">scc_mixer</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">c_char</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-scc_mixer" title="Link to this definition">¶</a></dt>
 <dd><p>NUL-terminated name of the SCC mixer, or NULL.</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-engine_build">
-<span class="sig-name descname"><span class="n"><span class="pre">engine_build</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">c_char</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-engine_build" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">engine_build</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">c_char</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-engine_build" title="Link to this definition">¶</a></dt>
 <dd><p>NUL-terminated build or version string of the engine, or NULL.</p>
 </dd></dl>
 
 <p class="rubric">Implementations</p>
 <dl class="rust impl">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t">
-<span class="sig-name descname"><span class="k"><span class="pre">impl</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_fused_settings_t" title="rgpot_core::eindir::rgpot_fused_settings_t"><span class="n"><span class="pre">rgpot_fused_settings_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">impl</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_fused_settings_t" title="rgpot_core::eindir::rgpot_fused_settings_t"><span class="n"><span class="pre">rgpot_fused_settings_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t" title="Link to this definition">¶</a></dt>
 <dd><p class="rubric">Functions</p>
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-with_accuracy">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_accuracy</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">accuracy</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_accuracy" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_accuracy</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">accuracy</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_accuracy" title="Link to this definition">¶</a></dt>
 <dd><p>Sets the numerical accuracy level of the engine.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-with_charge">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_charge</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">charge</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_charge" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_charge</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">charge</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_charge" title="Link to this definition">¶</a></dt>
 <dd><p>Sets the total charge, in elementary charges.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-with_electronic_temperature">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_electronic_temperature</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">kelvin</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_electronic_temperature" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_electronic_temperature</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">kelvin</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_electronic_temperature" title="Link to this definition">¶</a></dt>
 <dd><p>Sets the electronic temperature, in kelvin.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-with_engine_build">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_engine_build</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">build</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">c_char</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_engine_build" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_engine_build</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">build</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">c_char</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_engine_build" title="Link to this definition">¶</a></dt>
 <dd><p>Sets the build or version string of the engine.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-with_periodic">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_periodic</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">bits</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">u32</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_periodic" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_periodic</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">bits</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">u32</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_periodic" title="Link to this definition">¶</a></dt>
 <dd><p>Sets the periodicity.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-with_scc_max_iterations">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_scc_max_iterations</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">iterations</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">u32</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_scc_max_iterations" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_scc_max_iterations</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">iterations</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">u32</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_scc_max_iterations" title="Link to this definition">¶</a></dt>
 <dd><p>Sets the SCC iteration budget.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-with_scc_mixer">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_scc_mixer</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">mixer</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">c_char</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_scc_mixer" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_scc_mixer</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">mixer</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">c_char</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_scc_mixer" title="Link to this definition">¶</a></dt>
 <dd><p>Sets the name of the SCC mixer.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-with_spin">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_spin</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">spin</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">i32</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_spin" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">with_spin</span></span><span class="p"><span class="pre">(</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">spin</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">i32</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Self</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-with_spin" title="Link to this definition">¶</a></dt>
 <dd><p>Sets the number of unpaired electrons.</p>
 </dd></dl>
 
@@ -1353,58 +1575,58 @@ size covers.</p>
 <p class="rubric">Traits implemented</p>
 <dl class="rust impl">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_fused_settings_t-Default">
-<span class="sig-name descname"><span class="k"><span class="pre">impl</span></span><span class="w"> </span><span class="n"><span class="pre">Default</span></span><span class="w"> </span><span class="k"><span class="pre">for</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_fused_settings_t" title="rgpot_core::eindir::rgpot_fused_settings_t"><span class="n"><span class="pre">rgpot_fused_settings_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-Default" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">impl</span></span><span class="w"> </span><span class="n"><span class="pre">Default</span></span><span class="w"> </span><span class="k"><span class="pre">for</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_fused_settings_t" title="rgpot_core::eindir::rgpot_fused_settings_t"><span class="n"><span class="pre">rgpot_fused_settings_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_fused_settings_t-Default" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </dd></dl>
 
 <dl class="rust struct">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t">
-<span class="sig-name descname"><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_potential_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t" title="Link to this definition">¶</a></dt>
 <dd><p>Superset potential: embeds <code class="docutils literal notranslate"><span class="pre">eindir_objective_t</span></code> as its first member.</p>
 <p>Because <code class="docutils literal notranslate"><span class="pre">base</span></code> is first and both structs are <code class="docutils literal notranslate"><span class="pre">#[repr(C)]</span></code>, casting a
 <code class="docutils literal notranslate"><span class="pre">*mut</span> <span class="pre">rgpot_potential_t</span></code> to <code class="docutils literal notranslate"><span class="pre">*mut</span> <span class="pre">eindir_objective_t</span></code> is defined behaviour
 at the C ABI.  No conversion method is needed.</p>
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-base">
-<span class="sig-name descname"><span class="n"><span class="pre">base</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">eindir_objective_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-base" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">base</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">eindir_objective_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-base" title="Link to this definition">¶</a></dt>
 <dd><p>Embedded eindir base: the IS-A relationship lives here.
 MUST remain the first field.</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-callback">
-<span class="sig-name descname"><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span> </span><a class="reference internal" href="potential.html#rgpot_core-potential-PotentialCallback" title="rgpot_core::potential::PotentialCallback"><span class="n"><span class="pre">PotentialCallback</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-callback" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span> </span><a class="reference internal" href="potential.html#rgpot_core-potential-PotentialCallback" title="rgpot_core::potential::PotentialCallback"><span class="n"><span class="pre">PotentialCallback</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-callback" title="Link to this definition">¶</a></dt>
 <dd><p>The underlying rgpot force/energy callback.</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-pot_user_data">
-<span class="sig-name descname"><span class="n"><span class="pre">pot_user_data</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="n"><span class="pre">c_void</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-pot_user_data" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">pot_user_data</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="n"><span class="pre">c_void</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-pot_user_data" title="Link to this definition">¶</a></dt>
 <dd><p>Opaque context for <code class="docutils literal notranslate"><span class="pre">callback</span></code> (distinct from <code class="docutils literal notranslate"><span class="pre">base.user_data</span></code>).</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-pot_free_fn">
-<span class="sig-name descname"><span class="n"><span class="pre">pot_free_fn</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="n"><span class="pre">c_void</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">&gt;</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-pot_free_fn" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">pot_free_fn</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">extern</span></span><span class="w"> </span><span class="s"><span class="pre">C</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="n"><span class="pre">c_void</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">&gt;</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-pot_free_fn" title="Link to this definition">¶</a></dt>
 <dd><p>Optional destructor for <code class="docutils literal notranslate"><span class="pre">pot_user_data</span></code>.</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-n_atoms">
-<span class="sig-name descname"><span class="n"><span class="pre">n_atoms</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">usize</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-n_atoms" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">n_atoms</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">usize</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-n_atoms" title="Link to this definition">¶</a></dt>
 <dd><p>Atom count; set by <code class="docutils literal notranslate"><span class="pre">rgpot_potential_new_eindir</span></code>.</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-atomic_numbers">
-<span class="sig-name descname"><span class="n"><span class="pre">atomic_numbers</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="n"><span class="pre">i32</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-atomic_numbers" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">atomic_numbers</span></span><span class="p"><span class="pre">:</span> </span><span class="o"><span class="pre">*</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="n"><span class="pre">i32</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-atomic_numbers" title="Link to this definition">¶</a></dt>
 <dd><p>Atomic numbers, heap-allocated (len = n_atoms), owned by this struct.</p>
 </dd></dl>
 
 <dl class="rust variable">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-box_matrix">
-<span class="sig-name descname"><span class="n"><span class="pre">box_matrix</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">[</span></span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">;</span> </span><span class="s"><span class="pre">9</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-box_matrix" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="n"><span class="pre">box_matrix</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">[</span></span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">;</span> </span><span class="s"><span class="pre">9</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-box_matrix" title="Link to this definition">¶</a></dt>
 <dd><p>Box matrix copied at construction. Nine doubles, lattice vectors as
 rows: ax ay az bx by bz cx cy cz. Same layout as <code class="docutils literal notranslate"><span class="pre">ForceInput.box</span></code>.</p>
 </dd></dl>
@@ -1412,17 +1634,17 @@ rows: ax ay az bx by bz cx cy cz. Same layout as <code class="docutils literal n
 <p class="rubric">Implementations</p>
 <dl class="rust impl">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t">
-<span class="sig-name descname"><span class="k"><span class="pre">impl</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">impl</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t" title="Link to this definition">¶</a></dt>
 <dd><p class="rubric">Functions</p>
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-set_stress_callback">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">set_stress_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="potential.html#rgpot_core-potential-PotentialStressCallback" title="rgpot_core::potential::PotentialStressCallback"><span class="n"><span class="pre">PotentialStressCallback</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-set_stress_callback" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">set_stress_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="potential.html#rgpot_core-potential-PotentialStressCallback" title="rgpot_core::potential::PotentialStressCallback"><span class="n"><span class="pre">PotentialStressCallback</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-set_stress_callback" title="Link to this definition">¶</a></dt>
 <dd><p>Register the callback that also computes stress, or clear it.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-stress_callback">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">stress_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="potential.html#rgpot_core-potential-PotentialStressCallback" title="rgpot_core::potential::PotentialStressCallback"><span class="n"><span class="pre">PotentialStressCallback</span></span></a><span class="p"><span class="pre">&gt;</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-stress_callback" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">stress_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="potential.html#rgpot_core-potential-PotentialStressCallback" title="rgpot_core::potential::PotentialStressCallback"><span class="n"><span class="pre">PotentialStressCallback</span></span></a><span class="p"><span class="pre">&gt;</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-stress_callback" title="Link to this definition">¶</a></dt>
 <dd><p>The registered stress callback, if the potential computes stress.</p>
 </dd></dl>
 
@@ -1430,25 +1652,25 @@ rows: ax ay az bx by bz cx cy cz. Same layout as <code class="docutils literal n
 
 <dl class="rust impl">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t">
-<span class="sig-name descname"><span class="k"><span class="pre">impl</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">impl</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t" title="Link to this definition">¶</a></dt>
 <dd><p class="rubric">Functions</p>
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-derivative_caps">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">derivative_caps</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_derivative_caps_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-derivative_caps" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">derivative_caps</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_derivative_caps_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-derivative_caps" title="Link to this definition">¶</a></dt>
 <dd><p>Which derivative schemes this handle has, from the callbacks
 registered now.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-derivative_counts">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">derivative_counts</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_derivative_counts_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-derivative_counts" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">derivative_counts</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_derivative_counts_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-derivative_counts" title="Link to this definition">¶</a></dt>
 <dd><p>Requests answered by each derivative scheme so far.
 <code class="docutils literal notranslate"><span class="pre">Self::reset_hvp_counts</span></code> zeros them.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-hessian">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">hessian</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">input</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><a class="reference internal" href="types.html#rgpot_core-types-rgpot_force_input_t" title="rgpot_core::types::rgpot_force_input_t"><span class="n"><span class="pre">rgpot_force_input_t</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">step</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">scheme</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">rgpot_hessian_scheme_t</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">hessian_out</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="p"><span class="pre">[</span></span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Result</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">rgpot_hessian_scheme_t</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">HvpError</span></span><span class="p"><span class="pre">&gt;</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-hessian" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">hessian</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">input</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><a class="reference internal" href="types.html#rgpot_core-types-rgpot_force_input_t" title="rgpot_core::types::rgpot_force_input_t"><span class="n"><span class="pre">rgpot_force_input_t</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">step</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">scheme</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">rgpot_hessian_scheme_t</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">hessian_out</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="p"><span class="pre">[</span></span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Result</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">rgpot_hessian_scheme_t</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">HvpError</span></span><span class="p"><span class="pre">&gt;</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-hessian" title="Link to this definition">¶</a></dt>
 <dd><p>Write the dense Hessian at the geometry of <code class="docutils literal notranslate"><span class="pre">input</span></code> to <code class="docutils literal notranslate"><span class="pre">hessian_out</span></code>
 and return the scheme that computed it: <code class="docutils literal notranslate"><span class="pre">EXACT</span></code> resolves to
 <code class="docutils literal notranslate"><span class="pre">ANALYTIC</span></code> or <code class="docutils literal notranslate"><span class="pre">AD</span></code>, and any other scheme to itself.</p>
@@ -1465,14 +1687,14 @@ callbacks safe to call with its <code class="docutils literal notranslate"><span
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-set_ad_hessian_callback">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">set_ad_hessian_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">HessianCallback</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-set_ad_hessian_callback" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">set_ad_hessian_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">HessianCallback</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-set_ad_hessian_callback" title="Link to this definition">¶</a></dt>
 <dd><p>Register <code class="docutils literal notranslate"><span class="pre">callback</span></code> as the dual-number Hessian of this handle, or
 clear it with <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-set_hessian_callback">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">set_hessian_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">HessianCallback</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-set_hessian_callback" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">set_hessian_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">HessianCallback</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-set_hessian_callback" title="Link to this definition">¶</a></dt>
 <dd><p>Register <code class="docutils literal notranslate"><span class="pre">callback</span></code> as the analytic Hessian of this handle, or clear
 it with <code class="docutils literal notranslate"><span class="pre">None</span></code>. It is called with the handle’s <code class="docutils literal notranslate"><span class="pre">user_data</span></code>.</p>
 </dd></dl>
@@ -1481,23 +1703,23 @@ it with <code class="docutils literal notranslate"><span class="pre">None</span>
 
 <dl class="rust impl">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t">
-<span class="sig-name descname"><span class="k"><span class="pre">impl</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">impl</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t" title="Link to this definition">¶</a></dt>
 <dd><p class="rubric">Functions</p>
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-has_ad_hessian_vector_callback">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">has_ad_hessian_vector_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-has_ad_hessian_vector_callback" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">has_ad_hessian_vector_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-has_ad_hessian_vector_callback" title="Link to this definition">¶</a></dt>
 <dd><p>Whether a dual-number Hessian-vector callback is registered.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-has_hessian_vector_callback">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">has_hessian_vector_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-has_hessian_vector_callback" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">has_hessian_vector_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-has_hessian_vector_callback" title="Link to this definition">¶</a></dt>
 <dd><p>Whether an analytic Hessian-vector callback is registered.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-hessian_vector">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">hessian_vector</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">input</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><a class="reference internal" href="types.html#rgpot_core-types-rgpot_force_input_t" title="rgpot_core::types::rgpot_force_input_t"><span class="n"><span class="pre">rgpot_force_input_t</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">direction</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><span class="p"><span class="pre">[</span></span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">step</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">scheme</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">rgpot_hvp_scheme_t</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">hv_out</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="p"><span class="pre">[</span></span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Result</span></span><span class="p"><span class="pre">&lt;</span></span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">HvpError</span></span><span class="p"><span class="pre">&gt;</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-hessian_vector" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">hessian_vector</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">input</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><a class="reference internal" href="types.html#rgpot_core-types-rgpot_force_input_t" title="rgpot_core::types::rgpot_force_input_t"><span class="n"><span class="pre">rgpot_force_input_t</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">direction</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><span class="p"><span class="pre">[</span></span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">step</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">scheme</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">rgpot_hvp_scheme_t</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">hv_out</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="p"><span class="pre">[</span></span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Result</span></span><span class="p"><span class="pre">&lt;</span></span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">HvpError</span></span><span class="p"><span class="pre">&gt;</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-hessian_vector" title="Link to this definition">¶</a></dt>
 <dd><p>Write <code class="docutils literal notranslate"><span class="pre">H</span> <span class="pre">direction</span></code> to <code class="docutils literal notranslate"><span class="pre">hv_out</span></code>; see the module documentation.</p>
 <p><code class="docutils literal notranslate"><span class="pre">Self::hessian_vector_resolved</span></code> without the scheme that ran, which
 is still counted.</p>
@@ -1507,7 +1729,7 @@ is still counted.</p>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-hessian_vector_resolved">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">hessian_vector_resolved</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">input</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><a class="reference internal" href="types.html#rgpot_core-types-rgpot_force_input_t" title="rgpot_core::types::rgpot_force_input_t"><span class="n"><span class="pre">rgpot_force_input_t</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">direction</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><span class="p"><span class="pre">[</span></span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">step</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">scheme</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">rgpot_hvp_scheme_t</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">hv_out</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="p"><span class="pre">[</span></span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Result</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">rgpot_hvp_scheme_t</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">HvpError</span></span><span class="p"><span class="pre">&gt;</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-hessian_vector_resolved" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">hessian_vector_resolved</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">input</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><a class="reference internal" href="types.html#rgpot_core-types-rgpot_force_input_t" title="rgpot_core::types::rgpot_force_input_t"><span class="n"><span class="pre">rgpot_force_input_t</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">direction</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><span class="p"><span class="pre">[</span></span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">step</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">scheme</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">rgpot_hvp_scheme_t</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">hv_out</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><span class="k"><span class="pre">mut</span></span><span class="w"> </span><span class="p"><span class="pre">[</span></span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Result</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">rgpot_hvp_scheme_t</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">HvpError</span></span><span class="p"><span class="pre">&gt;</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-hessian_vector_resolved" title="Link to this definition">¶</a></dt>
 <dd><p>Write <code class="docutils literal notranslate"><span class="pre">H</span> <span class="pre">direction</span></code> to <code class="docutils literal notranslate"><span class="pre">hv_out</span></code> and return the scheme that computed
 it: <code class="docutils literal notranslate"><span class="pre">AUTO</span></code> resolves to <code class="docutils literal notranslate"><span class="pre">ANALYTIC</span></code> or <code class="docutils literal notranslate"><span class="pre">FORWARD</span></code>, <code class="docutils literal notranslate"><span class="pre">EXACT</span></code> to
 <code class="docutils literal notranslate"><span class="pre">ANALYTIC</span></code> or <code class="docutils literal notranslate"><span class="pre">AD</span></code>, and any other scheme to itself.</p>
@@ -1524,7 +1746,7 @@ to call with the handle’s <code class="docutils literal notranslate"><span cla
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-hvp_centre">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">hvp_centre</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">input</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><a class="reference internal" href="types.html#rgpot_core-types-rgpot_force_input_t" title="rgpot_core::types::rgpot_force_input_t"><span class="n"><span class="pre">rgpot_force_input_t</span></span></a><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Result</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">HvpCentre</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">HvpError</span></span><span class="p"><span class="pre">&gt;</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-hvp_centre" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">hvp_centre</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">input</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><a class="reference internal" href="types.html#rgpot_core-types-rgpot_force_input_t" title="rgpot_core::types::rgpot_force_input_t"><span class="n"><span class="pre">rgpot_force_input_t</span></span></a><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Result</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">HvpCentre</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">HvpError</span></span><span class="p"><span class="pre">&gt;</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-hvp_centre" title="Link to this definition">¶</a></dt>
 <dd><p>Energy and forces at the geometry of <code class="docutils literal notranslate"><span class="pre">input</span></code>.</p>
 <p>Served from the cached centre when its positions, species and cell
 carry the same bits, otherwise computed with one force call and
@@ -1537,27 +1759,27 @@ callback safe to call with its <code class="docutils literal notranslate"><span 
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-hvp_counts">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">hvp_counts</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_hvp_counts_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-hvp_counts" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">hvp_counts</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">rgpot_hvp_counts_t</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-hvp_counts" title="Link to this definition">¶</a></dt>
 <dd><p>The counters of the Hessian-vector entry points.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-invalidate_hvp_centre">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">invalidate_hvp_centre</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-invalidate_hvp_centre" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">invalidate_hvp_centre</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-invalidate_hvp_centre" title="Link to this definition">¶</a></dt>
 <dd><p>Drop the cached centre. Call it when the potential behind the handle
 changes while the geometry does not.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-reset_hvp_counts">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">reset_hvp_counts</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-reset_hvp_counts" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">reset_hvp_counts</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-reset_hvp_counts" title="Link to this definition">¶</a></dt>
 <dd><p>Zero the counters, those of <code class="docutils literal notranslate"><span class="pre">Self::derivative_counts</span></code> included.
 The cached centre stays.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-set_ad_hessian_vector_callback">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">set_ad_hessian_vector_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">HessianVectorCallback</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-set_ad_hessian_vector_callback" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">set_ad_hessian_vector_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">HessianVectorCallback</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-set_ad_hessian_vector_callback" title="Link to this definition">¶</a></dt>
 <dd><p>Register <code class="docutils literal notranslate"><span class="pre">callback</span></code> as the dual-number Hessian-vector product of
 this handle, or clear it with <code class="docutils literal notranslate"><span class="pre">None</span></code>. <code class="docutils literal notranslate"><span class="pre">RGPOT_HVP_AD</span></code> calls it, and
 <code class="docutils literal notranslate"><span class="pre">RGPOT_HVP_EXACT</span></code> when there is no analytic callback; <code class="docutils literal notranslate"><span class="pre">AUTO</span></code> never
@@ -1566,7 +1788,7 @@ does.</p>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-set_hessian_vector_callback">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">set_hessian_vector_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">HessianVectorCallback</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-set_hessian_vector_callback" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">set_hessian_vector_callback</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">HessianVectorCallback</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-set_hessian_vector_callback" title="Link to this definition">¶</a></dt>
 <dd><p>Register <code class="docutils literal notranslate"><span class="pre">callback</span></code> as the analytic Hessian-vector product of this
 handle, or clear it with <code class="docutils literal notranslate"><span class="pre">None</span></code>. It is called with the handle’s
 <code class="docutils literal notranslate"><span class="pre">user_data</span></code>.</p>
@@ -1576,24 +1798,24 @@ handle, or clear it with <code class="docutils literal notranslate"><span class=
 
 <dl class="rust impl">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t">
-<span class="sig-name descname"><span class="k"><span class="pre">impl</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">impl</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t" title="Link to this definition">¶</a></dt>
 <dd><p class="rubric">Functions</p>
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-has_taylor_jet">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">has_taylor_jet</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-has_taylor_jet" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">has_taylor_jet</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-has_taylor_jet" title="Link to this definition">¶</a></dt>
 <dd><p>Whether a Taylor jet callback is registered.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-set_taylor_jet">
-<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">set_taylor_jet</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">jet</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">rgpot_taylor_jet_fn</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-set_taylor_jet" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">set_taylor_jet</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">jet</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">Option</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">rgpot_taylor_jet_fn</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">)</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-set_taylor_jet" title="Link to this definition">¶</a></dt>
 <dd><p>Register <code class="docutils literal notranslate"><span class="pre">jet</span></code> as the Taylor jet of this handle, or clear it with
 <code class="docutils literal notranslate"><span class="pre">None</span></code>. It is called with the handle’s <code class="docutils literal notranslate"><span class="pre">user_data</span></code>.</p>
 </dd></dl>
 
 <dl class="rust function">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-taylor_jet">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">taylor_jet</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">input</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><a class="reference internal" href="types.html#rgpot_core-types-rgpot_force_input_t" title="rgpot_core::types::rgpot_force_input_t"><span class="n"><span class="pre">rgpot_force_input_t</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">direction</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><span class="p"><span class="pre">[</span></span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">order</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">usize</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Result</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">Vec</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">rgpot_interval_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">JetFailure</span></span><span class="p"><span class="pre">&gt;</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-taylor_jet" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">fn</span></span><span class="w"> </span><span class="n"><span class="pre">taylor_jet</span></span><span class="p"><span class="pre">(</span></span><span class="o"><span class="pre">&amp;</span></span><span class="k"><span class="pre">self</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">input</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><a class="reference internal" href="types.html#rgpot_core-types-rgpot_force_input_t" title="rgpot_core::types::rgpot_force_input_t"><span class="n"><span class="pre">rgpot_force_input_t</span></span></a><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">direction</span></span><span class="p"><span class="pre">:</span> </span><span class="p"><span class="pre">&amp;</span></span><span class="p"><span class="pre">[</span></span><span class="n"><span class="pre">f64</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">order</span></span><span class="p"><span class="pre">:</span> </span><span class="n"><span class="pre">usize</span></span><span class="p"><span class="pre">)</span></span><span class="w"> </span><span class="o"><span class="pre">-&gt;</span></span><span class="w"> </span><span class="n"><span class="pre">Result</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">Vec</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">rgpot_interval_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">,</span> </span><span class="n"><span class="pre">JetFailure</span></span><span class="p"><span class="pre">&gt;</span></span></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-taylor_jet" title="Link to this definition">¶</a></dt>
 <dd><p>The jet of the potential at the geometry of <code class="docutils literal notranslate"><span class="pre">input</span></code> along <code class="docutils literal notranslate"><span class="pre">direction</span></code>
 through <code class="docutils literal notranslate"><span class="pre">order</span></code>; see the module documentation.</p>
 <p>Without a registered callback the answer is <code class="docutils literal notranslate"><span class="pre">RGPOT_NO_JET</span></code>. A
@@ -1610,7 +1832,7 @@ callback safe to call with the handle’s <code class="docutils literal notransl
 <p class="rubric">Traits implemented</p>
 <dl class="rust impl">
 <dt class="sig sig-object rust" id="rgpot_core-eindir-rgpot_potential_t-Send">
-<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">impl</span></span><span class="w"> </span><span class="n"><span class="pre">Send</span></span><span class="w"> </span><span class="k"><span class="pre">for</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-Send" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="k"><span class="pre">unsafe</span></span><span class="w"> </span><span class="k"><span class="pre">impl</span></span><span class="w"> </span><span class="n"><span class="pre">Send</span></span><span class="w"> </span><span class="k"><span class="pre">for</span></span><span class="w"> </span><a class="reference internal" href="#rgpot_core-eindir-rgpot_potential_t" title="rgpot_core::eindir::rgpot_potential_t"><span class="n"><span class="pre">rgpot_potential_t</span></span></a></span><a class="headerlink" href="#rgpot_core-eindir-rgpot_potential_t-Send" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </dd></dl>
@@ -1644,24 +1866,71 @@ callback safe to call with the handle’s <code class="docutils literal notransl
 </div>
 <footer class="sy-foot">
   <div class="sy-foot-inner sy-container mx-auto">
-    <div class="meerkat-services" role="group" aria-label="Reading, citations and statistics">
-  <a href="https://antics.turtletech.us/share/058eb67a-cc74-400e-ae83-7a2acba6e487">
-    <img src="../../_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy">
-  </a>
-  <a href="../../stats.html">
-    <img src="../../_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy">
-  </a>
-  <a href="../../citing.html">
-    <img src="../../_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy">
-  </a>
-  <a href="https://snapper.turtletech.us/community/">
-    <img src="../../_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy">
-  </a>
-  <button type="button" class="sembr-toggle" aria-pressed="false">
-    One sentence per line <span class="sembr-state">off</span>
-  </button>
-  <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
-</div>
+    
+    <div
+      style="
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        margin-bottom: 1.5rem;
+        color: var(--sy-c-text-weak);
+        font-size: 0.9em;
+      "
+    >
+      <div
+        style="
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 1rem;
+          align-items: center;
+        "
+      >
+
+        
+        <span style="display: inline-flex; align-items: center; gap: 0.3em">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="1em"
+            height="1em"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M7,20H4V4h3V20z M14,20h-3V12h3V20z M21,20h-3V8h3V20z" />
+          </svg>
+          <span
+            >Analytics by
+            <a
+              href="https://antics.turtletech.us/"
+              target="_blank"
+              rel="noopener noreferrer"
+              style="color: inherit; text-decoration: underline"
+              >antics</a>
+            ></span
+          >
+        </span>
+
+        
+        <span style="display: inline-flex; align-items: center; gap: 0.3em">
+          <span>provided by</span>
+          <span style="display: inline-flex; align-items: center; gap: 0.3em">
+            <svg xmlns="http://www.w3.org/2000/svg" width="1.4em" height="1.4em" viewBox="0 0 64 64" aria-hidden="true"><g fill-rule="evenodd"><ellipse cx="32" cy="11" fill="#80D25B" rx="7" ry="9"/><path fill="#80D25B" d="M20.3,46c0,0-3.2,9.9.3,13.8c3.5,3.9 6.1,3.4 6.1-6C26.8,44.3 20.3,46 20.3,46Z"/><path fill="#80D25B" d="M38.3,46c0,0-3.2,9.9.4,13.8c3.5,3.9 6.1,3.4 6.1-6C44.8,44.3 38.3,46 38.3,46Z" transform="matrix(-1 0 0 1 81.8 0)"/><path fill="#80D25B" d="M20.6,21.2c0,0-6.7-5.8-10.5-5.2C6.2,16.7 6,22.2 6,24c0,1.8 1.8,13.3 3.8,12.5c2-0.8 4-8.5 4-8.5c1.9,2.3 4.8,2.5 4.8,2.5L20.6,21.2Z"/><path fill="#80D25B" d="M57.6,21.2c0,0-6.6-5.8-10.5-5.2C43.2,16.7 43,22.2 43,24c0,1.8 1.8,13.3 3.8,12.5c2-0.8 4-8.5 4-8.5c1.9,2.3 4.8,2.5 4.8,2.5L57.6,21.2Z" transform="matrix(-1 0 0 1 100.623 0)"/><path fill="#BD7575" stroke="#595959" stroke-linecap="round" stroke-width="2" d="M32,53C40.8,53 48,44.5 48,34C48,23.5 46.7,17 32,17C17.3,17 16,23.5 16,34C16,44.5 23.2,53 32,53Z"/><polygon fill="#BD7575" stroke="#595959" stroke-linecap="round" stroke-width="2" points="32 22 38.9 26 38.9 34 32 38 25.1 34 25.1 26"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M30,8C28.9,8 28,8.9 28,10"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M36,8C34.9,8 34,8.9 34,10" transform="matrix(-1 0 0 1 70 0)"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M32.1,38.2L32.1,52.4M32,21.7L32,17M25.2,26L17.7,23.1M25.1,34.2L16.8,38.9"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M46.2,26L38.7,23.1" transform="matrix(-1 0 0 1 84.951 0)"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M47.1,34.2L38.8,38.9" transform="matrix(-1 0 0 1 85.891 0)"/></g></svg>
+            <a
+              href="https://turtletech.us/"
+              target="_blank"
+              rel="noopener noreferrer"
+              style="color: inherit; text-decoration: underline"
+              >TurtleTech ehf</a
+            >
+          </span>
+        </span>
+      </div>
+    </div>
+
+    
     <div class="sy-foot-reserved md:flex justify-between items-center">
       <div class="sy-foot-copyright"><p>2025--present, rgpot developers</p>
   
@@ -1672,21 +1941,16 @@ callback safe to call with the handle’s <code class="docutils literal notransl
     
     <a href="https://shibuya.lepture.com">Shibuya theme</a>.
   </p>
-</div>
-      <div class="sy-foot-socials">
-  <a href="https://github.com/OmniPotentRPC/rgpot" aria-label="GitHub">
-    <iconify-icon icon="simple-icons:github"></iconify-icon>
-  </a></div>
+</div> <div class="sy-foot-socials">
+<a href="https://github.com/OmniPotentRPC/rgpot" aria-label="GitHub">
+  <iconify-icon icon="simple-icons:github"></iconify-icon>
+</a></div>
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=3304f9e4"></script>
-      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
-      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
-      <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
-      <script src="../../_static/copybutton.js?v=fc97db16"></script>
-      <script src="../../_static/target-highlight.js?v=c67b1dd8"></script>
-      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
-      <script defer="defer" src="../../_static/meerkat-events.js?v=51b12565"></script>
-      <script src="../../_static/shibuya.js?v=50760d75"></script></body>
+      <script src="../../_static/documentation_options.js?v=e55a5be6"></script>
+      <script src="../../_static/doctools.js?v=9a2dae69"></script>
+      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+      <script src="../../_static/target-highlight.js?v=df7d332b"></script>
+      <script src="../../_static/shibuya.js?v=cac61aee"></script></body>
 </html>

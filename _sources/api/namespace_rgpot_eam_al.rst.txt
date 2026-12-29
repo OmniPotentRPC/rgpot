@@ -35,11 +35,11 @@ Embedded-atom aluminium with double-exponential pair, density, and an eighth-ord
 The energy is a pair sum plus a per-atom embedding term, E = sum\_{i<j} phi(r_ij) + sum_i F(rho_i),
 rho_i = sum\_{j /= i} rho(r_ij),
 
-so the force on atom ``i`` couples to ``F'`` evaluated at every neighbour's density as well as at its own. Three passes turn that into a gather: densities first, then ``F`` and ``F'`` for all atoms, then the force. By the time the force loop runs, ``F'(rho_j)`` is a plain array lookup, and atom ``i`` can sum the whole force acting on it while writing only ``f(:, i)`` : f_i = sum_j [ phi'(r_ij) + (F'_i + F'_j) rho'(r_ij) ] rhat_ij,
+so the force on atom ``i`` couples to F ``evaluated at every neighbour's density as well as at its own. Three passes turn that into a gather: densities first, then`` F ``and`` F' ``for all atoms, then the force. By the time the force loop runs,`` F'(rho_j) ``is a plain array lookup, and atom`` i ``can sum the whole force acting on it while writing only`` f(:, i) : f_i = sum_j [ phi&rsquo;(r_ij) + (F'_i + F'_j) rho'(r_ij) ] rhat_ij,
 
 with ``rhat_ij`` the unit vector from ``i`` towards ``j``. This is where :ref:`EAM <doxid-class_e_a_m>` closes and a bond-order gather does not: the neighbour-dependent factor is one scalar per atom, not a sum that has to be rebuilt by walking atom ``j`` 's own neighbour list.
 
-An optional ``strain`` receives dE/dε for the right strain r -> r (I+ε), in the order xx, yy, zz, yz, xz, xy. Each end of a neighbour adds half of ``weight * vec (outer) vec``, where ``vec`` is the image vector from ``i`` to ``j`` and ``weight = phi'(r)/r + F'(rho_i)*rho'(r)/r + F'(rho_j)*rho'(r)/r``. Without ``strain`` that branch is not taken, and the force loop does no extra arithmetic.
+An optional ``strain`` receives dE/dε for the right strain r -> r (I+ε), in the order xx, yy, zz, yz, xz, xy. Each end of a neighbour adds half of ``weight * vec (outer) vec``, where ``vec`` is the image vector from ``i`` to ``j`` and weight = phi (r)/r + F'(rho_i)\*rho'(r)/r + F'(rho_j)\*rho'(r)/r ``. Without`` strain` that branch is not taken, and the force loop does no extra arithmetic.
 
 Global Functions
 ----------------
@@ -64,7 +64,7 @@ Interaction cutoff, the radius the neighbour table is built at.
 
 Energy and forces for ``positions`` (3 x natoms) in ``cell``.
 
-Per ordered neighbour entry the density pass evaluates the two density exponentials once and keeps ``rho(r)`` and ``rho'(r)``; the force pass adds the two pair exponentials. The shifts at ``rcut`` are evaluated once per call. scripts/validation/eam_al.py checks these forms, the Horner embedding and the gather force against the closed form in the module header.
+Per ordered neighbour entry the density pass evaluates the two density exponentials once and keeps ``rho(r)`` and rho (r) ``; the force pass adds the two pair exponentials. The shifts at`` rcut` are evaluated once per call. scripts/validation/eam_al.py checks these forms, the Horner embedding and the gather force against the closed form in the module header.
 
 ``strain``, when present, receives dE/dε in eV. A missing ``strain`` gives ``w_atom`` no rows, and the force loop skips the virial.
 

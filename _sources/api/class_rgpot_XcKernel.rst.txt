@@ -21,7 +21,7 @@ Overview
 	public:
 		// typedefs
 	
-		typedef int(*)(std::int64_t npts, std::int64_t nbf, const double*chi, const double*dchi, const double*lapl_chi, const double*hess_chi, const double*const*scal, double*out) :target:`KernelFn<doxid-classrgpot_1_1_xc_kernel_1aaf495947b0383b4dfd08781086f6a3a1>`;
+		typedef int(*)(std::int64_t npts, std::int64_t nbf, const double*chi, const double*dchi, const double*lapl_chi, const double*hess_chi, const double*const*scal, double*out) :target:`KernelFn<doxid-classrgpot_1_1_xc_kernel_1ac1a4e5c9e88fb977b76b1bee790b66b8>`;
 
 		// construction
 	

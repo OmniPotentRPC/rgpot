@@ -28,7 +28,6 @@ Overview
 		// construction
 	
 		:target:`ORCACPot<doxid-classrgpot_1_1_o_r_c_a_c_pot_1af54db3688b4cedde29170dc842bff202>`(:ref:`ORCACConfig<doxid-structrgpot_1_1_o_r_c_a_c_config>` config);
-		:ref:`ORCACPot<doxid-classrgpot_1_1_o_r_c_a_c_pot_1a761aebc42d00125fdda54c35c37b6dbb>`(const void* config_words, std::size_t n_words, :ref:`ORCACConfig<doxid-structrgpot_1_1_o_r_c_a_c_config>` summary);
 		:target:`ORCACPot<doxid-classrgpot_1_1_o_r_c_a_c_pot_1ab4358b09d9c69e3a9b250b787066cb3e>`(const ORCACPot&);
 		:target:`~ORCACPot<doxid-classrgpot_1_1_o_r_c_a_c_pot_1a43045f660cd4ef62dd6000b9dc0648e9>`();
 
@@ -50,19 +49,6 @@ Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
 
-
-Construction
-------------
-
-.. index:: pair: function; ORCACPot
-.. _doxid-classrgpot_1_1_o_r_c_a_c_pot_1a761aebc42d00125fdda54c35c37b6dbb:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	ORCACPot(const void* config_words, std::size_t n_words, :ref:`ORCACConfig<doxid-structrgpot_1_1_o_r_c_a_c_config>` summary)
-
-``config_words`` is a flat PotentialConfig message of ``n_words`` words. liborcac lowers ``common`` itself. ``summary`` is the orca arm, kept for config() and for the fields that are not the message bytes.
 
 Methods
 -------
@@ -87,7 +73,7 @@ Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cl
 
 	virtual uint64_t paramsKey() const
 
-The library path and the message that was sent.
+The library path and every :ref:`ORCACConfig <doxid-structrgpot_1_1_o_r_c_a_c_config>` field that shapes a run.
 
 .. index:: pair: function; available
 .. _doxid-classrgpot_1_1_o_r_c_a_c_pot_1affce4fb67d47a3023192047ef3cb18c0:
@@ -97,7 +83,7 @@ The library path and the message that was sent.
 
 	bool available() const
 
-True when liborcac loaded and the session was created.
+True when liborcac loaded, speaks ABI 1 and the session was created.
 
 .. index:: pair: function; loadError
 .. _doxid-classrgpot_1_1_o_r_c_a_c_pot_1ae692fcc1fe7b807824b0213f556a91ee:

@@ -1,5 +1,3 @@
-.. Written by meerkat from ipi.org
-
 
 
 i-PI socket server and driver
@@ -25,7 +23,7 @@ The cell and its inverse are 3x3, with lattice vectors in the columns.
 Internally rgpot stores lattice vectors as rows, and both sides transpose.
 The virial is the extensive tensor in hartree, ``W_ij = sum_a F_a,i * r_a,j``.
 It is not divided by the cell volume.
-The rgpot Cauchy stress is ``sigma = -W / V`` in eV/Angstrom^3.
+The rgpot Cauchy stress is ``sigma = -W / V`` in eV/Angstrom\ :sup:`3`\.
 The protocol carries no species, so each driver keeps its own list.
 
 Server: IPIPot
@@ -95,7 +93,7 @@ With ``RGPOT_HAS_IPI`` the extension has ``rgpot.IPIPot(address, timeout_s=30.0)
 The address forms are those above.
 ``__call__`` takes positions and the box in Angstrom.
 It returns the energy in eV, the forces in eV per Angstrom and the variance.
-The ``stress()`` method returns the last Cauchy tensor in eV/Angstrom^3.
+The ``stress()`` method returns the last Cauchy tensor in eV/Angstrom\ :sup:`3`\.
 Its shape is ``(3, 3)``, and it is ``None`` before a successful call.
 A bad address raises ``ValueError``.
 A timeout or protocol failure raises ``RuntimeError``.

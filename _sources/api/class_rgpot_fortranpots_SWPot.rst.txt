@@ -10,7 +10,7 @@ class rgpot::fortranpots::SWPot
 Overview
 ~~~~~~~~
 
-Stillinger-Weber silicon (PotType::SWSi), atomic number 14. :ref:`More...<details-classrgpot_1_1fortranpots_1_1_s_w_pot>`
+Stillinger-Weber silicon (PotType::SWSi). :ref:`More...<details-classrgpot_1_1fortranpots_1_1_s_w_pot>`
 
 
 .. ref-code-block:: cpp
@@ -29,14 +29,13 @@ Stillinger-Weber silicon (PotType::SWSi), atomic number 14. :ref:`More...<detail
 		void :ref:`forceImpl<doxid-classrgpot_1_1fortranpots_1_1_s_w_pot_1a05a11290d9737352a2334d9af68d9c96>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		void :ref:`forceBatchImpl<doxid-classrgpot_1_1fortranpots_1_1_s_w_pot_1a646ab43fdf40d96a84652665a463eb4b>`(const :ref:`ForceBatch<doxid-structrgpot_1_1_force_batch>`& batch) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1fortranpots_1_1_s_w_pot_1a6e27ac9a4a57755264f4ad2a006d2cb0>`() const;
-		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1fortranpots_1_1_s_w_pot_1a74d124d8d1eff29f02d02e0e1c8f02b9>`() const;
 	};
 .. _details-classrgpot_1_1fortranpots_1_1_s_w_pot:
 
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Stillinger-Weber silicon (PotType::SWSi), atomic number 14. Epsilon is eOn's 2.16826 \* 1.06767385 = 2.3149945 eV, not the published 2.16723920 eV of PotType::SWSi1985. Their ratio is 1.068176741337. The factor 1.06767385 is untraced; see :ref:`rgpot_sw.f90 <doxid-rgpot__sw_8f90_source>`.
+Stillinger-Weber silicon (PotType::SWSi). Epsilon is eOn's 2.16826 \* 1.06767385 = 2.3149945 eV, not the published 2.16723920 eV of PotType::SWSi1985. Their ratio is 1.068176741337. The factor 1.06767385 is untraced; see :ref:`rgpot_sw.f90 <doxid-rgpot__sw_8f90_source>`.
 
 Methods
 -------
@@ -72,14 +71,4 @@ Batched forces, energy and optional stress, with the same opt-in flag.
 Concurrency and evaluation capabilities of this potential.
 
 Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
-
-.. index:: pair: function; paramsKey
-.. _doxid-classrgpot_1_1fortranpots_1_1_s_w_pot_1a74d124d8d1eff29f02d02e0e1c8f02b9:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	virtual uint64_t paramsKey() const
-
-Version of the numerics. The result cache keys on it.
 

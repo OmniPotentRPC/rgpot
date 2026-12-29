@@ -44,7 +44,7 @@ Fields
 
 	lc_row_grid* handle = nullptr
 
-The grid, which the caller frees with ``ops->free``. Null when ``:ref:`cannot_bin <doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a7e3bd4266a946fb6aff7a94bb4532b6f>``` is set.
+The grid, which the caller frees with ``ops->free``. Null when ``cannot_bin`` is set.
 
 .. index:: pair: variable; cannot_bin
 .. _doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a7e3bd4266a946fb6aff7a94bb4532b6f:

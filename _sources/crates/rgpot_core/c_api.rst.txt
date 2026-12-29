@@ -117,14 +117,14 @@
 
    .. rubric:: Re-exports
 
-   * :rust:any:`rgpot_core::eindir::rgpot_potential_set_peer_capabilities`
-   * :rust:any:`rgpot_core::eindir::rgpot_eval_counts_t`
-   * :rust:any:`rgpot_core::eindir::rgpot_fused_settings_default`
-   * :rust:any:`rgpot_core::eindir::rgpot_fused_settings_t`
-   * :rust:any:`rgpot_core::eindir::rgpot_potential_eval_counts`
-   * :rust:any:`rgpot_core::eindir::rgpot_potential_free_eindir`
-   * :rust:any:`rgpot_core::eindir::rgpot_potential_fused_error_kind`
-   * :rust:any:`rgpot_core::eindir::rgpot_potential_new_eindir`
-   * :rust:any:`rgpot_core::eindir::rgpot_potential_reset_eval_counts`
-   * :rust:any:`rgpot_core::eindir::rgpot_potential_set_fused_settings`
-   * :rust:any:`rgpot_core::fused::rgpot_fused_error_kind_t`
+   * :rust:any:``rgpot_core::eindir::rgpot_potential_set_peer_capabilities``
+   * :rust:any:``rgpot_core::eindir::rgpot_eval_counts_t``
+   * :rust:any:``rgpot_core::eindir::rgpot_fused_settings_default``
+   * :rust:any:``rgpot_core::eindir::rgpot_fused_settings_t``
+   * :rust:any:``rgpot_core::eindir::rgpot_potential_eval_counts``
+   * :rust:any:``rgpot_core::eindir::rgpot_potential_free_eindir``
+   * :rust:any:``rgpot_core::eindir::rgpot_potential_fused_error_kind``
+   * :rust:any:``rgpot_core::eindir::rgpot_potential_new_eindir``
+   * :rust:any:``rgpot_core::eindir::rgpot_potential_reset_eval_counts``
+   * :rust:any:``rgpot_core::eindir::rgpot_potential_set_fused_settings``
+   * :rust:any:``rgpot_core::fused::rgpot_fused_error_kind_t``

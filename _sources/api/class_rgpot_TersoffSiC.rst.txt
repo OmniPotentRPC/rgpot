@@ -150,7 +150,7 @@ The bond order of a neighbour needs that neighbour's full list, so the copies re
 
 	void forceImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const
 
-Forces, energy and the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of :ref:`stress.hpp <doxid-stress_8hpp_source>`. The virial sums each bond vector times the energy gradient with respect to it. A cell with a face spacing of at most twice the cutoff is summed over every image in range, an atom's own images included.
+Forces, energy and the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of :ref:`stress.hpp <doxid-stress_8hpp_source>`. The virial sums each folded bond vector times the energy gradient with respect to it.
 
 .. index:: pair: function; setHeldSkin
 .. _doxid-classrgpot_1_1_tersoff_si_c_1ad8c45be1ac5c94f703e4a8d721613b83:
@@ -172,7 +172,7 @@ Keep one Verlet list across forceImpl calls.
 	*
 		- skin
 
-		- Extra search distance, Angstrom. Zero, the default, uses the internal list, with a skin of one fifth of the cutoff (none in Stream mode). A positive skin reuses the pairs until an atom has moved by more than skin/2 since the last build, or the cell or the atom count changes. The instance then reports perImageInstances. A cell summed over its images keeps no list.
+		- Extra search distance, Angstrom. Zero, the default, uses the internal list, with a skin of one fifth of the cutoff (none in Stream mode). A positive skin reuses the pairs until an atom has moved by more than skin/2 since the last build, or the cell or the atom count changes. The instance then reports perImageInstances.
 
 .. index:: pair: function; setNeighbourMode
 .. _doxid-classrgpot_1_1_tersoff_si_c_1a6e261e4cb5db6845668060174c677b9b:
@@ -182,7 +182,7 @@ Keep one Verlet list across forceImpl calls.
 
 	void setNeighbourMode(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode)
 
-Auto, Stored and Stream all use the shared neighbour layer. The bonds of an atom are summed in the order of its partners in each.
+Auto, Stored and Stream all use the shared neighbour layer. One thread agrees with the old ordered walk to within 1e-12.
 
 .. index:: pair: function; listReused
 .. _doxid-classrgpot_1_1_tersoff_si_c_1a101dc829f029e17ef24c20a22f2ea196:
@@ -192,7 +192,7 @@ Auto, Stored and Stream all use the shared neighbour layer. The bonds of an atom
 
 	bool listReused() const
 
-True when the last energy or force call kept the Verlet list. A cell with a face spacing of at most twice the cutoff is summed over its images without a list.
+True when the last energy or force call kept the Verlet list.
 
 .. index:: pair: function; heldList
 .. _doxid-classrgpot_1_1_tersoff_si_c_1a65b3d20d0d0e4ec42dbcdb5845993215:
@@ -202,7 +202,7 @@ True when the last energy or force call kept the Verlet list. A cell with a face
 
 	const :ref:`nlist::NeighborList<doxid-structrgpot_1_1nlist_1_1_neighbor_list>`& heldList() const
 
-The list forceImpl keeps. Not built until a call with a positive skin, and not after a call that sums over images.
+The list forceImpl keeps. Not built until a call with a positive skin.
 
 .. index:: pair: function; energyAndGradient
 .. _doxid-classrgpot_1_1_tersoff_si_c_1a0957e1a066c9f67a14b9ba4b1ca7eca2:

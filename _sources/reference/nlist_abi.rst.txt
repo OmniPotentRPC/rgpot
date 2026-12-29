@@ -1,5 +1,3 @@
-.. Written by meerkat from nlist_abi.org
-
 
 
 Neighbour-list C ABI
@@ -35,27 +33,27 @@ Codes
 
 .. table::
 
-    +-------------------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
-    | Code                    | Value | ``rgpot_nlist_strerror`` text                                                                                                      |
-    +=========================+=======+====================================================================================================================================+
-    | ``RGPOT_NLIST_OK``      |     0 | ok                                                                                                                                 |
-    +-------------------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
-    | ``RGPOT_NLIST_ERR_ABI`` |     1 | neighbour request abi or size does not match this library                                                                          |
-    +-------------------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
-    | ``RGPOT_NLIST_NULL``    |     2 | a required neighbour pointer is null                                                                                               |
-    +-------------------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
-    | ``RGPOT_NLIST_CUTOFF``  |     3 | cutoff and skin must be finite and >= 0                                                                                            |
-    +-------------------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
-    | ``RGPOT_NLIST_BOX``     |     4 | box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double |
-    +-------------------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
-    | ``RGPOT_NLIST_SHAPE``   |     5 | neighbour shape, shell or cut is not a supported value                                                                             |
-    +-------------------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
-    | ``RGPOT_NLIST_SHORT``   |     6 | neighbour buffer is shorter than the list; needed holds the full count                                                             |
-    +-------------------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
-    | ``RGPOT_NLIST_NOMEM``   |     7 | the neighbour list does not fit in memory: the cell is too small or too thin for the cutoff                                        |
-    +-------------------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
-    | ``RGPOT_NLIST_SKIN``    |     8 | a positive skin needs a loose cut; a strict cut stores no buffer                                                                   |
-    +-------------------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
+    +-------------------------+-------+------------------------------------------------------------------------+
+    | Code                    | Value | ``rgpot_nlist_strerror`` text                                          |
+    +=========================+=======+========================================================================+
+    | ``RGPOT_NLIST_OK``      |     0 | ok                                                                     |
+    +-------------------------+-------+------------------------------------------------------------------------+
+    | ``RGPOT_NLIST_ERR_ABI`` |     1 | neighbour request abi or size does not match this library              |
+    +-------------------------+-------+------------------------------------------------------------------------+
+    | ``RGPOT_NLIST_NULL``    |     2 | a required neighbour pointer is null                                   |
+    +-------------------------+-------+------------------------------------------------------------------------+
+    | ``RGPOT_NLIST_CUTOFF``  |     3 | cutoff and skin must be finite and >= 0                                |
+    +-------------------------+-------+------------------------------------------------------------------------+
+    | ``RGPOT_NLIST_BOX``     |     4 | box must be finite, and a periodic box must have positive volume       |
+    +-------------------------+-------+------------------------------------------------------------------------+
+    | ``RGPOT_NLIST_SHAPE``   |     5 | neighbour shape, shell or cut is not a supported value                 |
+    +-------------------------+-------+------------------------------------------------------------------------+
+    | ``RGPOT_NLIST_SHORT``   |     6 | neighbour buffer is shorter than the list; needed holds the full count |
+    +-------------------------+-------+------------------------------------------------------------------------+
+    | ``RGPOT_NLIST_NOMEM``   |     7 | neighbour list allocation failed                                       |
+    +-------------------------+-------+------------------------------------------------------------------------+
+    | ``RGPOT_NLIST_SKIN``    |     8 | a positive skin needs a loose cut; a strict cut stores no buffer       |
+    +-------------------------+-------+------------------------------------------------------------------------+
 
 The functions that take a request check it in this order.
 A null request returns ``RGPOT_NLIST_NULL``.
@@ -68,13 +66,7 @@ A negative or non-finite ``cutoff`` or ``skin`` returns ``RGPOT_NLIST_CUTOFF``.
 ``skin > 0`` with ``cut`` 0 returns ``RGPOT_NLIST_SKIN``.
 A non-finite element of ``box9``, or a zero-volume box with any periodic axis,
 returns ``RGPOT_NLIST_BOX``.
-So does a box whose periodic vectors are longer than its face spacings by a
-factor near 1e7: rounding then hides the short vectors of the lattice.
 A failed allocation returns ``RGPOT_NLIST_NOMEM``.
-So does a cell with more than 2^20 images of one atom within the search radius,
-or a list larger than the memory the machine has; both are refused before
-anything is allocated.
-The shifts of a list count the caller's own vectors, however slanted they are.
 
 Types
 ~~~~~
@@ -105,10 +97,8 @@ Outputs
 Errors
     the codes listed under Codes for a bad request.
 
-A half list keeps one direction of each pair.
-Of the images ``S`` and ``-S`` of an atom with itself it keeps the one whose three
-shifts have a positive sum, and for a sum of zero the one whose last nonzero
-shift is positive.
+A half list keeps one direction of each pair, with the rule vesin uses for an
+atom and its own periodic image.
 A full list keeps both directions.
 A cluster list stores every neighbour, so it needs ``shell`` 1.
 
@@ -252,7 +242,7 @@ Units
 
 Outputs
     zeroes
-    ``*request``, then sets ``bytes``, ``abi``, a half pair list with a strict cut, every axis periodic, and all three ``want_*``
+    ``\*request``, then sets ``bytes``, ``abi``, a half pair list with a strict cut, every axis periodic, and all three ``want_*``
     flags.
     ``cutoff`` and ``skin`` stay 0.
 
@@ -278,9 +268,9 @@ Units
     written ``vector`` and ``distance`` share the caller's length unit.
 
 Outputs
-    ``*needed`` is the number of pairs in the list.
-    ``*count`` is the number written, at most ``out->cap``.
-    A null ``out``, or ``out->cap`` 0, writes no pair, sets ``*count`` to 0 and returns
+    ``\*needed`` is the number of pairs in the list.
+    ``\*count`` is the number written, at most ``out->cap``.
+    A null ``out``, or ``out->cap`` 0, writes no pair, sets ``\*count`` to 0 and returns
     ``RGPOT_NLIST_OK``; this is the size probe.
 
 Errors
@@ -288,7 +278,7 @@ Errors
     longer.
     The request, geometry and buffer errors listed under Codes and
     ``rgpot_nlist_soa``.
-    On an error other than ``RGPOT_NLIST_SHORT``, ``*count`` is 0.
+    On an error other than ``RGPOT_NLIST_SHORT``, ``\*count`` is 0.
 
 Each call searches again; the probe and the fill search twice.
 
@@ -310,13 +300,13 @@ Units
     as ``rgpot_nlist_build``.
 
 Outputs
-    ``*walk``, a new walk over the geometry.
+    ``\*walk``, a new walk over the geometry.
     The walk does not store the pairs of the whole system.
 
 Errors
     ``RGPOT_NLIST_NULL`` for a null ``walk``.
     The request and geometry errors listed under Codes.
-    On any error ``*walk`` is null when ``walk`` is not null.
+    On any error ``\*walk`` is null when ``walk`` is not null.
 
 ``rgpot_nlist_walk_pull``
 ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -336,15 +326,15 @@ Units
 
 Outputs
     up to ``out->cap`` pairs written into ``out``.
-    ``*count`` is the number written.
-    ``*done`` is 1 once the geometry is exhausted, which can be on a pull that also
+    ``\*count`` is the number written.
+    ``\*done`` is 1 once the geometry is exhausted, which can be on a pull that also
     wrote pairs.
     ``out->cap`` 0 writes nothing and does not advance.
 
 Errors
     ``RGPOT_NLIST_NULL`` for a null ``walk`` or ``out``.
     The buffer errors of ``rgpot_nlist_soa``.
-    An error does not advance the walk and sets ``*count`` to 0.
+    An error does not advance the walk and sets ``\*count`` to 0.
 
 ``rgpot_nlist_walk_close``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -389,7 +379,7 @@ Outputs
     the pairs of every system, system 0 first.
     ``first`` and ``second`` index the concatenated positions.
     ``system[p]`` is the system of pair ``p``.
-    ``*needed``, ``*count`` and the size probe behave as in ``rgpot_nlist_build``.
+    ``\*needed``, ``\*count`` and the size probe behave as in ``rgpot_nlist_build``.
 
 Errors
     ``RGPOT_NLIST_NULL`` when ``nsystems > 0`` and ``positions``, ``counts`` or
@@ -413,11 +403,11 @@ Units
     none.
 
 Outputs
-    ``*builder``, a builder that holds no list yet.
+    ``\*builder``, a builder that holds no list yet.
 
 Errors
     ``RGPOT_NLIST_NULL`` for a null ``builder``; ``RGPOT_NLIST_NOMEM`` with
-    ``*builder`` null when the allocation fails.
+    ``\*builder`` null when the allocation fails.
 
 ``rgpot_nlist_builder_update``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -439,7 +429,7 @@ Units
     as ``rgpot_nlist_build``.
 
 Outputs
-    ``*reused`` is 1 when the stored list was kept, else 0.
+    ``\*reused`` is 1 when the stored list was kept, else 0.
     The list is kept when ``n`` and every request field are unchanged and the atom
     moves fit in the skin together with the image moves of a cell change.
     The image move is the largest displacement of a stored shift between the old
@@ -450,7 +440,7 @@ Outputs
     A cluster list is searched again when an atom moves by whole cells.
     With ``skin`` 0 the list is kept only when the folded coordinates and ``box9`` did
     not change.
-    ``out``, ``*count``, ``*needed`` and the size probe behave as in
+    ``out``, ``\*count``, ``\*needed`` and the size probe behave as in
     ``rgpot_nlist_build``.
     On a kept list ``shift`` is relative to the positions of this call, and ``vector``
     and ``distance`` describe the geometry of the last search.
@@ -548,16 +538,16 @@ Outputs
     ``vector`` is in Fortran ``(3, npairs)`` order, ``x y z`` of pair 0, then pair 1.
     Vectors and distances are computed from these positions even when the stored
     search is reused.
-    ``*count`` is the number of such pairs, which can exceed ``cap``; at most ``cap``
+    ``\*count`` is the number of such pairs, which can exceed ``cap``; at most ``cap``
     are written.
-    A null ``first`` writes no pair and only sets ``*count``.
-    ``*reused`` is 1 when the stored search was kept.
+    A null ``first`` writes no pair and only sets ``\*count``.
+    ``\*reused`` is 1 when the stored search was kept.
 
 Errors
-    ``RGPOT_NLIST_NULL`` with ``*count`` 0 when ``list``, ``positions``, ``box9``
+    ``RGPOT_NLIST_NULL`` with ``\*count`` 0 when ``list``, ``positions``, ``box9``
     or ``periodic`` is null.
     ``RGPOT_NLIST_SHORT`` when ``first`` is not null and the count exceeds ``cap``.
-    The geometry codes listed under Codes, with ``*count`` 0.
+    The geometry codes listed under Codes, with ``\*count`` 0.
 
 The list keeps a builder that searches at ``cutoff + skin`` with a loose cut when
 ``skin > 0``, and at ``cutoff`` with a strict cut when ``skin`` is 0.

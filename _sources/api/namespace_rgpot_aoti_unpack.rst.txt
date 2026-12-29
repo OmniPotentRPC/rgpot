@@ -10,6 +10,8 @@ namespace rgpot::aoti_unpack
 	namespace_rgpot_aoti_unpack_detail.rst
 	struct_rgpot_aoti_unpack_CacheRoot.rst
 	struct_rgpot_aoti_unpack_Unpacked.rst
+	struct_rgpot_aoti_unpack_ZipEntry.rst
+	class_rgpot_aoti_unpack_ZipReader.rst
 
 Overview
 ~~~~~~~~
@@ -31,6 +33,11 @@ Overview
 
 	struct :ref:`CacheRoot<doxid-structrgpot_1_1aoti__unpack_1_1_cache_root>`;
 	struct :ref:`Unpacked<doxid-structrgpot_1_1aoti__unpack_1_1_unpacked>`;
+	struct :ref:`ZipEntry<doxid-structrgpot_1_1aoti__unpack_1_1_zip_entry>`;
+
+	// classes
+
+	class :ref:`ZipReader<doxid-classrgpot_1_1aoti__unpack_1_1_zip_reader>`;
 
 	// global variables
 

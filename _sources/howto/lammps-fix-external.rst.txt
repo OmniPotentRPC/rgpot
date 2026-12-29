@@ -1,5 +1,3 @@
-.. Written by meerkat from lammps-fix-external.org
-
 
 
 Run LAMMPS with a Python potential

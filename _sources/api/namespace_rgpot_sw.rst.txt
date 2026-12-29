@@ -41,7 +41,7 @@ An atom ``i`` collects three-body force in two roles:
 
 * as the centre of a triplet ``(j, i, k)``, taking ``-(f_j + f_k)``;
 
-* as an end of a triplet centred on a neighbour ``m``, taking the end-atom force of ``(i, m, k)`` for every other neighbour ``k`` of ``m``. Another periodic image of ``i`` is such a ``k``.
+* as an end of a triplet centred on a neighbour ``m``, taking the end-atom force of ``(i, m, k)`` for every other neighbour ``k`` of ``m``.
 
 The two roles together reproduce the scatter sum exactly, at the cost of walking each neighbour's neighbour list. Energy accrues to the centre atom only, so it is counted once.
 

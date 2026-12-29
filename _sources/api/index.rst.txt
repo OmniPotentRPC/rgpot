@@ -17,12 +17,10 @@ API Reference
 	:hidden:
 
 	page_bug.rst
-	page_deprecated.rst
 
 .. rubric:: Related Pages:
 
 |	:doc:`page_bug`
-|	:doc:`page_deprecated`
 
 
 .. rubric:: Reference and Index:

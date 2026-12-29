@@ -1,5 +1,3 @@
-.. Written by meerkat from engine-gromacs.org
-
 
 
 GROMACS
@@ -31,7 +29,7 @@ becomes the box derivatives.
 GROMACS adds them to its virial, so the pressure and pressure coupling include
 the potential.
 A potential without a stress stops on a periodic box; see
-:doc:\`../reference/potential\_names\`.
+:doc:\`../reference/potential\ :sub:`names`\\`.
 
 ``gmx mdrun`` needs ``PLUMED_KERNEL`` pointed at ``libplumedKernel.so``.
 The test driver

@@ -43,8 +43,6 @@ The working type is double. Each product-sum is rgpot::simd::mul_add: a hardware
 
 The rounded image, d less the nearest lattice point in fractional coordinates, is returned without a search when a bound from its fractional coordinates shows that no other image is as short. The search would return the same bits.
 
-rgpot_minimage_wrap (:ref:`rgpot/nlist/rgpot_minimage.h <doxid-rgpot__minimage_8h_source>`) answers another question on a sheared cell: its fold is the nearest image only for a vector shorter than half the smallest face width.
-
 Methods
 -------
 

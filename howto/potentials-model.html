@@ -2,54 +2,39 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Analytic model surfaces - rgpot</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Quantum and machine-learned potentials" href="potentials-quantum.html" /><link rel="prev" title="Water potentials" href="potentials-water.html" />
-      <script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Analytic model surfaces - rgpot 3.9.0 documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Quantum and machine-learned potentials" href="potentials-quantum.html" /><link rel="prev" title="Water potentials" href="potentials-water.html" />
+      <link rel="canonical" href="https://rgpot.rgoswami.me/howto/potentials-model.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
-    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
-    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
-    <link rel="stylesheet" type="text/css" href="../_static/meerkat-site.css?v=5295e955" />
-    <link rel="stylesheet" type="text/css" href="../_static/meerkat-services.css?v=572dd5fb" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=44020203" />
     <link rel="stylesheet" type="text/css" href="../_static/doxyrest-pygments.css?v=ff3f4257" />
-    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
-    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/index.css?v=2b35a5a9" />
-    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/wght-italic.css?v=9c735437" />
-    <link rel="stylesheet" type="text/css" href="../_static/fonts/jetbrains-mono@5.3.1/index.css?v=8158df02" />
+    <link rel="stylesheet" type="text/css" href="../_static/doxyrest-shibuya.css" />
     <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
     <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=23824103" />
-    <style>
-  :root {
-    --sy-f-text: "Atkinson Hyperlegible Next Variable", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-    --sy-f-heading: var(--sy-f-text);
-    --sy-f-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  }
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
 </style>
-    
+    <meta property="og:type" content="website"/>
+  <meta property="og:url" content="https://rgpot.rgoswami.me/howto/potentials-model.html"/>
+  <meta property="og:title" content="Analytic model surfaces"/>
+    <meta name="twitter:card" content="summary"/>
   <!-- Sized PNG icons, apple touch icon, and manifest. html_favicon is favicon.svg. -->
 <link rel="icon" type="image/png" sizes="16x16" href="../_static/favicons/favicon-16x16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../_static/favicons/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../_static/favicons/android-chrome-192x192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="../_static/favicons/android-chrome-512x512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../_static/favicons/apple-touch-icon.png">
-<link rel="manifest" href="../_static/favicons/site.webmanifest"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="description" content="The ten surfaces on this page are the analytic test potentials of rgpot. Nine are closed forms." />
-<link rel="canonical" href="https://rgpot.rgoswami.me/howto/potentials-model.html" />
-<meta property="og:url" content="https://rgpot.rgoswami.me/howto/potentials-model.html" />
-<meta property="og:title" content="Analytic model surfaces" />
-<meta name="twitter:title" content="Analytic model surfaces" />
-<meta property="og:description" content="The ten surfaces on this page are the analytic test potentials of rgpot. Nine are closed forms." />
-<meta name="twitter:description" content="The ten surfaces on this page are the analytic test potentials of rgpot. Nine are closed forms." />
-<meta property="og:type" content="website" />
-<meta property="og:site_name" content="rgpot" />
-<meta name="twitter:card" content="summary" />
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://rgpot.rgoswami.me/#software","name":"rgpot","version":"4.0.0","description":"rgpot is a potential-energy library and Cap'n Proto RPC server for atomistic simulation codes.","url":"https://rgpot.rgoswami.me/","codeRepository":"https://github.com/OmniPotentRPC/rgpot","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://crates.io/crates/rgpot-core","https://pypi.org/project/rgpot/","https://github.com/OmniPotentRPC/rgpot"]},{"@type":"WebPage","@id":"https://rgpot.rgoswami.me/howto/potentials-model.html#webpage","name":"Analytic model surfaces","description":"The ten surfaces on this page are the analytic test potentials of rgpot. Nine are closed forms.","url":"https://rgpot.rgoswami.me/howto/potentials-model.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://rgpot.rgoswami.me/#website","name":"rgpot","url":"https://rgpot.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://rgpot.rgoswami.me/howto/potentials-model.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://rgpot.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Howto","item":"https://rgpot.rgoswami.me/howto.html"},{"@type":"ListItem","position":3,"name":"Analytic model surfaces","item":"https://rgpot.rgoswami.me/howto/potentials-model.html"}]}]}</script>
-<script defer src="https://antics-api.turtletech.us/antics.js" data-token="e1dd6884b0249e42f0db087e1510fe0e" data-errors="true"></script>
-<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
-<script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
-<link rel="apple-touch-icon" href="../_static/favicons/apple-touch-icon.png" />
-<link rel="manifest" href="../_static/favicons/site.webmanifest" />
-</head>
+<link rel="manifest" href="../_static/favicons/site.webmanifest">
+<!-- Antics analytics -->
+<script defer src="https://antics-api.turtletech.us/antics.js"></script>
+<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href})});</script></head>
 <body><div class="sy-head">
   <div class="sy-head-blur"></div>
   <div class="sy-head-inner sy-container mx-auto">
@@ -59,56 +44,44 @@
       <strong>rgpot</strong>
     </a>
     <div class="sy-head-nav" id="head-nav">
-      <nav class="sy-head-links"><ul><li class="link"><a href="../tutorials/quickstart.html">Tutorials</a></li><li class="link"><a href="pip-python.html">How-to</a></li><li class="link"><a href="../reference/architecture.html">Reference</a></li><li class="link"><a href="../explanation/index.html">Explanation</a></li>
-      <li class="link"><button class="js-menu" type="button" id="nav-trigger-5" aria-controls="nav-children-5">
+      <nav class="sy-head-links"><ul>
+      <li class="link"><button class="js-menu" type="button" id="nav-trigger-1" aria-controls="nav-children-1">
             <span>Ecosystem</span>
             <i class="i-lucide chevron-down"></i>
           </button>
-        <ul id="nav-children-5" aria-labelledby="nav-trigger-5"><li><a href="https://research.rgoswami.me/software/">
-                <span>Research Portal</span>
-                <small>Research software catalog</small>
-              </a></li><li><a href="https://scimap.rgoswami.me/">
-                <span>SciMap</span>
-                <small>Research software and its dependencies</small>
-              </a></li><li><a href="https://eondocs.org/">
+        <ul id="nav-children-1" aria-labelledby="nav-trigger-1"><li><a href="https://eondocs.org">
                 <span>eOn</span>
-                <small>Saddle searches on potential energy surfaces</small>
-              </a></li><li><a href="https://gpridge.rgoswami.me/">
-                <span>GPRidge</span>
-                <small>Gaussian-process minimum-energy paths and saddles</small>
-              </a></li><li><a href="https://rgconf.rgoswami.me/">
-                <span>rgconf</span>
-                <small>Cap'n Proto configuration schema, 8-layer resolver, and RFC 9162 provenance</small>
-              </a></li><li><a href="https://rgdesc.rgoswami.me/">
-                <span>rgdesc</span>
-                <small>Differentiable atomistic structural descriptors and pullback geometry</small>
-              </a></li><li><a href="https://rgmin.rgoswami.me/">
+                <small>Saddle point finding on potential energy surfaces</small>
+              </a></li><li><a href="https://rgpot.rgoswami.me">
+                <span>rgpot</span>
+                <small>Potential-energy library and Cap'n Proto RPC server</small>
+              </a></li><li><a href="https://omnipotentrpc.github.io/rgmin">
                 <span>rgmin</span>
-                <small>Local first-order minimization over eindir objectives</small>
-              </a></li><li><a href="https://rgsaddle.rgoswami.me/">
+                <small>Local minimization over eindir objectives</small>
+              </a></li><li><a href="https://omnipotentrpc.github.io/rgsaddle">
                 <span>rgsaddle</span>
-                <small>Saddle-point band, minimum-mode, and IRC sessions over rgmin</small>
-              </a></li><li><a href="https://cpmdc.rgoswami.me/">
+                <small>Band and minimum-mode saddle mechanics over rgmin</small>
+              </a></li><li><a href="https://cpmdc.rgoswami.me">
                 <span>cpmdc</span>
-                <small>Stable C ABI and Cap'n Proto interface for embedding OpenCPMD</small>
-              </a></li><li><a href="https://rgsafemath.rgoswami.me/">
-                <span>rgsafemath</span>
-                <small>Safe numeric helpers for scientific code</small>
-              </a></li><li><a href="https://docs.dseams.info/">
-                <span>d-SEAMS</span>
-                <small>Molecular structure analysis</small>
-              </a></li><li><a href="https://rgpycrumbs.rgoswami.me/">
+                <small>C ABI layer for embedding OpenCPMD</small>
+              </a></li><li><a href="https://rgpycrumbs.rgoswami.me">
                 <span>rgpycrumbs</span>
-                <small>Small Python helpers for scientific workflows</small>
-              </a></li><li><a href="https://chemparseplot.rgoswami.me/">
-                <span>chemparseplot</span>
-                <small>Parse and plot computational chemistry output</small>
-              </a></li><li><a href="https://anneal.rgoswami.me/">
-                <span>anneal</span>
-                <small>Simulated annealing utilities</small>
-              </a></li><li><a href="https://rsx.rgoswami.me/">
-                <span>rsx-rs</span>
-                <small>Streaming RAD-seq sex determination toolkit</small>
+                <small>Pure-Python computational library and CLI for chemical physics</small>
+              </a></li><li><a href="https://lode-org.github.io/minimage">
+                <span>minimage</span>
+                <small>Minimum-image convention on a general parallelepiped</small>
+              </a></li><li><a href="https://docs.rs/linkcell">
+                <span>linkcell</span>
+                <small>Periodic linked-cell k-nearest neighbour search</small>
+              </a></li><li><a href="https://lode-org.github.io/readcon-core">
+                <span>readcon</span>
+                <small>Reference implementation of versioned CON checkpoints</small>
+              </a></li><li><a href="https://lode-org.github.io/readcon-db">
+                <span>readcon-db</span>
+                <small>Mmap-backed CON campaign corpus store</small>
+              </a></li><li><a href="https://github.com/lode-org/readcon-ops">
+                <span>readcon-ops</span>
+                <small>Comparisons and rigid alignment of coordinate frames</small>
               </a></li></ul>
       </li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
@@ -270,18 +243,37 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../api/page_bug.html">Bug List</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../api/page_deprecated.html">Deprecated List</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/global.html">Global Namespace</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_OpenMM.html">namespace OpenMM</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_cache.html">namespace cache</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_cp2k.html">namespace cp2k</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_detail.html">namespace detail</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_detail-2.html">namespace detail</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_engine.html">namespace engine</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_eonc.html">namespace eonc</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields.html">namespace forcefields</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields.html">namespace forcefields</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields-2.html">namespace forcefields</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields-3.html">namespace forcefields</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_forcefields_unit_system.html">namespace forcefields::unit_system</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_forcefields_zhu_philpott_parameters.html">namespace forcefields::zhu_philpott_parameters</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_forcefields_Molecule.html">struct forcefields::Molecule</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_Ccl.html">class forcefields::Ccl</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_PotentialBase.html">class forcefields::PotentialBase</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_SpceCcl.html">class forcefields::SpceCcl</a></li>
@@ -289,11 +281,143 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_ZhuPhilpott.html">template class forcefields::ZhuPhilpott</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_fortranpots.html">namespace fortranpots</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr.html">namespace lr</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-2.html">namespace lr</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-3.html">namespace lr</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-4.html">namespace lr</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-5.html">namespace lr</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-6.html">namespace lr</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-7.html">namespace lr</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist.html">namespace nlist</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-2.html">namespace nlist</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_nlist_Hit.html">enum nlist::Hit</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-3.html">namespace nlist</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-4.html">namespace nlist</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-5.html">namespace nlist</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_nlist_ScaledInverse.html">enum nlist::ScaledInverse</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_orca.html">namespace orca</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_plugin.html">namespace plugin</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_plugin-2.html">namespace plugin</a><ul class="simple">
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_pocketfft.html">namespace pocketfft</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_pocketfft_detail.html">namespace pocketfft::detail</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot.html">namespace rgpot</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-2.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-3.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-4.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-5.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-6.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-7.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-8.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-9.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-10.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-11.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-12.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-13.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-14.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-15.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-16.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-17.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-18.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-19.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-20.html">namespace rgpot</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_WaitKind.html">enum rgpot::WaitKind</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-21.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-22.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-23.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-24.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-25.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-26.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-27.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-28.html">namespace rgpot</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_abi.html">namespace rgpot::abi</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_ad.html">namespace rgpot::ad</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_aoti_execstack.html">namespace rgpot::aoti_execstack</a></li>
@@ -311,7 +435,6 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_lr.html">namespace rgpot::lr</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_md.html">namespace rgpot::md</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_nlist.html">namespace rgpot::nlist</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_npz.html">namespace rgpot::npz</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_orca.html">namespace rgpot::orca</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_pair_hessian.html">namespace rgpot::pair_hessian</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_plugin.html">namespace rgpot::plugin</a></li>
@@ -322,16 +445,11 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_types.html">namespace rgpot::types</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_uma.html">namespace rgpot::uma</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_units.html">namespace rgpot::units</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_zip.html">namespace rgpot::zip</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_vesin_compat.html">namespace rgpot::vesin_compat</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_D3Damping.html">enum rgpot::D3Damping</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_EAMTableFormat.html">enum rgpot::EAMTableFormat</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_FusedSource.html">enum rgpot::FusedSource</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GFNMethod.html">enum rgpot::GFNMethod</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRErrorCode.html">enum rgpot::GPRErrorCode</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRFitObjective.html">enum rgpot::GPRFitObjective</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRPosteriorSolver.html">enum rgpot::GPRPosteriorSolver</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRPriorMean.html">enum rgpot::GPRPriorMean</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRProcess.html">enum rgpot::GPRProcess</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_HessianScheme.html">enum rgpot::HessianScheme</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_HvpScheme.html">enum rgpot::HvpScheme</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_LepsCollinearPreset.html">enum rgpot::LepsCollinearPreset</a></li>
@@ -365,9 +483,6 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedFingerprint.html">struct rgpot::FusedFingerprint</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedKey.html">struct rgpot::FusedKey</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedSettingsSpec.html">struct rgpot::FusedSettingsSpec</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_GPRConfig.html">struct rgpot::GPRConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_GPRModelReport.html">struct rgpot::GPRModelReport</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_GPRTrainingSet.html">struct rgpot::GPRTrainingSet</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HalfList.html">struct rgpot::HalfList</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HvpCentre.html">struct rgpot::HvpCentre</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HvpCounts.html">struct rgpot::HvpCounts</a></li>
@@ -407,7 +522,6 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_TeamFrom.html">struct rgpot::TeamFrom</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaCheckpointProvenance.html">struct rgpot::UmaCheckpointProvenance</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaConfig.html">struct rgpot::UmaConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaContract.html">struct rgpot::UmaContract</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_WaterConfig.html">struct rgpot::WaterConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XTBConfig.html">struct rgpot::XTBConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XTBDlopenConfig.html">struct rgpot::XTBDlopenConfig</a></li>
@@ -442,8 +556,6 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_EnginePot.html">class rgpot::EnginePot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ExprPot.html">class rgpot::ExprPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_FusedCache.html">template class rgpot::FusedCache</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GPRError.html">class rgpot::GPRError</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GPRPot.html">class rgpot::GPRPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GradientJet.html">class rgpot::GradientJet</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GromacsPot.html">class rgpot::GromacsPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_HessianVectorCache.html">class rgpot::HessianVectorCache</a></li>
@@ -489,14 +601,76 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TeamCap.html">class rgpot::TeamCap</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TeamThreshold.html">class rgpot::TeamThreshold</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TersoffSiC.html">class rgpot::TersoffSiC</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_UmaContractError.html">class rgpot::UmaContractError</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_UmaPot.html">class rgpot::UmaPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_UmaShapeError.html">class rgpot::UmaShapeError</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XTBDlopen.html">class rgpot::XTBDlopen</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XTBPot.html">class rgpot::XTBPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XcKernel.html">class rgpot::XcKernel</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ZBLPot.html">class rgpot::ZBLPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_registry.html">template class rgpot::registry</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-29.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-30.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-31.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-32.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-33.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-34.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-35.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-36.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-37.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-38.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-39.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-40.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-41.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-42.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-43.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-44.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-45.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-46.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-47.html">namespace rgpot</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-48.html">namespace rgpot</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_FoldKind.html">enum rgpot::FoldKind</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-49.html">namespace rgpot</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot_cuh2.html">namespace rgpot_cuh2</a><ul class="simple">
@@ -567,16 +741,28 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot_workspace.html">namespace rgpot_workspace</a><ul class="simple">
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_simd.html">namespace simd</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_simd-2.html">namespace simd</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_simd_Mode.html">enum simd::Mode</a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_std.html">namespace std</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_string_literals.html">namespace string_literals</a><ul class="simple">
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_vesin.html">namespace vesin</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_vesin_cpu.html">namespace vesin::cpu</a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_xckernel.html">namespace xckernel</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_CPMDCFeatureKind.html">enum CPMDCFeatureKind</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../api/enum_OrcaCStatus.html">enum OrcaCStatus</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_builtin_kind.html">enum rgpot_builtin_kind</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_engine_acquire_reason.html">enum rgpot_engine_acquire_reason</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_plugin_caps_t.html">enum rgpot_plugin_caps_t</a></li>
@@ -603,6 +789,9 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_NWChemCResult.html">struct NWChemCResult</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/struct_OrcaCConfig.html">struct OrcaCConfig</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_OrcaCResult.html">struct OrcaCResult</a><ul class="simple">
@@ -782,9 +971,6 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/class_NeighborList.html">class NeighborList</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/class_PooledPotImpl.html">class PooledPotImpl</a><ul class="simple">
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/class_PotClient.html">class PotClient</a><ul class="simple">
 </ul>
 </li>
@@ -847,7 +1033,6 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../citing.html">Citing rgpot</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../stats.html">Usage &amp; Adoption Statistics</a></li>
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Development</span></p>
@@ -979,7 +1164,7 @@ data-aria-dark="Switch to auto color mode">
     </span>
   </span>
 </a><div class="edit-this-page">
-  <a href="https://github.com/OmniPotentRPC/rgpot/blob/main/docs/orgmode/howto/potentials-model.org">Edit this page</a>
+  <a href="https://github.com/OmniPotentRPC/rgpot/blob/main/docs/source/howto/potentials-model.rst">Edit this page</a>
 </div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
@@ -1008,9 +1193,44 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <article class="yue dark-code" role="main">
+  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
+  <div id="copy-page-trigger">
+    <button
+      type="button"
+      class="js-copy px-3 py-1 inline-flex items-center gap-1"
+      data-url="https://rgpot.rgoswami.me/_sources/howto/potentials-model.rst.txt"
+    >
+      <i class="i-lucide" data-icon="copy"></i>
+      <span>Copy page</span>
+    </button>
+    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
+      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
+      <i class="i-lucide chevron-down"></i>
+    </button>
+  </div>
+  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
+    <div role="presentation">
+      <div class="flex flex-col" role="group">
+        <button class="js-copy" type="button" role="menuitem"
+          data-url="https://rgpot.rgoswami.me/_sources/howto/potentials-model.rst.txt">
+          <span class="iconify-icon">
+            <i class="i-lucide" data-icon="copy"></i>
+          </span>
+          <span>Copy page</span>
+        </button>
+        <a role="menuitem" href="https://rgpot.rgoswami.me/_sources/howto/potentials-model.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
+            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//rgpot.rgoswami.me/_sources/howto/potentials-model.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
+          <iconify-icon icon="bi:openai"></iconify-icon>
+          <span>Open in ChatGPT</span>
+        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//rgpot.rgoswami.me/_sources/howto/potentials-model.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
+          <iconify-icon icon="bi:claude"></iconify-icon>
+          <span>Open in Claude</span>
+        </a></div>
+    </div>
+  </div>
+</div><article class="yue dark-code" role="main">
           <section id="analytic-model-surfaces">
-<h1>Analytic model surfaces<a class="headerlink" href="#analytic-model-surfaces" title="Link to this heading">#</a></h1>
+<h1>Analytic model surfaces<a class="headerlink" href="#analytic-model-surfaces" title="Link to this heading">¶</a></h1>
 <p>The ten surfaces on this page are the analytic test potentials of rgpot.
 Nine are closed forms.
 The tenth, <code class="docutils literal notranslate"><span class="pre">CBE</span></code>, is the external H + CH4 surface behind a linked frontend.
@@ -1036,8 +1256,8 @@ Muller-Brown surface and a LEPS surface for three hydrogen atoms.
 The sections of <code class="docutils literal notranslate"><span class="pre">MullerBrown</span></code> and <code class="docutils literal notranslate"><span class="pre">LepsHH2</span></code> cite it.
 No other section cites a paper by Goswami.</p>
 <section id="eckart-symmetric-barrier">
-<h2><code class="docutils literal notranslate"><span class="pre">Eckart</span></code> symmetric barrier<a class="headerlink" href="#eckart-symmetric-barrier" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Eckart</span></code> is the one-dimensional barrier V(x) = v0 sech^2(x / width).
+<h2><code class="docutils literal notranslate"><span class="pre">Eckart</span></code> symmetric barrier<a class="headerlink" href="#eckart-symmetric-barrier" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Eckart</span></code> is the one-dimensional barrier V(x) = v0 sech<sup>2</sup>(x / width).
 Use it when a method needs a single coordinate with a smooth barrier of known
 height and curvature, for example to test a one-dimensional tunnelling or
 barrier-crossing code, or a minimum-mode search that has to find the one
@@ -1059,15 +1279,15 @@ enough.</p>
 </dd>
 </dl>
 <section id="functional-form">
-<h3>Functional form<a class="headerlink" href="#functional-form" title="Link to this heading">#</a></h3>
+<h3>Functional form<a class="headerlink" href="#functional-form" title="Link to this heading">¶</a></h3>
 <p>The source in <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/Models/ModelPots.cc</span></code> evaluates, with z = x / width:</p>
 <dl class="simple">
-<dt>Energy</dt><dd><p>V = v0 sech^2(z), in eV, with x and width in Angstrom.</p>
+<dt>Energy</dt><dd><p>V = v0 sech<sup>2</sup>(z), in eV, with x and width in Angstrom.</p>
 </dd>
-<dt>Gradient</dt><dd><p>dV/dx = -2 v0 sech^2(z) tanh(z) / width, in eV/Angstrom.</p>
+<dt>Gradient</dt><dd><p>dV/dx = -2 v0 sech<sup>2</sup>(z) tanh(z) / width, in eV/Angstrom.</p>
 </dd>
-<dt>Hessian-vector product</dt><dd><p>2 v0 sech^2(z) (3 tanh^2(z) - 1) / width^2 times v,
-in eV/Angstrom^2 times the direction.</p>
+<dt>Hessian-vector product</dt><dd><p>2 v0 sech<sup>2</sup>(z) (3 tanh<sup>2</sup>(z) - 1) / width<sup>2</sup>times v,
+in eV/Angstrom<sup>2</sup>times the direction.</p>
 </dd>
 </dl>
 <p>There is no cutoff, shift or species rule.
@@ -1075,7 +1295,7 @@ The coordinate count must be 1 for <code class="docutils literal notranslate"><s
 A zero <code class="docutils literal notranslate"><span class="pre">width</span></code> throws <code class="docutils literal notranslate"><span class="pre">std::invalid_argument</span></code> when the model is evaluated.</p>
 </section>
 <section id="parameters">
-<h3>Parameters<a class="headerlink" href="#parameters" title="Link to this heading">#</a></h3>
+<h3>Parameters<a class="headerlink" href="#parameters" title="Link to this heading">¶</a></h3>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -1102,24 +1322,24 @@ is no configuration struct.
 The example below passes <code class="docutils literal notranslate"><span class="pre">v0</span></code> 2.0 and <code class="docutils literal notranslate"><span class="pre">width</span></code> 1.5.</p>
 </section>
 <section id="example">
-<h3>Example<a class="headerlink" href="#example" title="Link to this heading">#</a></h3>
+<h3>Example<a class="headerlink" href="#example" title="Link to this heading">¶</a></h3>
 <p>The program prints the energy, gradient and curvature at four points, checks the
-energy against v0 sech^2(x / width), and makes one <code class="docutils literal notranslate"><span class="pre">forceImpl</span></code> call on a
+energy against v0 sech<sup>2</sup>(x / width), and makes one <code class="docutils literal notranslate"><span class="pre">forceImpl</span></code> call on a
 one-atom carrier.</p>
 <div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">#include</span> <span class="cpf">&lt;cmath&gt;</span>
 </span><span data-line="2"><span class="cp">#include</span> <span class="cpf">&lt;cstdio&gt;</span>
 </span><span data-line="3">
-</span><span data-line="4"><span class="cp">#include</span> <span class="cpf">"rgpot/Models/ModelPots.hpp"</span>
+</span><span data-line="4"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/Models/ModelPots.hpp&quot;</span>
 </span><span data-line="5">
 </span><span data-line="6"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span>
 </span><span data-line="7">  <span class="k">const</span> <span class="kt">double</span> <span class="n">v0</span> <span class="o">=</span> <span class="mf">2.0</span><span class="p">,</span> <span class="n">width</span> <span class="o">=</span> <span class="mf">1.5</span><span class="p">;</span>
 </span><span data-line="8">  <span class="k">const</span> <span class="n">rgpot</span><span class="o">::</span><span class="n">EckartPot</span> <span class="n">pot</span><span class="p">(</span><span class="n">v0</span><span class="p">,</span> <span class="n">width</span><span class="p">);</span>
 </span><span data-line="9">  <span class="k">const</span> <span class="kt">double</span> <span class="n">dir</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="mf">1.0</span><span class="p">};</span>
-</span><span data-line="10">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"dimensions %zu</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">pot</span><span class="p">.</span><span class="n">dimensions</span><span class="p">());</span>
+</span><span data-line="10">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;dimensions %zu</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">pot</span><span class="p">.</span><span class="n">dimensions</span><span class="p">());</span>
 </span><span data-line="11">  <span class="k">for</span> <span class="p">(</span><span class="k">const</span> <span class="kt">double</span> <span class="nl">x</span> <span class="p">:</span> <span class="p">{</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">})</span> <span class="p">{</span>
 </span><span data-line="12">    <span class="k">const</span> <span class="k">auto</span> <span class="n">r</span> <span class="o">=</span> <span class="n">pot</span><span class="p">.</span><span class="n">evaluateCoordinates</span><span class="p">({</span><span class="o">&amp;</span><span class="n">x</span><span class="p">,</span> <span class="mi">1</span><span class="p">},</span> <span class="p">{</span><span class="n">dir</span><span class="p">,</span> <span class="mi">1</span><span class="p">});</span>
 </span><span data-line="13">    <span class="k">const</span> <span class="kt">double</span> <span class="n">sech</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">std</span><span class="o">::</span><span class="n">cosh</span><span class="p">(</span><span class="n">x</span> <span class="o">/</span> <span class="n">width</span><span class="p">);</span>
-</span><span data-line="14">    <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"x %.2f  V %.6f  dV/dx %.6f  H %.6f  v0 sech^2 %.6f</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span>
+</span><span data-line="14">    <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;x %.2f  V %.6f  dV/dx %.6f  H %.6f  v0 sech^2 %.6f</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span>
 </span><span data-line="15">                <span class="n">r</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span> <span class="n">r</span><span class="p">.</span><span class="n">gradient</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">r</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
 </span><span data-line="16">                <span class="n">v0</span> <span class="o">*</span> <span class="n">sech</span> <span class="o">*</span> <span class="n">sech</span><span class="p">);</span>
 </span><span data-line="17">  <span class="p">}</span>
@@ -1132,7 +1352,7 @@ one-atom carrier.</p>
 </span><span data-line="24">  <span class="n">rgpot</span><span class="o">::</span><span class="n">ForceOut</span> <span class="n">out</span><span class="p">{};</span>
 </span><span data-line="25">  <span class="n">out</span><span class="p">.</span><span class="n">F</span> <span class="o">=</span> <span class="n">forces</span><span class="p">;</span>
 </span><span data-line="26">  <span class="n">pot</span><span class="p">.</span><span class="n">forceImpl</span><span class="p">(</span><span class="n">in</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">out</span><span class="p">);</span>
-</span><span data-line="27">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"forceImpl at x 0.75: energy %.6f eV, F %.6f %.1f %.1f</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span data-line="27">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;forceImpl at x 0.75: energy %.6f eV, F %.6f %.1f %.1f</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
 </span><span data-line="28">              <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span> <span class="n">forces</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">forces</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">forces</span><span class="p">[</span><span class="mi">2</span><span class="p">]);</span>
 </span><span data-line="29">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="30"><span class="p">}</span>
@@ -1146,25 +1366,25 @@ one-atom carrier.</p>
 </span><span data-line="6"><span class="n">forceImpl</span> <span class="n">at</span> <span class="n">x</span> <span class="mf">0.75</span><span class="p">:</span> <span class="n">energy</span> <span class="mf">1.572895</span> <span class="n">eV</span><span class="p">,</span> <span class="n">F</span> <span class="mf">0.969149</span> <span class="mf">0.0</span> <span class="mf">0.0</span>
 </span></pre></div>
 </div>
-<p>The curvature at the top of the barrier is -2 v0 / width^2 = -1.777778, and it
+<p>The curvature at the top of the barrier is -2 v0 / width<sup>2</sup>= -1.777778, and it
 changes sign between x = 0.75 and x = 1.5.
 <code class="docutils literal notranslate"><span class="pre">forceImpl</span></code> returns the force 0.969149, the negative of the gradient at x =
 0.75.</p>
 </section>
 <section id="literature">
-<h3>Literature<a class="headerlink" href="#literature" title="Link to this heading">#</a></h3>
+<h3>Literature<a class="headerlink" href="#literature" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Eckart, Phys.
 Rev. 35, 1303-1309 (1930), <a class="reference external" href="https://doi.org/10.1103/physrev.35.1303">https://doi.org/10.1103/physrev.35.1303</a>.
 The paper solves the penetration of a potential barrier by electrons; the
-sech^2 profile of the source is the symmetric Eckart barrier.</p></li>
+sech<sup>2</sup>profile of the source is the symmetric Eckart barrier.</p></li>
 <li><p>The source names no paper for <code class="docutils literal notranslate"><span class="pre">v0</span></code> and <code class="docutils literal notranslate"><span class="pre">width</span></code>: they are free parameters of
 the code, not a published parameter set.</p></li>
 </ul>
 </section>
 </section>
 <section id="mullerbrown-four-gaussian-surface">
-<h2><code class="docutils literal notranslate"><span class="pre">MullerBrown</span></code> four-Gaussian surface<a class="headerlink" href="#mullerbrown-four-gaussian-surface" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">MullerBrown</span></code> four-Gaussian surface<a class="headerlink" href="#mullerbrown-four-gaussian-surface" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">MullerBrown</span></code> is the two-dimensional surface of Müller and Brown: a sum of four
 Gaussians with three minima and two first-order saddle points.
 Use it for a first test of a saddle-search or path method, because it is cheap,
@@ -1185,16 +1405,16 @@ smooth and the stationary points are well known.</p>
 </dd>
 </dl>
 <section id="id1">
-<h3>Functional form<a class="headerlink" href="#id1" title="Link to this heading">#</a></h3>
+<h3>Functional form<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h3>
 <p>The kernel is a function of two coordinates (x, y).
 The source takes them as Angstrom and the energy as eV, which
 <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/Models/README.md</span></code> states for all non-LEPS models:</p>
 <dl class="simple">
-<dt>Energy</dt><dd><p>V = sum over i = 1 to 4 of A_i exp(a_i dx^2 + b_i dx dy + c_i dy^2),
-with dx = x - x0_i and dy = y - y0_i.</p>
+<dt>Energy</dt><dd><p>V = sum over i = 1 to 4 of A<sub>i</sub>exp(a<sub>i</sub>dx<sup>2</sup>+ b<sub>i</sub>dx dy + c<sub>i</sub>dy<sup>2</sup>),
+with dx = x - x0<sub>i</sub>and dy = y - y0<sub>i</sub>.</p>
 </dd>
-<dt>Gradient</dt><dd><p>the sum of the terms times (2 a_i dx + b_i dy) for x and
-(b_i dx + 2 c_i dy) for y.</p>
+<dt>Gradient</dt><dd><p>the sum of the terms times (2 a<sub>i</sub>dx + b<sub>i</sub>dy) for x and
+(b<sub>i</sub>dx + 2 c<sub>i</sub>dy) for y.</p>
 </dd>
 <dt>Hessian-vector product</dt><dd><p>the analytic second derivative of each term, applied
 to the direction.</p>
@@ -1204,7 +1424,7 @@ to the direction.</p>
 There is no cutoff or shift, and the coordinate count must be 2.</p>
 </section>
 <section id="id2">
-<h3>Parameters<a class="headerlink" href="#id2" title="Link to this heading">#</a></h3>
+<h3>Parameters<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h3>
 <p>The default constants live in <code class="docutils literal notranslate"><span class="pre">MullerBrownConfig</span></code> of
 <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/Models/MullerBrownConfig.hpp</span></code>, in the arrays <code class="docutils literal notranslate"><span class="pre">amplitude</span></code>, <code class="docutils literal notranslate"><span class="pre">a</span></code>, <code class="docutils literal notranslate"><span class="pre">b</span></code>, <code class="docutils literal notranslate"><span class="pre">c</span></code>, <code class="docutils literal notranslate"><span class="pre">x0</span></code> and <code class="docutils literal notranslate"><span class="pre">y0</span></code>, which <code class="docutils literal notranslate"><span class="pre">muller</span></code> in <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/Models/ModelPots.cc</span></code>
 evaluates.
@@ -1215,12 +1435,12 @@ defaults below.</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>i</p></th>
-<th class="head"><p>A_i (eV)</p></th>
-<th class="head"><p>a_i</p></th>
-<th class="head"><p>b_i</p></th>
-<th class="head"><p>c_i</p></th>
-<th class="head"><p>x0_i (Angstrom)</p></th>
-<th class="head"><p>y0_i (Angstrom)</p></th>
+<th class="head"><p>A<sub>i</sub>(eV)</p></th>
+<th class="head"><p>a<sub>i</sub></p></th>
+<th class="head"><p>b<sub>i</sub></p></th>
+<th class="head"><p>c<sub>i</sub></p></th>
+<th class="head"><p>x0<sub>i</sub>(Angstrom)</p></th>
+<th class="head"><p>y0<sub>i</sub>(Angstrom)</p></th>
 </tr>
 </thead>
 <tbody>
@@ -1259,14 +1479,14 @@ defaults below.</p>
 </tbody>
 </table>
 </div>
-<p>The exponent constants a_i, b_i and c_i are in Angstrom^-2.
+<p>The exponent constants a<sub>i</sub>, b<sub>i</sub>and c<sub>i</sub>are in Angstrom<sup>-2</sup>.
 The rows were not compared with the original table of Müller and Brown, which
 was not available.
 They agree with the secondary listing of Bonfanti and Kob, which gives the same
 four values of each constant.</p>
 </section>
 <section id="id3">
-<h3>Example<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
+<h3>Example<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
 <p>The program finds the five stationary points by Newton’s method.
 It builds the 2 x 2 Hessian from two Hessian-vector products, one for each unit
 direction, and prints the two eigenvalues, so the minima (two positive
@@ -1274,7 +1494,7 @@ eigenvalues) and the saddle points (one negative) can be told apart.</p>
 <div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">#include</span> <span class="cpf">&lt;cmath&gt;</span>
 </span><span data-line="2"><span class="cp">#include</span> <span class="cpf">&lt;cstdio&gt;</span>
 </span><span data-line="3">
-</span><span data-line="4"><span class="cp">#include</span> <span class="cpf">"rgpot/Models/ModelPots.hpp"</span>
+</span><span data-line="4"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/Models/ModelPots.hpp&quot;</span>
 </span><span data-line="5">
 </span><span data-line="6"><span class="k">static</span> <span class="kt">void</span> <span class="nf">newton</span><span class="p">(</span><span class="k">const</span> <span class="n">rgpot</span><span class="o">::</span><span class="n">MullerBrownPot</span> <span class="o">&amp;</span><span class="n">pot</span><span class="p">,</span> <span class="kt">double</span> <span class="n">x</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span> <span class="p">{</span>
 </span><span data-line="7">  <span class="k">const</span> <span class="kt">double</span> <span class="n">ex</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">},</span> <span class="n">ey</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">};</span>
@@ -1308,7 +1528,7 @@ eigenvalues) and the saddle points (one negative) can be told apart.</p>
 </span><span data-line="35">    <span class="k">const</span> <span class="kt">double</span> <span class="n">det</span> <span class="o">=</span>
 </span><span data-line="36">        <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">b</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">1</span><span class="p">];</span>
 </span><span data-line="37">    <span class="k">const</span> <span class="kt">double</span> <span class="n">disc</span> <span class="o">=</span> <span class="n">std</span><span class="o">::</span><span class="n">sqrt</span><span class="p">(</span><span class="n">tr</span> <span class="o">*</span> <span class="n">tr</span> <span class="o">/</span> <span class="mf">4.0</span> <span class="o">-</span> <span class="n">det</span><span class="p">);</span>
-</span><span data-line="38">    <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"(%.4f, %.4f)  V %.4f  eigenvalues %.3f %.3f</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+</span><span data-line="38">    <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;(%.4f, %.4f)  V %.4f  eigenvalues %.3f %.3f</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
 </span><span data-line="39">                <span class="n">r</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span> <span class="n">tr</span> <span class="o">/</span> <span class="mf">2.0</span> <span class="o">-</span> <span class="n">disc</span><span class="p">,</span> <span class="n">tr</span> <span class="o">/</span> <span class="mf">2.0</span> <span class="o">+</span> <span class="n">disc</span><span class="p">);</span>
 </span><span data-line="40">  <span class="p">}</span>
 </span><span data-line="41">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
@@ -1328,7 +1548,7 @@ The two saddle points are at (-0.8220, 0.6243) and (0.2125, 0.2930), each with
 one negative eigenvalue.</p>
 </section>
 <section id="id4">
-<h3>Literature<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
+<h3>Literature<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Goswami, ACS Phys.
 Chem.
@@ -1347,7 +1567,7 @@ A secondary listing of the same four-term constants.</p></li>
 </section>
 </section>
 <section id="modifiedmullerbrown-rippled-four-gaussian-surface">
-<h2><code class="docutils literal notranslate"><span class="pre">ModifiedMullerBrown</span></code> rippled four-Gaussian surface<a class="headerlink" href="#modifiedmullerbrown-rippled-four-gaussian-surface" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">ModifiedMullerBrown</span></code> rippled four-Gaussian surface<a class="headerlink" href="#modifiedmullerbrown-rippled-four-gaussian-surface" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">ModifiedMullerBrown</span></code> adds a periodic ripple to the Muller-Brown surface.
 The ripple puts many shallow minima and saddle points on top of the three
 basins.
@@ -1369,19 +1589,19 @@ number.</p>
 </dd>
 </dl>
 <section id="id5">
-<h3>Functional form<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
+<h3>Functional form<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h3>
 <p>The kernel is the one of <code class="docutils literal notranslate"><span class="pre">MullerBrown</span></code> plus a ripple term, with omega = 2 pi
 waveNumber:</p>
 <dl class="simple">
-<dt>Energy</dt><dd><p>V = V_MB(x, y) + amplitude sin(omega x) sin(omega y), in eV with x
+<dt>Energy</dt><dd><p>V = V<sub>MB</sub>(x, y) + amplitude sin(omega x) sin(omega y), in eV with x
 and y in Angstrom.</p>
 </dd>
 <dt>Gradient</dt><dd><p>the Muller-Brown gradient plus amplitude omega cos(omega x)
 sin(omega y) for x and amplitude omega sin(omega x) cos(omega y) for y.</p>
 </dd>
 <dt>Hessian-vector product</dt><dd><p>the Muller-Brown product plus the ripple Hessian,
-with diagonal entries -amplitude omega^2 sin(omega x) sin(omega y) and
-off-diagonal entries amplitude omega^2 cos(omega x) cos(omega y).</p>
+with diagonal entries -amplitude omega<sup>2</sup>sin(omega x) sin(omega y) and
+off-diagonal entries amplitude omega<sup>2</sup>cos(omega x) cos(omega y).</p>
 </dd>
 </dl>
 <p>An amplitude of 0 gives the Muller-Brown surface exactly.
@@ -1389,7 +1609,7 @@ The ripple period is 1 / waveNumber Angstrom in each direction.
 There is no cutoff, and the coordinate count must be 2.</p>
 </section>
 <section id="id6">
-<h3>Parameters<a class="headerlink" href="#id6" title="Link to this heading">#</a></h3>
+<h3>Parameters<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h3>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -1417,7 +1637,7 @@ fixed in <code class="docutils literal notranslate"><span class="pre">CppCore/rg
 <code class="docutils literal notranslate"><span class="pre">potserv</span></code>, the classical engine and the C model API build the defaults.</p>
 </section>
 <section id="id7">
-<h3>Example<a class="headerlink" href="#id7" title="Link to this heading">#</a></h3>
+<h3>Example<a class="headerlink" href="#id7" title="Link to this heading">¶</a></h3>
 <p>The program checks that amplitude 0 reproduces the plain surface, that the
 rippled value is the plain value plus the ripple, and counts the local minima of
 each surface on a grid of 0.01 Angstrom spacing over x in [-1.5, 1.2] and y in
@@ -1428,7 +1648,7 @@ A grid point counts when it is lower than its eight neighbours.</p>
 </span><span data-line="3"><span class="cp">#include</span> <span class="cpf">&lt;numbers&gt;</span>
 </span><span data-line="4"><span class="cp">#include</span> <span class="cpf">&lt;vector&gt;</span>
 </span><span data-line="5">
-</span><span data-line="6"><span class="cp">#include</span> <span class="cpf">"rgpot/Models/ModelPots.hpp"</span>
+</span><span data-line="6"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/Models/ModelPots.hpp&quot;</span>
 </span><span data-line="7">
 </span><span data-line="8"><span class="k">static</span> <span class="kt">int</span> <span class="nf">gridMinima</span><span class="p">(</span><span class="k">const</span> <span class="n">rgpot</span><span class="o">::</span><span class="n">AnalyticModelPot</span> <span class="o">&amp;</span><span class="n">pot</span><span class="p">)</span> <span class="p">{</span>
 </span><span data-line="9">  <span class="k">const</span> <span class="kt">int</span> <span class="n">nx</span> <span class="o">=</span> <span class="mi">271</span><span class="p">,</span> <span class="n">ny</span> <span class="o">=</span> <span class="mi">221</span><span class="p">;</span>
@@ -1462,10 +1682,10 @@ A grid point counts when it is lower than its eight neighbours.</p>
 </span><span data-line="37">  <span class="k">const</span> <span class="kt">double</span> <span class="n">v2</span> <span class="o">=</span> <span class="n">rippled</span><span class="p">.</span><span class="n">evaluateCoordinates</span><span class="p">({</span><span class="n">x</span><span class="p">,</span> <span class="mi">2</span><span class="p">},</span> <span class="p">{</span><span class="n">zero</span><span class="p">,</span> <span class="mi">2</span><span class="p">}).</span><span class="n">energy</span><span class="p">;</span>
 </span><span data-line="38">  <span class="k">const</span> <span class="kt">double</span> <span class="n">w</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">std</span><span class="o">::</span><span class="n">numbers</span><span class="o">::</span><span class="n">pi</span> <span class="o">*</span> <span class="mf">5.0</span><span class="p">;</span>
 </span><span data-line="39">  <span class="k">const</span> <span class="kt">double</span> <span class="n">s</span> <span class="o">=</span> <span class="mf">9.0</span> <span class="o">*</span> <span class="n">std</span><span class="o">::</span><span class="n">sin</span><span class="p">(</span><span class="n">w</span> <span class="o">*</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">*</span> <span class="n">std</span><span class="o">::</span><span class="n">sin</span><span class="p">(</span><span class="n">w</span> <span class="o">*</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]);</span>
-</span><span data-line="40">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"V_MB %.6f  amplitude 0 %.6f</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">v0</span><span class="p">,</span> <span class="n">v1</span><span class="p">);</span>
-</span><span data-line="41">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"modified %.6f  V_MB + ripple %.6f</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">v2</span><span class="p">,</span> <span class="n">v0</span> <span class="o">+</span> <span class="n">s</span><span class="p">);</span>
-</span><span data-line="42">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"grid minima, Muller-Brown: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">gridMinima</span><span class="p">(</span><span class="n">plain</span><span class="p">));</span>
-</span><span data-line="43">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"grid minima, modified (9, 5): %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">gridMinima</span><span class="p">(</span><span class="n">rippled</span><span class="p">));</span>
+</span><span data-line="40">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;V_MB %.6f  amplitude 0 %.6f</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">v0</span><span class="p">,</span> <span class="n">v1</span><span class="p">);</span>
+</span><span data-line="41">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;modified %.6f  V_MB + ripple %.6f</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">v2</span><span class="p">,</span> <span class="n">v0</span> <span class="o">+</span> <span class="n">s</span><span class="p">);</span>
+</span><span data-line="42">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;grid minima, Muller-Brown: %d</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">gridMinima</span><span class="p">(</span><span class="n">plain</span><span class="p">));</span>
+</span><span data-line="43">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;grid minima, modified (9, 5): %d</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">gridMinima</span><span class="p">(</span><span class="n">rippled</span><span class="p">));</span>
 </span><span data-line="44">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="45"><span class="p">}</span>
 </span></pre></div>
@@ -1480,7 +1700,7 @@ A grid point counts when it is lower than its eight neighbours.</p>
 158 grid minima.</p>
 </section>
 <section id="id8">
-<h3>Literature<a class="headerlink" href="#id8" title="Link to this heading">#</a></h3>
+<h3>Literature<a class="headerlink" href="#id8" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>The source names no paper for the ripple term or for the defaults 9.0 and 5.0,
 so none is cited for them.</p></li>
@@ -1495,7 +1715,7 @@ Acta 53, 75-93 (1979), <a class="reference external" href="https://doi.org/10.10
 </section>
 </section>
 <section id="lepshh2-h-h2">
-<h2><code class="docutils literal notranslate"><span class="pre">LepsHH2</span></code> H + H2<a class="headerlink" href="#lepshh2-h-h2" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">LepsHH2</span></code> H + H2<a class="headerlink" href="#lepshh2-h-h2" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">LepsHH2</span></code> is the three-atom LEPS surface for H + H2 with one Morse curve and one
 Sato parameter for all three pairs.
 It takes nine coordinates, atom by atom, so a search can move the atoms off a
@@ -1517,7 +1737,7 @@ The reference page calls the form the London-Eyring-Polanyi-Sato surface.</p>
 </dd>
 </dl>
 <section id="id9">
-<h3>Functional form<a class="headerlink" href="#id9" title="Link to this heading">#</a></h3>
+<h3>Functional form<a class="headerlink" href="#id9" title="Link to this heading">¶</a></h3>
 <p>The source evaluates the published form in hartree and bohr and converts at the
 boundary.
 Each coordinate and each direction is divided by <code class="docutils literal notranslate"><span class="pre">units::BOHR_TO_ANGSTROM</span></code>
@@ -1525,16 +1745,16 @@ Each coordinate and each direction is divided by <code class="docutils literal n
 The energy is multiplied by <code class="docutils literal notranslate"><span class="pre">units::HARTREE_TO_EV</span></code> (27.211386245988), and the
 gradient and the product by <code class="docutils literal notranslate"><span class="pre">units::HARTREE_TO_EV</span> <span class="pre">/</span> <span class="pre">units::BOHR_TO_ANGSTROM</span></code>.
 The three pairs are p = 0: atoms (0, 1), p = 1: atoms (1, 2) and p = 2: atoms
-(0, 2), each with a curve (De, re, exponent, S) and a distance r_p:</p>
+(0, 2), each with a curve (De, re, exponent, S) and a distance r<sub>p</sub>:</p>
 <ul class="simple">
-<li><p>t_p = exp(-exponent (r_p - re)).</p></li>
-<li><p>Singlet term es_p = De (t_p^2 - 2 t_p).</p></li>
-<li><p>Triplet term et_p = (De / 2) (1 - S) / (1 + S) (t_p^2 + 2 t_p).</p></li>
-<li><p>Coulomb term Q_p = (es_p + et_p) / 2.</p></li>
-<li><p>Exchange term J_p = (es_p - et_p) / 2.</p></li>
-<li><p>Energy E = Q_0 + Q_1 + Q_2 - sqrt(J_0^2 + J_1^2 + J_2^2 - J_0 J_1 - J_1 J_2</p>
+<li><p>t<sub>p</sub>= exp(-exponent (r<sub>p</sub>- re)).</p></li>
+<li><p>Singlet term es<sub>p</sub>= De (t<sub>p</sub><sup>2</sup>- 2 t<sub>p</sub>).</p></li>
+<li><p>Triplet term et<sub>p</sub>= (De / 2) (1 - S) / (1 + S) (t<sub>p</sub><sup>2</sup>+ 2 t<sub>p</sub>).</p></li>
+<li><p>Coulomb term Q<sub>p</sub>= (es<sub>p</sub>+ et<sub>p</sub>) / 2.</p></li>
+<li><p>Exchange term J<sub>p</sub>= (es<sub>p</sub>- et<sub>p</sub>) / 2.</p></li>
+<li><p>Energy E = Q<sub>0</sub>+ Q<sub>1</sub>+ Q<sub>2</sub>- sqrt(J<sub>0</sub><sup>2</sup>+ J<sub>1</sub><sup>2</sup>+ J<sub>2</sub><sup>2</sup>- J<sub>0</sub>J<sub>1</sub>- J<sub>1</sub>J<sub>2</sub></p>
 <ul>
-<li><p>J_2 J_0).</p></li>
+<li><p>J<sub>2</sub>J<sub>0</sub>).</p></li>
 </ul>
 </li>
 </ul>
@@ -1549,8 +1769,8 @@ For the curve below, De is 4.7473 eV.
 The isolated diatom is -4.7473 eV.</p>
 </section>
 <section id="id10">
-<h3>Parameters<a class="headerlink" href="#id10" title="Link to this heading">#</a></h3>
-<p>All values are hartree, bohr and bohr^-1 and are set in <code class="docutils literal notranslate"><span class="pre">curves</span></code> of
+<h3>Parameters<a class="headerlink" href="#id10" title="Link to this heading">¶</a></h3>
+<p>All values are hartree, bohr and bohr<sup>-1</sup>and are set in <code class="docutils literal notranslate"><span class="pre">curves</span></code> of
 <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/Models/ModelPots.cc</span></code>, not through a configuration struct.</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
@@ -1566,7 +1786,7 @@ The isolated diatom is -4.7473 eV.</p>
 <tr class="row-odd"><td><p>re (bohr)</p></td>
 <td><p>1.40083</p></td>
 </tr>
-<tr class="row-even"><td><p>exponent (bohr^-1)</p></td>
+<tr class="row-even"><td><p>exponent (bohr<sup>-1</sup>)</p></td>
 <td><p>1.027</p></td>
 </tr>
 <tr class="row-odd"><td><p>S</p></td>
@@ -1578,7 +1798,7 @@ The isolated diatom is -4.7473 eV.</p>
 <p>The source names no paper for this parameter set.</p>
 </section>
 <section id="id11">
-<h3>Example<a class="headerlink" href="#id11" title="Link to this heading">#</a></h3>
+<h3>Example<a class="headerlink" href="#id11" title="Link to this heading">¶</a></h3>
 <p>The program places an H atom 30 Angstrom from an H2 molecule at <code class="docutils literal notranslate"><span class="pre">re</span></code> to find the
 reactant energy, then refines the collinear saddle point by Newton’s method in
 the two free bond coordinates, using Hessian-vector products for the Hessian.
@@ -1587,8 +1807,8 @@ It prints the collinear Hessian eigenvalues at that point.</p>
 </span><span data-line="2"><span class="cp">#include</span> <span class="cpf">&lt;cmath&gt;</span>
 </span><span data-line="3"><span class="cp">#include</span> <span class="cpf">&lt;cstdio&gt;</span>
 </span><span data-line="4">
-</span><span data-line="5"><span class="cp">#include</span> <span class="cpf">"rgpot/Models/ModelPots.hpp"</span>
-</span><span data-line="6"><span class="cp">#include</span> <span class="cpf">"rgpot/units.hpp"</span>
+</span><span data-line="5"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/Models/ModelPots.hpp&quot;</span>
+</span><span data-line="6"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/units.hpp&quot;</span>
 </span><span data-line="7">
 </span><span data-line="8"><span class="k">using</span> <span class="n">Vec9</span> <span class="o">=</span> <span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">double</span><span class="p">,</span> <span class="mi">9</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span data-line="9">
@@ -1608,7 +1828,7 @@ It prints the collinear Hessian eigenvalues at that point.</p>
 </span><span data-line="23">  <span class="k">const</span> <span class="n">rgpot</span><span class="o">::</span><span class="n">LepsPot</span> <span class="n">pot</span><span class="p">(</span><span class="n">rgpot</span><span class="o">::</span><span class="n">LepsSystem</span><span class="o">::</span><span class="n">HH2</span><span class="p">);</span>
 </span><span data-line="24">  <span class="k">const</span> <span class="kt">double</span> <span class="n">re</span> <span class="o">=</span> <span class="mf">1.40083</span> <span class="o">*</span> <span class="n">rgpot</span><span class="o">::</span><span class="n">units</span><span class="o">::</span><span class="n">BOHR_TO_ANGSTROM</span><span class="p">;</span>
 </span><span data-line="25">  <span class="k">const</span> <span class="kt">double</span> <span class="n">reactants</span> <span class="o">=</span> <span class="n">energy</span><span class="p">(</span><span class="n">pot</span><span class="p">,</span> <span class="n">line</span><span class="p">(</span><span class="mf">30.0</span><span class="p">,</span> <span class="mf">30.0</span> <span class="o">+</span> <span class="n">re</span><span class="p">));</span>
-</span><span data-line="26">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"H + H2 at 30 A: %.4f eV, H2 bond %.5f A</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">reactants</span><span class="p">,</span> <span class="n">re</span><span class="p">);</span>
+</span><span data-line="26">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;H + H2 at 30 A: %.4f eV, H2 bond %.5f A</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">reactants</span><span class="p">,</span> <span class="n">re</span><span class="p">);</span>
 </span><span data-line="27">
 </span><span data-line="28">  <span class="kt">double</span> <span class="n">x1</span> <span class="o">=</span> <span class="mf">0.93</span><span class="p">,</span> <span class="n">x2</span> <span class="o">=</span> <span class="mf">1.86</span><span class="p">;</span>
 </span><span data-line="29">  <span class="k">for</span> <span class="p">(</span><span class="kt">int</span> <span class="n">it</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span> <span class="n">it</span> <span class="o">&lt;</span> <span class="mi">60</span><span class="p">;</span> <span class="o">++</span><span class="n">it</span><span class="p">)</span> <span class="p">{</span>
@@ -1637,10 +1857,10 @@ It prints the collinear Hessian eigenvalues at that point.</p>
 </span><span data-line="52">  <span class="k">const</span> <span class="kt">double</span> <span class="n">tr</span> <span class="o">=</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="o">+</span> <span class="n">b</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">6</span><span class="p">];</span>
 </span><span data-line="53">  <span class="k">const</span> <span class="kt">double</span> <span class="n">det</span> <span class="o">=</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="o">*</span> <span class="n">b</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">6</span><span class="p">]</span> <span class="o">-</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">6</span><span class="p">]</span> <span class="o">*</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">6</span><span class="p">];</span>
 </span><span data-line="54">  <span class="k">const</span> <span class="kt">double</span> <span class="n">half</span> <span class="o">=</span> <span class="n">std</span><span class="o">::</span><span class="n">sqrt</span><span class="p">(</span><span class="n">tr</span> <span class="o">*</span> <span class="n">tr</span> <span class="o">/</span> <span class="mf">4.0</span> <span class="o">-</span> <span class="n">det</span><span class="p">);</span>
-</span><span data-line="55">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"saddle: r01 %.5f A, r12 %.5f A, E %.4f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">x2</span> <span class="o">-</span> <span class="n">x1</span><span class="p">,</span>
+</span><span data-line="55">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;saddle: r01 %.5f A, r12 %.5f A, E %.4f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">x2</span> <span class="o">-</span> <span class="n">x1</span><span class="p">,</span>
 </span><span data-line="56">              <span class="n">energy</span><span class="p">(</span><span class="n">pot</span><span class="p">,</span> <span class="n">s</span><span class="p">));</span>
-</span><span data-line="57">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"barrier %.4f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">energy</span><span class="p">(</span><span class="n">pot</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span> <span class="o">-</span> <span class="n">reactants</span><span class="p">);</span>
-</span><span data-line="58">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"collinear Hessian eigenvalues %.3f %.3f eV/A^2</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span data-line="57">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;barrier %.4f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">energy</span><span class="p">(</span><span class="n">pot</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span> <span class="o">-</span> <span class="n">reactants</span><span class="p">);</span>
+</span><span data-line="58">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;collinear Hessian eigenvalues %.3f %.3f eV/A^2</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
 </span><span data-line="59">              <span class="n">tr</span> <span class="o">/</span> <span class="mf">2.0</span> <span class="o">-</span> <span class="n">half</span><span class="p">,</span> <span class="n">tr</span> <span class="o">/</span> <span class="mf">2.0</span> <span class="o">+</span> <span class="n">half</span><span class="p">);</span>
 </span><span data-line="60">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="61"><span class="p">}</span>
@@ -1659,7 +1879,7 @@ Compare that value with the barrier of the system being modelled before using
 this preset as a quantitative H3 surface.</p>
 </section>
 <section id="id12">
-<h3>Literature<a class="headerlink" href="#id12" title="Link to this heading">#</a></h3>
+<h3>Literature<a class="headerlink" href="#id12" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Goswami, ACS Phys.
 Chem.
@@ -1676,7 +1896,7 @@ LEPS form.</p></li>
 </section>
 </section>
 <section id="lepshcl2-h-cl2">
-<h2><code class="docutils literal notranslate"><span class="pre">LepsHCl2</span></code> H + Cl2<a class="headerlink" href="#lepshcl2-h-cl2" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">LepsHCl2</span></code> H + Cl2<a class="headerlink" href="#lepshcl2-h-cl2" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">LepsHCl2</span></code> is the LEPS surface for H + Cl2 -&gt; HCl + Cl, with a Morse curve for
 HCl and one for Cl2, each with its own Sato parameter.
 Use it as the exothermic atom-transfer example of the family.</p>
@@ -1696,7 +1916,7 @@ Use it as the exothermic atom-transfer example of the family.</p>
 </dd>
 </dl>
 <section id="id13">
-<h3>Functional form<a class="headerlink" href="#id13" title="Link to this heading">#</a></h3>
+<h3>Functional form<a class="headerlink" href="#id13" title="Link to this heading">¶</a></h3>
 <p>The form is the one of <code class="docutils literal notranslate"><span class="pre">LepsHH2</span></code> (see that section), with the curves</p>
 <ul class="simple">
 <li><p>pair (0, 1) and pair (0, 2): the HCl curve,</p></li>
@@ -1708,7 +1928,7 @@ factors as for <code class="docutils literal notranslate"><span class="pre">Leps
 The Cl2 curve has a negative Sato parameter.</p>
 </section>
 <section id="id14">
-<h3>Parameters<a class="headerlink" href="#id14" title="Link to this heading">#</a></h3>
+<h3>Parameters<a class="headerlink" href="#id14" title="Link to this heading">¶</a></h3>
 <p>All values are in hartree and bohr and are set in <code class="docutils literal notranslate"><span class="pre">curves</span></code> of
 <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/Models/ModelPots.cc</span></code>.
 The table is the one of <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/Models/README.md</span></code>, and the digits of the
@@ -1730,7 +1950,7 @@ two files agree.</p>
 <td><p>2.4085504321417757</p></td>
 <td><p>3.7565865631435686</p></td>
 </tr>
-<tr class="row-even"><td><p>exponent (bohr^-1)</p></td>
+<tr class="row-even"><td><p>exponent (bohr<sup>-1</sup>)</p></td>
 <td><p>0.9886770766652772</p></td>
 <td><p>1.0591804130726892</p></td>
 </tr>
@@ -1750,7 +1970,7 @@ Phys. 72, 6209 (1980), lists the authors Connor, Jakubetz, Manz and Whitehead.
 Its table could not be retrieved, so the constants are not compared with it.</p>
 </section>
 <section id="id15">
-<h3>Example<a class="headerlink" href="#id15" title="Link to this heading">#</a></h3>
+<h3>Example<a class="headerlink" href="#id15" title="Link to this heading">¶</a></h3>
 <p>The program converts the two equilibrium distances of the table to Angstrom,
 computes the reactant energy (H at 30 Angstrom from Cl2) and the product energy
 (HCl with a Cl at 30 Angstrom), then refines the collinear H-Cl-Cl saddle point
@@ -1759,8 +1979,8 @@ by Newton’s method in the two free bond coordinates.</p>
 </span><span data-line="2"><span class="cp">#include</span> <span class="cpf">&lt;cmath&gt;</span>
 </span><span data-line="3"><span class="cp">#include</span> <span class="cpf">&lt;cstdio&gt;</span>
 </span><span data-line="4">
-</span><span data-line="5"><span class="cp">#include</span> <span class="cpf">"rgpot/Models/ModelPots.hpp"</span>
-</span><span data-line="6"><span class="cp">#include</span> <span class="cpf">"rgpot/units.hpp"</span>
+</span><span data-line="5"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/Models/ModelPots.hpp&quot;</span>
+</span><span data-line="6"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/units.hpp&quot;</span>
 </span><span data-line="7">
 </span><span data-line="8"><span class="k">using</span> <span class="n">Vec9</span> <span class="o">=</span> <span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">double</span><span class="p">,</span> <span class="mi">9</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span data-line="9">
@@ -1783,7 +2003,7 @@ by Newton’s method in the two free bond coordinates.</p>
 </span><span data-line="26">  <span class="k">const</span> <span class="kt">double</span> <span class="n">r_prod</span> <span class="o">=</span> <span class="mf">2.4085504321417757</span> <span class="o">*</span> <span class="n">bohr</span><span class="p">;</span>
 </span><span data-line="27">  <span class="k">const</span> <span class="kt">double</span> <span class="n">reactants</span> <span class="o">=</span> <span class="n">energy</span><span class="p">(</span><span class="n">pot</span><span class="p">,</span> <span class="n">line</span><span class="p">(</span><span class="mf">30.0</span><span class="p">,</span> <span class="mf">30.0</span> <span class="o">+</span> <span class="n">r_react</span><span class="p">));</span>
 </span><span data-line="28">  <span class="k">const</span> <span class="kt">double</span> <span class="n">products</span> <span class="o">=</span> <span class="n">energy</span><span class="p">(</span><span class="n">pot</span><span class="p">,</span> <span class="n">line</span><span class="p">(</span><span class="n">r_prod</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">));</span>
-</span><span data-line="29">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"H + Cl2 %.4f eV, HCl + Cl %.4f eV, reaction %.4f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span data-line="29">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;H + Cl2 %.4f eV, HCl + Cl %.4f eV, reaction %.4f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
 </span><span data-line="30">              <span class="n">reactants</span><span class="p">,</span> <span class="n">products</span><span class="p">,</span> <span class="n">products</span> <span class="o">-</span> <span class="n">reactants</span><span class="p">);</span>
 </span><span data-line="31">
 </span><span data-line="32">  <span class="kt">double</span> <span class="n">x1</span> <span class="o">=</span> <span class="mf">1.6</span><span class="p">,</span> <span class="n">x2</span> <span class="o">=</span> <span class="mf">3.6</span><span class="p">;</span>
@@ -1813,10 +2033,10 @@ by Newton’s method in the two free bond coordinates.</p>
 </span><span data-line="56">  <span class="k">const</span> <span class="kt">double</span> <span class="n">tr</span> <span class="o">=</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="o">+</span> <span class="n">b</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">6</span><span class="p">];</span>
 </span><span data-line="57">  <span class="k">const</span> <span class="kt">double</span> <span class="n">det</span> <span class="o">=</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="o">*</span> <span class="n">b</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">6</span><span class="p">]</span> <span class="o">-</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">6</span><span class="p">]</span> <span class="o">*</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">6</span><span class="p">];</span>
 </span><span data-line="58">  <span class="k">const</span> <span class="kt">double</span> <span class="n">half</span> <span class="o">=</span> <span class="n">std</span><span class="o">::</span><span class="n">sqrt</span><span class="p">(</span><span class="n">tr</span> <span class="o">*</span> <span class="n">tr</span> <span class="o">/</span> <span class="mf">4.0</span> <span class="o">-</span> <span class="n">det</span><span class="p">);</span>
-</span><span data-line="59">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"saddle: r(H-Cl) %.4f A, r(Cl-Cl) %.4f A, E %.4f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span>
+</span><span data-line="59">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;saddle: r(H-Cl) %.4f A, r(Cl-Cl) %.4f A, E %.4f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span>
 </span><span data-line="60">              <span class="n">x2</span> <span class="o">-</span> <span class="n">x1</span><span class="p">,</span> <span class="n">energy</span><span class="p">(</span><span class="n">pot</span><span class="p">,</span> <span class="n">s</span><span class="p">));</span>
-</span><span data-line="61">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"barrier %.4f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">energy</span><span class="p">(</span><span class="n">pot</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span> <span class="o">-</span> <span class="n">reactants</span><span class="p">);</span>
-</span><span data-line="62">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"collinear Hessian eigenvalues %.3f %.3f eV/A^2</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span data-line="61">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;barrier %.4f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">energy</span><span class="p">(</span><span class="n">pot</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span> <span class="o">-</span> <span class="n">reactants</span><span class="p">);</span>
+</span><span data-line="62">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;collinear Hessian eigenvalues %.3f %.3f eV/A^2</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
 </span><span data-line="63">              <span class="n">tr</span> <span class="o">/</span> <span class="mf">2.0</span> <span class="o">-</span> <span class="n">half</span><span class="p">,</span> <span class="n">tr</span> <span class="o">/</span> <span class="mf">2.0</span> <span class="o">+</span> <span class="n">half</span><span class="p">);</span>
 </span><span data-line="64">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="65"><span class="p">}</span>
@@ -1836,7 +2056,7 @@ Compare that value with the barrier of the system being modelled before using
 this preset as a quantitative H + Cl2 surface.</p>
 </section>
 <section id="id16">
-<h3>Literature<a class="headerlink" href="#id16" title="Link to this heading">#</a></h3>
+<h3>Literature<a class="headerlink" href="#id16" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Sato, J. Chem.
 Phys. 23, 592-593 (1955), <a class="reference external" href="https://doi.org/10.1063/1.1742043">https://doi.org/10.1063/1.1742043</a>.
@@ -1850,7 +2070,7 @@ comment names for the Morse curves and Sato parameters.</p></li>
 </section>
 </section>
 <section id="lepsfh2-f-h2">
-<h2><code class="docutils literal notranslate"><span class="pre">LepsFH2</span></code> F + H2<a class="headerlink" href="#lepsfh2-f-h2" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">LepsFH2</span></code> F + H2<a class="headerlink" href="#lepsfh2-f-h2" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">LepsFH2</span></code> is the LEPS surface for F + H2 -&gt; HF + H, with a Morse curve for HF
 and one for H2.
 Use it as the second exothermic atom-transfer example of the family.</p>
@@ -1870,7 +2090,7 @@ Use it as the second exothermic atom-transfer example of the family.</p>
 </dd>
 </dl>
 <section id="id17">
-<h3>Functional form<a class="headerlink" href="#id17" title="Link to this heading">#</a></h3>
+<h3>Functional form<a class="headerlink" href="#id17" title="Link to this heading">¶</a></h3>
 <p>The form is the one of <code class="docutils literal notranslate"><span class="pre">LepsHH2</span></code> (see that section), with the curves</p>
 <ul class="simple">
 <li><p>pair (0, 1) and pair (0, 2): the HF curve (named <code class="docutils literal notranslate"><span class="pre">fh</span></code> in the source),</p></li>
@@ -1881,7 +2101,7 @@ Energies are converted from hartree and distances from bohr with the same
 factors as for <code class="docutils literal notranslate"><span class="pre">LepsHH2</span></code>.</p>
 </section>
 <section id="id18">
-<h3>Parameters<a class="headerlink" href="#id18" title="Link to this heading">#</a></h3>
+<h3>Parameters<a class="headerlink" href="#id18" title="Link to this heading">¶</a></h3>
 <p>All values are in hartree and bohr and are set in <code class="docutils literal notranslate"><span class="pre">curves</span></code> of
 <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/Models/ModelPots.cc</span></code>.</p>
 <div class="table-wrapper docutils container">
@@ -1901,7 +2121,7 @@ factors as for <code class="docutils literal notranslate"><span class="pre">Leps
 <td><p>1.732879</p></td>
 <td><p>1.4019877</p></td>
 </tr>
-<tr class="row-even"><td><p>exponent (bohr^-1)</p></td>
+<tr class="row-even"><td><p>exponent (bohr<sup>-1</sup>)</p></td>
 <td><p>1.1742</p></td>
 <td><p>1.0277</p></td>
 </tr>
@@ -1917,7 +2137,7 @@ factors as for <code class="docutils literal notranslate"><span class="pre">Leps
 The source names no paper for either set.</p>
 </section>
 <section id="id19">
-<h3>Example<a class="headerlink" href="#id19" title="Link to this heading">#</a></h3>
+<h3>Example<a class="headerlink" href="#id19" title="Link to this heading">¶</a></h3>
 <p>The program computes the reactant energy (F at 30 Angstrom from H2 at its
 equilibrium distance) and the product energy (HF with an H at 30 Angstrom), then
 refines the collinear F-H-H saddle point by Newton’s method in the two free bond
@@ -1926,8 +2146,8 @@ coordinates.</p>
 </span><span data-line="2"><span class="cp">#include</span> <span class="cpf">&lt;cmath&gt;</span>
 </span><span data-line="3"><span class="cp">#include</span> <span class="cpf">&lt;cstdio&gt;</span>
 </span><span data-line="4">
-</span><span data-line="5"><span class="cp">#include</span> <span class="cpf">"rgpot/Models/ModelPots.hpp"</span>
-</span><span data-line="6"><span class="cp">#include</span> <span class="cpf">"rgpot/units.hpp"</span>
+</span><span data-line="5"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/Models/ModelPots.hpp&quot;</span>
+</span><span data-line="6"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/units.hpp&quot;</span>
 </span><span data-line="7">
 </span><span data-line="8"><span class="k">using</span> <span class="n">Vec9</span> <span class="o">=</span> <span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">double</span><span class="p">,</span> <span class="mi">9</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span data-line="9">
@@ -1949,7 +2169,7 @@ coordinates.</p>
 </span><span data-line="25">  <span class="k">const</span> <span class="kt">double</span> <span class="n">r_react</span> <span class="o">=</span> <span class="mf">1.4019877</span> <span class="o">*</span> <span class="n">bohr</span><span class="p">,</span> <span class="n">r_prod</span> <span class="o">=</span> <span class="mf">1.732879</span> <span class="o">*</span> <span class="n">bohr</span><span class="p">;</span>
 </span><span data-line="26">  <span class="k">const</span> <span class="kt">double</span> <span class="n">reactants</span> <span class="o">=</span> <span class="n">energy</span><span class="p">(</span><span class="n">pot</span><span class="p">,</span> <span class="n">line</span><span class="p">(</span><span class="mf">30.0</span><span class="p">,</span> <span class="mf">30.0</span> <span class="o">+</span> <span class="n">r_react</span><span class="p">));</span>
 </span><span data-line="27">  <span class="k">const</span> <span class="kt">double</span> <span class="n">products</span> <span class="o">=</span> <span class="n">energy</span><span class="p">(</span><span class="n">pot</span><span class="p">,</span> <span class="n">line</span><span class="p">(</span><span class="n">r_prod</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">));</span>
-</span><span data-line="28">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"F + H2 %.4f eV, HF + H %.4f eV, reaction %.4f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span data-line="28">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;F + H2 %.4f eV, HF + H %.4f eV, reaction %.4f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
 </span><span data-line="29">              <span class="n">reactants</span><span class="p">,</span> <span class="n">products</span><span class="p">,</span> <span class="n">products</span> <span class="o">-</span> <span class="n">reactants</span><span class="p">);</span>
 </span><span data-line="30">
 </span><span data-line="31">  <span class="kt">double</span> <span class="n">x1</span> <span class="o">=</span> <span class="mf">1.3</span><span class="p">,</span> <span class="n">x2</span> <span class="o">=</span> <span class="mf">2.1</span><span class="p">;</span>
@@ -1979,10 +2199,10 @@ coordinates.</p>
 </span><span data-line="55">  <span class="k">const</span> <span class="kt">double</span> <span class="n">tr</span> <span class="o">=</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="o">+</span> <span class="n">b</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">6</span><span class="p">];</span>
 </span><span data-line="56">  <span class="k">const</span> <span class="kt">double</span> <span class="n">det</span> <span class="o">=</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="o">*</span> <span class="n">b</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">6</span><span class="p">]</span> <span class="o">-</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">6</span><span class="p">]</span> <span class="o">*</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">6</span><span class="p">];</span>
 </span><span data-line="57">  <span class="k">const</span> <span class="kt">double</span> <span class="n">half</span> <span class="o">=</span> <span class="n">std</span><span class="o">::</span><span class="n">sqrt</span><span class="p">(</span><span class="n">tr</span> <span class="o">*</span> <span class="n">tr</span> <span class="o">/</span> <span class="mf">4.0</span> <span class="o">-</span> <span class="n">det</span><span class="p">);</span>
-</span><span data-line="58">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"saddle: r(F-H) %.4f A, r(H-H) %.4f A, E %.4f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span>
+</span><span data-line="58">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;saddle: r(F-H) %.4f A, r(H-H) %.4f A, E %.4f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span>
 </span><span data-line="59">              <span class="n">x2</span> <span class="o">-</span> <span class="n">x1</span><span class="p">,</span> <span class="n">energy</span><span class="p">(</span><span class="n">pot</span><span class="p">,</span> <span class="n">s</span><span class="p">));</span>
-</span><span data-line="60">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"barrier %.4f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">energy</span><span class="p">(</span><span class="n">pot</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span> <span class="o">-</span> <span class="n">reactants</span><span class="p">);</span>
-</span><span data-line="61">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"collinear Hessian eigenvalues %.3f %.3f eV/A^2</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span data-line="60">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;barrier %.4f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">energy</span><span class="p">(</span><span class="n">pot</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span> <span class="o">-</span> <span class="n">reactants</span><span class="p">);</span>
+</span><span data-line="61">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;collinear Hessian eigenvalues %.3f %.3f eV/A^2</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
 </span><span data-line="62">              <span class="n">tr</span> <span class="o">/</span> <span class="mf">2.0</span> <span class="o">-</span> <span class="n">half</span><span class="p">,</span> <span class="n">tr</span> <span class="o">/</span> <span class="mf">2.0</span> <span class="o">+</span> <span class="n">half</span><span class="p">);</span>
 </span><span data-line="63">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="64"><span class="p">}</span>
@@ -2001,7 +2221,7 @@ Compare that value with the barrier of the system being modelled before using
 this preset as a quantitative F + H2 surface.</p>
 </section>
 <section id="id20">
-<h3>Literature<a class="headerlink" href="#id20" title="Link to this heading">#</a></h3>
+<h3>Literature<a class="headerlink" href="#id20" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Sato, J. Chem.
 Phys. 23, 592-593 (1955), <a class="reference external" href="https://doi.org/10.1063/1.1742043">https://doi.org/10.1063/1.1742043</a>.
@@ -2012,7 +2232,7 @@ The paper behind the Sato parameter of the LEPS form.</p></li>
 </section>
 </section>
 <section id="lepscollinear-parameterised-three-atom-leps">
-<h2><code class="docutils literal notranslate"><span class="pre">LepsCollinear</span></code> parameterised three-atom LEPS<a class="headerlink" href="#lepscollinear-parameterised-three-atom-leps" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">LepsCollinear</span></code> parameterised three-atom LEPS<a class="headerlink" href="#lepscollinear-parameterised-three-atom-leps" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">LepsCollinear</span></code> is a collinear LEPS whose AB, BC and AC bonds each have a well
 depth, a range, an equilibrium distance and a Sato parameter.
 The historical preset is the Model I set chosen in Appendix A.1 of Jonsson,
@@ -2041,16 +2261,16 @@ A NULL config is the historical preset.</p>
 </dd>
 </dl>
 <section id="id21">
-<h3>Functional form<a class="headerlink" href="#id21" title="Link to this heading">#</a></h3>
+<h3>Functional form<a class="headerlink" href="#id21" title="Link to this heading">¶</a></h3>
 <p>The source evaluates this surface directly in eV and Angstrom.
 There is no Hartree or Bohr conversion.
-For bond p, with distance r_p, v_p = alpha_p (r_p - re_p) and t_p = exp(-v_p):</p>
+For bond p, with distance r<sub>p</sub>, v<sub>p</sub>= alpha<sub>p</sub>(r<sub>p</sub>- re<sub>p</sub>) and t<sub>p</sub>= exp(-v<sub>p</sub>):</p>
 <ul class="simple">
-<li><p>Coulomb term Q_p = 0.5 D_p (1.5 t_p^2 - t_p) / (1 + S_p).</p></li>
-<li><p>Exchange term J_p = 0.25 D_p (t_p^2 - 6 t_p) / (1 + S_p).</p></li>
-<li><p>Energy E = Q_AB + Q_BC + Q_AC - sqrt(J_AB^2 + J_BC^2 + J_AC^2 - J_AB J_BC</p>
+<li><p>Coulomb term Q<sub>p</sub>= 0.5 D<sub>p</sub>(1.5 t<sub>p</sub><sup>2</sup>- t<sub>p</sub>) / (1 + S<sub>p</sub>).</p></li>
+<li><p>Exchange term J<sub>p</sub>= 0.25 D<sub>p</sub>(t<sub>p</sub><sup>2</sup>- 6 t<sub>p</sub>) / (1 + S<sub>p</sub>).</p></li>
+<li><p>Energy E = Q<sub>AB</sub>+ Q<sub>BC</sub>+ Q<sub>AC</sub>- sqrt(J<sub>AB</sub><sup>2</sup>+ J<sub>BC</sub><sup>2</sup>+ J<sub>AC</sub><sup>2</sup>- J<sub>AB</sub>J<sub>BC</sub></p>
 <ul>
-<li><p>J_BC J_AC - J_AB J_AC).</p></li>
+<li><p>J<sub>BC</sub>J<sub>AC</sub>- J<sub>AB</sub>J<sub>AC</sub>).</p></li>
 </ul>
 </li>
 </ul>
@@ -2058,7 +2278,7 @@ For bond p, with distance r_p, v_p = alpha_p (r_p - re_p) and t_p = exp(-v_p):</
 and AC is atoms (0, 2).
 Q and J follow Appendix A.1 of Jonsson, Mills and Jacobsen (1998).
 They are (1E + 3E) / (2 (1 + S)) and (1E - 3E) / (2 (1 + S)), with the Morse
-singlet 1E = D (t^2 - 2 t) and the anti-Morse triplet 3E = (D / 2) (t^2 + 2 t).
+singlet 1E = D (t<sup>2</sup>- 2 t) and the anti-Morse triplet 3E = (D / 2) (t<sup>2</sup>+ 2 t).
 The shared divisor (1 + S) is that appendix equation.
 Sato’s overlap weight scales the singlet and the triplet with opposite signs,
 and it is not this shared divisor.
@@ -2070,21 +2290,21 @@ The same bond with D = -4.746 sits at -6.78 eV.
 The Morse presets leave the singlet unscaled and multiply only the triplet by (1 -
 S) / (1 + S).
 That path is unchanged.
-<code class="docutils literal notranslate"><span class="pre">evaluateCollinear(r_AB,</span> <span class="pre">r_BC)</span></code> sets r_AC = r_AB +
-r_BC by placing the atoms at (0, 0, 0), (r_AB, 0, 0) and (r_AB + r_BC, 0, 0).
-It returns the energy and (dE/dr_AB, dE/dr_BC). dE/dr_AB is the x gradient of
+<code class="docutils literal notranslate"><span class="pre">evaluateCollinear(r_AB,</span> <span class="pre">r_BC)</span></code> sets r<sub>AC</sub>= r<sub>AB</sub>+
+r<sub>BC</sub>by placing the atoms at (0, 0, 0), (r<sub>AB</sub>, 0, 0) and (r<sub>AB</sub>+ r<sub>BC</sub>, 0, 0).
+It returns the energy and (dE/dr<sub>AB</sub>, dE/dr<sub>BC</sub>). dE/dr<sub>AB</sub>is the x gradient of
 atom 1 plus the x gradient of atom 2, and
-dE/dr_BC is the x gradient of atom 2. The same call works on <code class="docutils literal notranslate"><span class="pre">HH2</span></code>, <code class="docutils literal notranslate"><span class="pre">HCl2</span></code> and <code class="docutils literal notranslate"><span class="pre">FH2</span></code>. A parameter that is not finite, an alpha or re that is not positive, or a Sato parameter with 1 + S &lt;= 0 is rejected at construction. A distance that is not finite, or that is not positive, is rejected by <code class="docutils literal notranslate"><span class="pre">evaluateCollinear</span></code>. A zero bond length on the nine-coordinate path throws <code class="docutils literal notranslate"><span class="pre">std::domain_error</span></code>,
+dE/dr<sub>BC</sub>is the x gradient of atom 2. The same call works on <code class="docutils literal notranslate"><span class="pre">HH2</span></code>, <code class="docutils literal notranslate"><span class="pre">HCl2</span></code> and <code class="docutils literal notranslate"><span class="pre">FH2</span></code>. A parameter that is not finite, an alpha or re that is not positive, or a Sato parameter with 1 + S &lt;= 0 is rejected at construction. A distance that is not finite, or that is not positive, is rejected by <code class="docutils literal notranslate"><span class="pre">evaluateCollinear</span></code>. A zero bond length on the nine-coordinate path throws <code class="docutils literal notranslate"><span class="pre">std::domain_error</span></code>,
 and so does a vanishing radicand.</p>
 </section>
 <section id="id22">
-<h3>Parameters<a class="headerlink" href="#id22" title="Link to this heading">#</a></h3>
+<h3>Parameters<a class="headerlink" href="#id22" title="Link to this heading">¶</a></h3>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Bond</p></th>
 <th class="head"><p>D (eV)</p></th>
-<th class="head"><p>alpha (Angstrom^-1)</p></th>
+<th class="head"><p>alpha (Angstrom<sup>-1</sup>)</p></th>
 <th class="head"><p>re (Angstrom)</p></th>
 <th class="head"><p>S</p></th>
 </tr>
@@ -2117,22 +2337,22 @@ D is a well depth and may be negative; a non-finite D is rejected.
 The constants are stored as written, in eV and Angstrom.</p>
 </section>
 <section id="id23">
-<h3>Example<a class="headerlink" href="#id23" title="Link to this heading">#</a></h3>
+<h3>Example<a class="headerlink" href="#id23" title="Link to this heading">¶</a></h3>
 <p>The program builds the historical preset and prints the reactant, the symmetric
 point and the product.</p>
 <div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">#include</span> <span class="cpf">&lt;cstdio&gt;</span>
 </span><span data-line="2">
-</span><span data-line="3"><span class="cp">#include</span> <span class="cpf">"rgpot/Models/ModelPots.hpp"</span>
+</span><span data-line="3"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/Models/ModelPots.hpp&quot;</span>
 </span><span data-line="4">
 </span><span data-line="5"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span>
 </span><span data-line="6">  <span class="k">const</span> <span class="n">rgpot</span><span class="o">::</span><span class="n">LepsPot</span> <span class="n">pot</span><span class="p">(</span><span class="n">rgpot</span><span class="o">::</span><span class="n">LepsCollinearPreset</span><span class="o">::</span><span class="n">Historical</span><span class="p">);</span>
 </span><span data-line="7">  <span class="k">const</span> <span class="k">auto</span> <span class="n">reactant</span> <span class="o">=</span> <span class="n">pot</span><span class="p">.</span><span class="n">evaluateCollinear</span><span class="p">(</span><span class="mf">0.742</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">);</span>
 </span><span data-line="8">  <span class="k">const</span> <span class="k">auto</span> <span class="n">symmetric</span> <span class="o">=</span> <span class="n">pot</span><span class="p">.</span><span class="n">evaluateCollinear</span><span class="p">(</span><span class="mf">0.929</span><span class="p">,</span> <span class="mf">0.929</span><span class="p">);</span>
 </span><span data-line="9">  <span class="k">const</span> <span class="k">auto</span> <span class="n">product</span> <span class="o">=</span> <span class="n">pot</span><span class="p">.</span><span class="n">evaluateCollinear</span><span class="p">(</span><span class="mf">4.0</span><span class="p">,</span> <span class="mf">0.742</span><span class="p">);</span>
-</span><span data-line="10">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"reactant %.6f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">reactant</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
-</span><span data-line="11">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"symmetric %.6f eV, above reactant %.6f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span data-line="10">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;reactant %.6f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">reactant</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
+</span><span data-line="11">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;symmetric %.6f eV, above reactant %.6f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
 </span><span data-line="12">              <span class="n">symmetric</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span> <span class="n">symmetric</span><span class="p">.</span><span class="n">energy</span> <span class="o">-</span> <span class="n">reactant</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
-</span><span data-line="13">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"product %.6f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">product</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
+</span><span data-line="13">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;product %.6f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">product</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
 </span><span data-line="14">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="15"><span class="p">}</span>
 </span></pre></div>
@@ -2146,11 +2366,11 @@ point and the product.</p>
 The figure 1.195914 eV is the energy of the symmetric point (0.929, 0.929) above
 the reactant (0.742, 4.0).
 That point is not stationary.
-The gradient there is not symmetric, because S_AB is 0.05 and S_BC is 0.30.
+The gradient there is not symmetric, because S<sub>AB</sub>is 0.05 and S<sub>BC</sub>is 0.30.
 The product energy is -3.648401 eV.</p>
 </section>
 <section id="id24">
-<h3>Literature<a class="headerlink" href="#id24" title="Link to this heading">#</a></h3>
+<h3>Literature<a class="headerlink" href="#id24" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Sato, J. Chem.
 Phys. 23, 592-593 (1955), <a class="reference external" href="https://doi.org/10.1063/1.1742043">https://doi.org/10.1063/1.1742043</a>.
@@ -2177,7 +2397,7 @@ It is not the source of this preset.</p></li>
 </section>
 </section>
 <section id="doublewell-quartic-well-with-harmonic-partners">
-<h2><code class="docutils literal notranslate"><span class="pre">DoubleWell</span></code> quartic well with harmonic partners<a class="headerlink" href="#doublewell-quartic-well-with-harmonic-partners" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">DoubleWell</span></code> quartic well with harmonic partners<a class="headerlink" href="#doublewell-quartic-well-with-harmonic-partners" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">DoubleWell</span></code> is a quartic double well along the first coordinate with harmonic
 springs on the other coordinates, in any number of dimensions.
 Use it to test a saddle search or a minimization in a space whose size you set,
@@ -2202,19 +2422,19 @@ which makes the lowest Hessian mode at the wells not aligned with the axes.</p>
 </dd>
 </dl>
 <section id="id25">
-<h3>Functional form<a class="headerlink" href="#id25" title="Link to this heading">#</a></h3>
+<h3>Functional form<a class="headerlink" href="#id25" title="Link to this heading">¶</a></h3>
 <p>With u = x[0] / x0, and the coordinates x[0] to x[n-1] in Angstrom:</p>
 <dl class="simple">
-<dt>Energy</dt><dd><p>V = v0 (u^2 - 1)^2 + sum over i &gt;= 1 of (omega^2 / 2) (x[i] -
-coupling x[0])^2, in eV.</p>
+<dt>Energy</dt><dd><p>V = v0 (u<sup>2</sup>- 1)<sup>2</sup>+ sum over i &gt;= 1 of (omega<sup>2</sup>/ 2) (x[i] -
+coupling x[0])<sup>2</sup>, in eV.</p>
 </dd>
-<dt>Gradient</dt><dd><p>4 v0 u (u^2 - 1) / x0 - omega^2 coupling sum over i &gt;= 1 of (x[i] -
-coupling x[0]) for the first coordinate, and omega^2 (x[i] - coupling x[0])
+<dt>Gradient</dt><dd><p>4 v0 u (u<sup>2</sup>- 1) / x0 - omega<sup>2</sup>coupling sum over i &gt;= 1 of (x[i] -
+coupling x[0]) for the first coordinate, and omega<sup>2</sup>(x[i] - coupling x[0])
 for the others.</p>
 </dd>
 <dt>Hessian-vector product</dt><dd><p>the exact derivative of that gradient: the first
-entry is 4 v0 (3 u^2 - 1) / x0^2 times v[0] minus omega^2 coupling times the
-sum of (v[i] - coupling v[0]), and entry i is omega^2 (v[i] - coupling v[0]).</p>
+entry is 4 v0 (3 u<sup>2</sup>- 1) / x0<sup>2</sup>times v[0] minus omega<sup>2</sup>coupling times the
+sum of (v[i] - coupling v[0]), and entry i is omega<sup>2</sup>(v[i] - coupling v[0]).</p>
 </dd>
 </dl>
 <p>The minima are at x[0] = +-x0 with x[i] = coupling x[0], at energy 0, and the
@@ -2223,7 +2443,7 @@ Zero dimensions or a zero <code class="docutils literal notranslate"><span class
 coordinate count that differs from <code class="docutils literal notranslate"><span class="pre">dimensions</span></code>.</p>
 </section>
 <section id="id26">
-<h3>Parameters<a class="headerlink" href="#id26" title="Link to this heading">#</a></h3>
+<h3>Parameters<a class="headerlink" href="#id26" title="Link to this heading">¶</a></h3>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -2259,11 +2479,11 @@ coordinate count that differs from <code class="docutils literal notranslate"><s
 <p>All five are arguments of <code class="docutils literal notranslate"><span class="pre">DoubleWellPot</span></code> in
 <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/Models/ModelPots.hpp</span></code>; there is no default and no configuration
 struct.
-<code class="docutils literal notranslate"><span class="pre">omega</span></code> enters as omega^2, the transverse force constant in eV/Angstrom^2.
+<code class="docutils literal notranslate"><span class="pre">omega</span></code> enters as omega<sup>2</sup>, the transverse force constant in eV/Angstrom<sup>2</sup>.
 The numbers of <code class="docutils literal notranslate"><span class="pre">potserv</span></code> and of the classical engine are in the list above.</p>
 </section>
 <section id="id27">
-<h3>Example<a class="headerlink" href="#id27" title="Link to this heading">#</a></h3>
+<h3>Example<a class="headerlink" href="#id27" title="Link to this heading">¶</a></h3>
 <p>The program builds a three-dimensional well, evaluates the two minima, the
 barrier top and a point on the barrier axis, then reads one column of the
 Hessian at a minimum and compares it with the closed form.</p>
@@ -2272,7 +2492,7 @@ Hessian at a minimum and compares it with the closed form.</p>
 </span><span data-line="3"><span class="cp">#include</span> <span class="cpf">&lt;cstdio&gt;</span>
 </span><span data-line="4"><span class="cp">#include</span> <span class="cpf">&lt;vector&gt;</span>
 </span><span data-line="5">
-</span><span data-line="6"><span class="cp">#include</span> <span class="cpf">"rgpot/Models/ModelPots.hpp"</span>
+</span><span data-line="6"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/Models/ModelPots.hpp&quot;</span>
 </span><span data-line="7">
 </span><span data-line="8"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span>
 </span><span data-line="9">  <span class="k">const</span> <span class="kt">double</span> <span class="n">v0</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">x0</span> <span class="o">=</span> <span class="mf">2.0</span><span class="p">,</span> <span class="n">omega</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">c</span> <span class="o">=</span> <span class="mf">0.25</span><span class="p">;</span>
@@ -2285,13 +2505,13 @@ Hessian at a minimum and compares it with the closed form.</p>
 </span><span data-line="16">    <span class="k">const</span> <span class="kt">double</span> <span class="n">gmax</span> <span class="o">=</span> <span class="n">std</span><span class="o">::</span><span class="n">max</span><span class="p">({</span><span class="n">std</span><span class="o">::</span><span class="n">fabs</span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">gradient</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
 </span><span data-line="17">                                  <span class="n">std</span><span class="o">::</span><span class="n">fabs</span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">gradient</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span>
 </span><span data-line="18">                                  <span class="n">std</span><span class="o">::</span><span class="n">fabs</span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">gradient</span><span class="p">[</span><span class="mi">2</span><span class="p">])});</span>
-</span><span data-line="19">    <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"x (%5.2f, %5.2f, %5.2f)  V %.6f  max|grad| %.4f</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+</span><span data-line="19">    <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;x (%5.2f, %5.2f, %5.2f)  V %.6f  max|grad| %.4f</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
 </span><span data-line="20">                <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">x</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="n">r</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span> <span class="n">gmax</span><span class="p">);</span>
 </span><span data-line="21">  <span class="p">}</span>
 </span><span data-line="22">  <span class="k">const</span> <span class="k">auto</span> <span class="n">h</span> <span class="o">=</span> <span class="n">pot</span><span class="p">.</span><span class="n">evaluateCoordinates</span><span class="p">(</span><span class="n">points</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">ex</span><span class="p">);</span>
-</span><span data-line="23">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"H e_x at the well: %.4f %.4f %.4f</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">h</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+</span><span data-line="23">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;H e_x at the well: %.4f %.4f %.4f</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">h</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
 </span><span data-line="24">              <span class="n">h</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">h</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">2</span><span class="p">]);</span>
-</span><span data-line="25">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"8 v0/x0^2 + 2 omega^2 c^2 = %.4f, -omega^2 c = %.4f</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span data-line="25">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;8 v0/x0^2 + 2 omega^2 c^2 = %.4f, -omega^2 c = %.4f</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
 </span><span data-line="26">              <span class="mf">8.0</span> <span class="o">*</span> <span class="n">v0</span> <span class="o">/</span> <span class="p">(</span><span class="n">x0</span> <span class="o">*</span> <span class="n">x0</span><span class="p">)</span> <span class="o">+</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">omega</span> <span class="o">*</span> <span class="n">omega</span> <span class="o">*</span> <span class="n">c</span> <span class="o">*</span> <span class="n">c</span><span class="p">,</span>
 </span><span data-line="27">              <span class="o">-</span><span class="n">omega</span> <span class="o">*</span> <span class="n">omega</span> <span class="o">*</span> <span class="n">c</span><span class="p">);</span>
 </span><span data-line="28">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
@@ -2310,7 +2530,7 @@ Hessian at a minimum and compares it with the closed form.</p>
 1, and the column of the Hessian at the minimum is the one the formula predicts.</p>
 </section>
 <section id="id28">
-<h3>Literature<a class="headerlink" href="#id28" title="Link to this heading">#</a></h3>
+<h3>Literature<a class="headerlink" href="#id28" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>The source names no paper for this model or for its parameters: it is a
 generic form of the code, so none is cited.</p></li>
@@ -2319,9 +2539,9 @@ generic form of the code, so none is cited.</p></li>
 </section>
 </section>
 <section id="coupledprotonwell-bent-two-dimensional-well">
-<h2><code class="docutils literal notranslate"><span class="pre">CoupledProtonWell</span></code> bent two-dimensional well<a class="headerlink" href="#coupledprotonwell-bent-two-dimensional-well" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">CoupledProtonWell</span></code> bent two-dimensional well<a class="headerlink" href="#coupledprotonwell-bent-two-dimensional-well" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">CoupledProtonWell</span></code> is a two-dimensional double well whose valley follows the
-parabola y = x^2 / x0.
+parabola y = x<sup>2</sup>/ x0.
 Use it for a saddle search where the reaction coordinate is curved, so the
 lowest Hessian mode at the minima is tilted against the axes while the saddle
 point at the origin has axis-aligned modes.</p>
@@ -2342,26 +2562,26 @@ point at the origin has axis-aligned modes.</p>
 </dd>
 </dl>
 <section id="id29">
-<h3>Functional form<a class="headerlink" href="#id29" title="Link to this heading">#</a></h3>
+<h3>Functional form<a class="headerlink" href="#id29" title="Link to this heading">¶</a></h3>
 <p>With u = x / x0, the coordinates (x, y) in Angstrom and the energy in eV:</p>
 <dl class="simple">
-<dt>Energy</dt><dd><p>V = v0 (u^2 - 1)^2 + (spring / 2) (y - x^2 / x0)^2.</p>
+<dt>Energy</dt><dd><p>V = v0 (u<sup>2</sup>- 1)<sup>2</sup>+ (spring / 2) (y - x<sup>2</sup>/ x0)<sup>2</sup>.</p>
 </dd>
-<dt>Gradient</dt><dd><p>dV/dx = 4 v0 u (u^2 - 1) / x0 - 2 spring (y - x^2 / x0) x / x0 and
-dV/dy = spring (y - x^2 / x0).</p>
+<dt>Gradient</dt><dd><p>dV/dx = 4 v0 u (u<sup>2</sup>- 1) / x0 - 2 spring (y - x<sup>2</sup>/ x0) x / x0 and
+dV/dy = spring (y - x<sup>2</sup>/ x0).</p>
 </dd>
-<dt>Hessian-vector product</dt><dd><p>the exact second derivatives, with Hxx = 4 v0 (3 u^2 - 1)
-/ x0^2 + spring ((2 x / x0)^2 - 2 (y - x^2 / x0) / x0), Hxy = -2 spring x / x0
+<dt>Hessian-vector product</dt><dd><p>the exact second derivatives, with Hxx = 4 v0 (3 u<sup>2</sup>- 1)
+/ x0<sup>2</sup>+ spring ((2 x / x0)<sup>2</sup>- 2 (y - x<sup>2</sup>/ x0) / x0), Hxy = -2 spring x / x0
 and Hyy = spring.</p>
 </dd>
 </dl>
-<p>Along the valley y = x^2 / x0 the energy is v0 (u^2 - 1)^2.
+<p>Along the valley y = x<sup>2</sup>/ x0 the energy is v0 (u<sup>2</sup>- 1)<sup>2</sup>.
 The minima are at (+-x0, x0) with energy 0, and the saddle point at (0, 0) has
-height v0 and Hessian diag(-4 v0 / x0^2, spring).
+height v0 and Hessian diag(-4 v0 / x0<sup>2</sup>, spring).
 A zero <code class="docutils literal notranslate"><span class="pre">x0</span></code> or a coordinate count other than 2 throws <code class="docutils literal notranslate"><span class="pre">std::invalid_argument</span></code>.</p>
 </section>
 <section id="id30">
-<h3>Parameters<a class="headerlink" href="#id30" title="Link to this heading">#</a></h3>
+<h3>Parameters<a class="headerlink" href="#id30" title="Link to this heading">¶</a></h3>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -2381,7 +2601,7 @@ A zero <code class="docutils literal notranslate"><span class="pre">x0</span></c
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">spring</span></code></p></td>
 <td><p>8 / 25 = 0.32</p></td>
-<td><p>eV/Angstrom^2</p></td>
+<td><p>eV/Angstrom<sup>2</sup></p></td>
 </tr>
 </tbody>
 </table>
@@ -2392,15 +2612,15 @@ struct.
 The values above are those of <code class="docutils literal notranslate"><span class="pre">potserv</span></code> and of the classical engine.</p>
 </section>
 <section id="id31">
-<h3>Example<a class="headerlink" href="#id31" title="Link to this heading">#</a></h3>
+<h3>Example<a class="headerlink" href="#id31" title="Link to this heading">¶</a></h3>
 <p>The program evaluates the energy, the gradient size and the Hessian (from two
 Hessian-vector products) at the saddle point, on the valley floor and at both
-minima, then checks the energy along y = x^2 / x0 against v0 (u^2 - 1)^2.</p>
+minima, then checks the energy along y = x<sup>2</sup>/ x0 against v0 (u<sup>2</sup>- 1)<sup>2</sup>.</p>
 <div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">#include</span> <span class="cpf">&lt;algorithm&gt;</span>
 </span><span data-line="2"><span class="cp">#include</span> <span class="cpf">&lt;cmath&gt;</span>
 </span><span data-line="3"><span class="cp">#include</span> <span class="cpf">&lt;cstdio&gt;</span>
 </span><span data-line="4">
-</span><span data-line="5"><span class="cp">#include</span> <span class="cpf">"rgpot/Models/ModelPots.hpp"</span>
+</span><span data-line="5"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/Models/ModelPots.hpp&quot;</span>
 </span><span data-line="6">
 </span><span data-line="7"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span>
 </span><span data-line="8">  <span class="k">const</span> <span class="kt">double</span> <span class="n">v0</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">x0</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">,</span> <span class="n">spring</span> <span class="o">=</span> <span class="mf">8.0</span> <span class="o">/</span> <span class="mf">25.0</span><span class="p">;</span>
@@ -2412,8 +2632,8 @@ minima, then checks the energy along y = x^2 / x0 against v0 (u^2 - 1)^2.</p>
 </span><span data-line="14">    <span class="k">const</span> <span class="k">auto</span> <span class="n">r</span> <span class="o">=</span> <span class="n">pot</span><span class="p">.</span><span class="n">evaluateCoordinates</span><span class="p">({</span><span class="n">p</span><span class="p">,</span> <span class="mi">2</span><span class="p">},</span> <span class="p">{</span><span class="n">zero</span><span class="p">,</span> <span class="mi">2</span><span class="p">});</span>
 </span><span data-line="15">    <span class="k">const</span> <span class="k">auto</span> <span class="n">a</span> <span class="o">=</span> <span class="n">pot</span><span class="p">.</span><span class="n">evaluateCoordinates</span><span class="p">({</span><span class="n">p</span><span class="p">,</span> <span class="mi">2</span><span class="p">},</span> <span class="p">{</span><span class="n">ex</span><span class="p">,</span> <span class="mi">2</span><span class="p">});</span>
 </span><span data-line="16">    <span class="k">const</span> <span class="k">auto</span> <span class="n">b</span> <span class="o">=</span> <span class="n">pot</span><span class="p">.</span><span class="n">evaluateCoordinates</span><span class="p">({</span><span class="n">p</span><span class="p">,</span> <span class="mi">2</span><span class="p">},</span> <span class="p">{</span><span class="n">ey</span><span class="p">,</span> <span class="mi">2</span><span class="p">});</span>
-</span><span data-line="17">    <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"(%5.2f, %5.2f)  V %.6f  max|grad| %.4f  "</span>
-</span><span data-line="18">                <span class="s">"H [%.4f %.4f; %.4f %.4f]</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span data-line="17">    <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;(%5.2f, %5.2f)  V %.6f  max|grad| %.4f  &quot;</span>
+</span><span data-line="18">                <span class="s">&quot;H [%.4f %.4f; %.4f %.4f]</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
 </span><span data-line="19">                <span class="n">p</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">p</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">r</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span>
 </span><span data-line="20">                <span class="n">std</span><span class="o">::</span><span class="n">max</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">fabs</span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">gradient</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">std</span><span class="o">::</span><span class="n">fabs</span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">gradient</span><span class="p">[</span><span class="mi">1</span><span class="p">])),</span>
 </span><span data-line="21">                <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">a</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">b</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">b</span><span class="p">.</span><span class="n">product</span><span class="p">[</span><span class="mi">1</span><span class="p">]);</span>
@@ -2421,7 +2641,7 @@ minima, then checks the energy along y = x^2 / x0 against v0 (u^2 - 1)^2.</p>
 </span><span data-line="23">  <span class="k">for</span> <span class="p">(</span><span class="k">const</span> <span class="kt">double</span> <span class="nl">x</span> <span class="p">:</span> <span class="p">{</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.5</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">})</span> <span class="p">{</span>
 </span><span data-line="24">    <span class="k">const</span> <span class="kt">double</span> <span class="n">p</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">x</span><span class="p">,</span> <span class="n">x</span> <span class="o">*</span> <span class="n">x</span> <span class="o">/</span> <span class="n">x0</span><span class="p">};</span>
 </span><span data-line="25">    <span class="k">const</span> <span class="k">auto</span> <span class="n">r</span> <span class="o">=</span> <span class="n">pot</span><span class="p">.</span><span class="n">evaluateCoordinates</span><span class="p">({</span><span class="n">p</span><span class="p">,</span> <span class="mi">2</span><span class="p">},</span> <span class="p">{</span><span class="n">zero</span><span class="p">,</span> <span class="mi">2</span><span class="p">});</span>
-</span><span data-line="26">    <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"on y = x^2/x0, x %.1f: V %.6f, v0 (u^2-1)^2 %.6f</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span>
+</span><span data-line="26">    <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;on y = x^2/x0, x %.1f: V %.6f, v0 (u^2-1)^2 %.6f</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span>
 </span><span data-line="27">                <span class="n">r</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span> <span class="n">v0</span> <span class="o">*</span> <span class="n">std</span><span class="o">::</span><span class="n">pow</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">x</span> <span class="o">/</span> <span class="p">(</span><span class="n">x0</span> <span class="o">*</span> <span class="n">x0</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">2</span><span class="p">));</span>
 </span><span data-line="28">  <span class="p">}</span>
 </span><span data-line="29">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
@@ -2443,7 +2663,7 @@ the minima at (5, 5) and (-5, 5) have energy 0, and the off-diagonal entries of
 their Hessians are +-0.64.</p>
 </section>
 <section id="id32">
-<h3>Literature<a class="headerlink" href="#id32" title="Link to this heading">#</a></h3>
+<h3>Literature<a class="headerlink" href="#id32" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>The source names no paper for this model or for its parameters, so none is
 cited.</p></li>
@@ -2452,7 +2672,7 @@ cited.</p></li>
 </section>
 </section>
 <section id="cbe-h-ch4-from-the-external-cbe-pes-library">
-<h2><code class="docutils literal notranslate"><span class="pre">CBE</span></code> H + CH4 from the external cbe-pes library<a class="headerlink" href="#cbe-h-ch4-from-the-external-cbe-pes-library" title="Link to this heading">#</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">CBE</span></code> H + CH4 from the external cbe-pes library<a class="headerlink" href="#cbe-h-ch4-from-the-external-cbe-pes-library" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">CBE</span></code> is the full-dimensional surface of the H + CH4 hydrogen abstraction
 reaction, six atoms and 18 coordinates.
 It is not an analytic form in rgpot: <code class="docutils literal notranslate"><span class="pre">rgpot::CBEPot</span></code> calls the external
@@ -2477,7 +2697,7 @@ library.</p>
 </dd>
 </dl>
 <section id="id33">
-<h3>Functional form<a class="headerlink" href="#id33" title="Link to this heading">#</a></h3>
+<h3>Functional form<a class="headerlink" href="#id33" title="Link to this heading">¶</a></h3>
 <p>The functional form lives in the external library, not in rgpot.
 <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/CBEPot/CBEPot.cc</span></code> converts and forwards:</p>
 <ul class="simple">
@@ -2498,7 +2718,7 @@ The order of the library is its own, so check it against the documentation of
 the library you install.</p>
 </section>
 <section id="id34">
-<h3>Parameters<a class="headerlink" href="#id34" title="Link to this heading">#</a></h3>
+<h3>Parameters<a class="headerlink" href="#id34" title="Link to this heading">¶</a></h3>
 <p>rgpot has no parameters for this surface: the fitted constants live in the
 external library.
 The values rgpot sets are these:</p>
@@ -2532,7 +2752,7 @@ The values rgpot sets are these:</p>
 below, so none is copied here.</p>
 </section>
 <section id="id35">
-<h3>Example<a class="headerlink" href="#id35" title="Link to this heading">#</a></h3>
+<h3>Example<a class="headerlink" href="#id35" title="Link to this heading">¶</a></h3>
 <p>The program evaluates the energy and force at the geometry of the repository
 test, with the attacking hydrogen 2.5 Angstrom from the carbon, and one
 Hessian-vector product along the attacking hydrogen.
@@ -2547,7 +2767,7 @@ i-PI drivers, in a batch form.</p>
 <div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">#include</span> <span class="cpf">&lt;array&gt;</span>
 </span><span data-line="2"><span class="cp">#include</span> <span class="cpf">&lt;cstdio&gt;</span>
 </span><span data-line="3">
-</span><span data-line="4"><span class="cp">#include</span> <span class="cpf">"rgpot/CBEPot/CBEPot.hpp"</span>
+</span><span data-line="4"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/CBEPot/CBEPot.hpp&quot;</span>
 </span><span data-line="5">
 </span><span data-line="6"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span>
 </span><span data-line="7">  <span class="k">const</span> <span class="n">rgpot</span><span class="o">::</span><span class="n">CBEPot</span> <span class="n">pot</span><span class="p">;</span>
@@ -2564,9 +2784,9 @@ i-PI drivers, in a batch form.</p>
 </span><span data-line="18">  <span class="n">out</span><span class="p">.</span><span class="n">F</span> <span class="o">=</span> <span class="n">force</span><span class="p">.</span><span class="n">data</span><span class="p">();</span>
 </span><span data-line="19">  <span class="n">pot</span><span class="p">.</span><span class="n">forceImpl</span><span class="p">(</span><span class="n">in</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">out</span><span class="p">);</span>
 </span><span data-line="20">  <span class="n">pot</span><span class="p">.</span><span class="n">hessianVectorImpl</span><span class="p">(</span><span class="n">in</span><span class="p">,</span> <span class="n">direction</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span> <span class="n">product</span><span class="p">.</span><span class="n">data</span><span class="p">());</span>
-</span><span data-line="21">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"energy %.6f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
-</span><span data-line="22">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"force on the attacking H, x: %.6f eV/Angstrom</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">force</span><span class="p">[</span><span class="mi">15</span><span class="p">]);</span>
-</span><span data-line="23">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"H e_x on the attacking H, x: %.6f eV/Angstrom^2</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span data-line="21">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;energy %.6f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
+</span><span data-line="22">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;force on the attacking H, x: %.6f eV/Angstrom</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">force</span><span class="p">[</span><span class="mi">15</span><span class="p">]);</span>
+</span><span data-line="23">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;H e_x on the attacking H, x: %.6f eV/Angstrom^2</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
 </span><span data-line="24">              <span class="n">product</span><span class="p">[</span><span class="mi">15</span><span class="p">]);</span>
 </span><span data-line="25">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="26"><span class="p">}</span>
@@ -2574,12 +2794,12 @@ i-PI drivers, in a batch form.</p>
 </div>
 <p>With the library installed, the block runs and prints the energy in eV, the
 force on the attacking hydrogen in
-eV/Angstrom and the matching entry of <code class="docutils literal notranslate"><span class="pre">H</span> <span class="pre">v</span></code> in eV/Angstrom^2 times the
+eV/Angstrom and the matching entry of <code class="docutils literal notranslate"><span class="pre">H</span> <span class="pre">v</span></code> in eV/Angstrom<sup>2</sup>times the
 direction.
 No output is shown here because the library was not available.</p>
 </section>
 <section id="id36">
-<h3>Literature<a class="headerlink" href="#id36" title="Link to this heading">#</a></h3>
+<h3>Literature<a class="headerlink" href="#id36" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Jordan and Gilbert, J. Chem.
 Phys. 102, 5669-5682 (1995), <a class="reference external" href="https://doi.org/10.1063/1.469298">https://doi.org/10.1063/1.469298</a>.
@@ -2621,24 +2841,71 @@ data, the CH4 + H surface that <code class="docutils literal notranslate"><span 
 </div>
 <footer class="sy-foot">
   <div class="sy-foot-inner sy-container mx-auto">
-    <div class="meerkat-services" role="group" aria-label="Reading, citations and statistics">
-  <a href="https://antics.turtletech.us/share/058eb67a-cc74-400e-ae83-7a2acba6e487">
-    <img src="../_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy">
-  </a>
-  <a href="../stats.html">
-    <img src="../_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy">
-  </a>
-  <a href="../citing.html">
-    <img src="../_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy">
-  </a>
-  <a href="https://snapper.turtletech.us/community/">
-    <img src="../_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy">
-  </a>
-  <button type="button" class="sembr-toggle" aria-pressed="false">
-    One sentence per line <span class="sembr-state">off</span>
-  </button>
-  <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
-</div>
+    
+    <div
+      style="
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        margin-bottom: 1.5rem;
+        color: var(--sy-c-text-weak);
+        font-size: 0.9em;
+      "
+    >
+      <div
+        style="
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 1rem;
+          align-items: center;
+        "
+      >
+
+        
+        <span style="display: inline-flex; align-items: center; gap: 0.3em">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="1em"
+            height="1em"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M7,20H4V4h3V20z M14,20h-3V12h3V20z M21,20h-3V8h3V20z" />
+          </svg>
+          <span
+            >Analytics by
+            <a
+              href="https://antics.turtletech.us/"
+              target="_blank"
+              rel="noopener noreferrer"
+              style="color: inherit; text-decoration: underline"
+              >antics</a>
+            ></span
+          >
+        </span>
+
+        
+        <span style="display: inline-flex; align-items: center; gap: 0.3em">
+          <span>provided by</span>
+          <span style="display: inline-flex; align-items: center; gap: 0.3em">
+            <svg xmlns="http://www.w3.org/2000/svg" width="1.4em" height="1.4em" viewBox="0 0 64 64" aria-hidden="true"><g fill-rule="evenodd"><ellipse cx="32" cy="11" fill="#80D25B" rx="7" ry="9"/><path fill="#80D25B" d="M20.3,46c0,0-3.2,9.9.3,13.8c3.5,3.9 6.1,3.4 6.1-6C26.8,44.3 20.3,46 20.3,46Z"/><path fill="#80D25B" d="M38.3,46c0,0-3.2,9.9.4,13.8c3.5,3.9 6.1,3.4 6.1-6C44.8,44.3 38.3,46 38.3,46Z" transform="matrix(-1 0 0 1 81.8 0)"/><path fill="#80D25B" d="M20.6,21.2c0,0-6.7-5.8-10.5-5.2C6.2,16.7 6,22.2 6,24c0,1.8 1.8,13.3 3.8,12.5c2-0.8 4-8.5 4-8.5c1.9,2.3 4.8,2.5 4.8,2.5L20.6,21.2Z"/><path fill="#80D25B" d="M57.6,21.2c0,0-6.6-5.8-10.5-5.2C43.2,16.7 43,22.2 43,24c0,1.8 1.8,13.3 3.8,12.5c2-0.8 4-8.5 4-8.5c1.9,2.3 4.8,2.5 4.8,2.5L57.6,21.2Z" transform="matrix(-1 0 0 1 100.623 0)"/><path fill="#BD7575" stroke="#595959" stroke-linecap="round" stroke-width="2" d="M32,53C40.8,53 48,44.5 48,34C48,23.5 46.7,17 32,17C17.3,17 16,23.5 16,34C16,44.5 23.2,53 32,53Z"/><polygon fill="#BD7575" stroke="#595959" stroke-linecap="round" stroke-width="2" points="32 22 38.9 26 38.9 34 32 38 25.1 34 25.1 26"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M30,8C28.9,8 28,8.9 28,10"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M36,8C34.9,8 34,8.9 34,10" transform="matrix(-1 0 0 1 70 0)"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M32.1,38.2L32.1,52.4M32,21.7L32,17M25.2,26L17.7,23.1M25.1,34.2L16.8,38.9"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M46.2,26L38.7,23.1" transform="matrix(-1 0 0 1 84.951 0)"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M47.1,34.2L38.8,38.9" transform="matrix(-1 0 0 1 85.891 0)"/></g></svg>
+            <a
+              href="https://turtletech.us/"
+              target="_blank"
+              rel="noopener noreferrer"
+              style="color: inherit; text-decoration: underline"
+              >TurtleTech ehf</a
+            >
+          </span>
+        </span>
+      </div>
+    </div>
+
+    
     <div class="sy-foot-reserved md:flex justify-between items-center">
       <div class="sy-foot-copyright"><p>2025--present, rgpot developers</p>
   
@@ -2649,21 +2916,16 @@ data, the CH4 + H surface that <code class="docutils literal notranslate"><span 
     
     <a href="https://shibuya.lepture.com">Shibuya theme</a>.
   </p>
-</div>
-      <div class="sy-foot-socials">
-  <a href="https://github.com/OmniPotentRPC/rgpot" aria-label="GitHub">
-    <iconify-icon icon="simple-icons:github"></iconify-icon>
-  </a></div>
+</div> <div class="sy-foot-socials">
+<a href="https://github.com/OmniPotentRPC/rgpot" aria-label="GitHub">
+  <iconify-icon icon="simple-icons:github"></iconify-icon>
+</a></div>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=3304f9e4"></script>
-      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
-      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
-      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
-      <script src="../_static/copybutton.js?v=fc97db16"></script>
-      <script src="../_static/target-highlight.js?v=c67b1dd8"></script>
-      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
-      <script defer="defer" src="../_static/meerkat-events.js?v=51b12565"></script>
-      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+      <script src="../_static/documentation_options.js?v=e55a5be6"></script>
+      <script src="../_static/doctools.js?v=9a2dae69"></script>
+      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+      <script src="../_static/target-highlight.js?v=df7d332b"></script>
+      <script src="../_static/shibuya.js?v=cac61aee"></script></body>
 </html>

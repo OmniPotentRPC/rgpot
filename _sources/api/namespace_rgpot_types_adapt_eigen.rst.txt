@@ -21,8 +21,8 @@ Overview
 
 	// global functions
 
-	:ref:`AtomMatrix<doxid-class_atom_matrix>` :ref:`convertToAtomMatrix<doxid-eigen_8hpp_1ad3c7d48fe89d612f203e583e0d1cc414>`(const Eigen::MatrixXd& matrix);
-	Eigen::MatrixXd :ref:`convertToEigen<doxid-eigen_8hpp_1a65b2e1305605a8ffa48cddbe69f279d5>`(const :ref:`AtomMatrix<doxid-class_atom_matrix>`& atomMatrix);
+	:ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>` :ref:`convertToAtomMatrix<doxid-eigen_8hpp_1ad3c7d48fe89d612f203e583e0d1cc414>`(const Eigen::MatrixXd& matrix);
+	Eigen::MatrixXd :ref:`convertToEigen<doxid-eigen_8hpp_1a65b2e1305605a8ffa48cddbe69f279d5>`(const :ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>`& atomMatrix);
 
 	template <typename T>
 	std::vector<T> :ref:`convertToVector<doxid-eigen_8hpp_1ab0f2acc11fcf093dc2b13e5f2e1e2615>`(const Eigen::VectorX<T>& vector);
@@ -46,7 +46,7 @@ Global Functions
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	:ref:`AtomMatrix<doxid-class_atom_matrix>` convertToAtomMatrix(const Eigen::MatrixXd& matrix)
+	:ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>` convertToAtomMatrix(const Eigen::MatrixXd& matrix)
 
 Converts an Eigen matrix to a native :ref:`AtomMatrix <doxid-classrgpot_1_1types_1_1_atom_matrix>`.
 
@@ -74,7 +74,7 @@ An ``:ref:`AtomMatrix <doxid-classrgpot_1_1types_1_1_atom_matrix>``` instance wi
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	Eigen::MatrixXd convertToEigen(const :ref:`AtomMatrix<doxid-class_atom_matrix>`& atomMatrix)
+	Eigen::MatrixXd convertToEigen(const :ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>`& atomMatrix)
 
 Converts a native :ref:`AtomMatrix <doxid-classrgpot_1_1types_1_1_atom_matrix>` to an Eigen matrix.
 

@@ -1,5 +1,3 @@
-.. Written by meerkat from quantum_abi.org
-
 
 
 Quantum engine C ABIs
@@ -13,16 +11,13 @@ The four ABIs keep their own prefixes: ``nwchemc_``, ``cpmdc_``,
 The generic engine table of :doc:`Engine plugin ABI <engine_abi>` is a
 separate interface with its own units.
 
-For NWChem, CPMD and MOPAC the repository builds a stub, a static library that
-only the conformance test of each header links.
-The stub exports the symbols that the frontend calls, reports ``*_available`` as
+The NWChem, CPMD and MOPAC engine libraries each ship with a stub that the
+repository builds: the stub exports the same symbols, reports ``\*_available`` as
 0, fails every evaluation and returns the version string
 ``nwchemc-stub/1.0.0``, ``cpmdc-stub/0.1.0`` or ``mopacc-stub/1.0.0``.
 CP2K has no stub: instead, the repository builds the shim
 ``libcp2kc_rgpot`` against ``libcp2k`` when ``-Dwith_cp2k=enabled``.
-A frontend never opens a stub.
-Without an engine library, or with one whose embed is not available, its first
-evaluation throws.
+A frontend that finds only a stub reports that the embed is not available.
 The behaviour of a real engine beyond what the headers state is documented by
 its own project; this page states what the headers promise, what the stubs do
 and what the CP2K shim provides.
@@ -150,7 +145,7 @@ CPMD: ``cpmd_c_abi.h``
 
 The header is ``CppCore/rgpot/CPMDPot/cpmd_c_abi.h``.
 The engine is ``libcpmdc``, documented at
-`cpmdc.rgoswami.me <https://cpmdc.rgoswami.me>`__.
+`cpmdc.rgoswami.me <https://cpmdc.rgoswami.me>`_.
 Two call styles exist.
 The one-shot calls take the parameter message on every call.
 A session holds the parameters once, and each step then passes a serialized
@@ -714,7 +709,7 @@ Outputs
     ``max_time`` (seconds; 0 uses 3600), ``epsilon`` (COSMO dielectric; 1.0 is vacuum
     and must be 1 when a cell is set) and ``solver`` (0 conventional, 1 MOZYME).
     ``MOPACPot::Config`` defaults are charge 0, spin 0, model 4 (AM1), tolerance 1.0
-    and max\_time 3600.
+    and max\ :sub:`time`\ 3600.
     The constructor copies those into the packed struct and sets ``epsilon`` to 1.0
     and ``solver`` to ``MOPACC_SOLVER_MOPAC`` (0).
 
@@ -1021,7 +1016,7 @@ Inputs
     as ``mopacc_energy``, plus ``freq_cm`` and ``disp``.
 
 Units
-    positions in Angstrom, frequencies in cm^-1.
+    positions in Angstrom, frequencies in cm\ :sup:`-1`\.
     The header does not state the layout of ``disp``.
 
 Outputs

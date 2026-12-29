@@ -29,7 +29,6 @@ Copper-hydrogen :ref:`EAM <doxid-class_e_a_m>` (PotType::CuH2), with the analyti
 		void :target:`forceImpl<doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1a83138a771cb314261fab7ffac673477d>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1a70000535a708581330d80b3329ea8564>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1af5bf2292d231789ee3359aecf3ba2dd0>`() const;
-		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1afd76d2ac493b1bc53147bdf7eba7f96c>`() const;
 	};
 .. _details-classrgpot_1_1fortranpots_1_1_cu_h2_pot:
 
@@ -62,14 +61,4 @@ Methods
 Concurrency and evaluation capabilities of this potential.
 
 Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
-
-.. index:: pair: function; paramsKey
-.. _doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1afd76d2ac493b1bc53147bdf7eba7f96c:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	virtual uint64_t paramsKey() const
-
-Version of the numerics. The result cache keys on it.
 

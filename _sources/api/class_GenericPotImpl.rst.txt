@@ -33,13 +33,7 @@ Server implementation for the Potential RPC interface. :ref:`More...<details-cla
 		kj::Promise<void> :target:`calculateHvp<doxid-class_generic_pot_impl_1a52a986146a755d5a55a59d771647e2e6>`(CalculateHvpContext context);
 		bool :ref:`appliesOwnArm<doxid-class_generic_pot_impl_1a8270ca1abbe551b2dfb7af738ae6e666>`() const;
 		bool :target:`applyOwnArm<doxid-class_generic_pot_impl_1a3ee37c31835d8824881d3bd3af26dd25>`(const ::PotentialConfig::Reader& cfg, std::string* msg);
-	
-		template <class Applied, class Pot>
-		void :ref:`adopt<doxid-class_generic_pot_impl_1a2350ff9d77117c0da57a9c6860f768e2>`(Applied applied, Pot*& served, ConfigureResults::Builder results);
-	
 		kj::Promise<void> :target:`configure<doxid-class_generic_pot_impl_1a8eff60089b9853326964768ba3a5b848>`(ConfigureContext context);
-		bool :ref:`processSerial<doxid-class_generic_pot_impl_1a44719c04ebbed97d191faf6cd4668184>`() const;
-		void :ref:`applyConfig<doxid-class_generic_pot_impl_1a5c4dd99d74836cf30d8cca4b67ed4b2a>`(::PotentialConfig::Reader cfg, ConfigureResults::Builder results);
 	};
 .. _details-class_generic_pot_impl:
 
@@ -145,35 +139,4 @@ An asynchronous promise for completion.
 	bool appliesOwnArm() const
 
 NWChem, CPMD and CP2K take every arm through setPotentialConfig.
-
-.. index:: pair: function; adopt
-.. _doxid-class_generic_pot_impl_1a2350ff9d77117c0da57a9c6860f768e2:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	template <class Applied, class Pot>
-	void adopt(Applied applied, Pot*& served, ConfigureResults::Builder results)
-
-Reports what a configure helper made of an arm, and serves the potential it built, if any, in place of ``served``.
-
-.. index:: pair: function; processSerial
-.. _doxid-class_generic_pot_impl_1a44719c04ebbed97d191faf6cd4668184:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool processSerial() const
-
-Whether this process may compute only one call of the potential at a time, whichever instance serves it. A composite is once a term is.
-
-.. index:: pair: function; applyConfig
-.. _doxid-class_generic_pot_impl_1a5c4dd99d74836cf30d8cca4b67ed4b2a:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void applyConfig(::PotentialConfig::Reader cfg, ConfigureResults::Builder results)
-
-The configure() of the interface, for a message of any origin.
 

@@ -1,13 +1,11 @@
-.. Written by meerkat from style_guide.org
-
 
 
 Documentation style guide
 -------------------------
 
 API documentation uses Doxygen.
-As first demonstrated in `d-SEAMS <https://dseams.info/>`__ and then for the
-`Symengine C++ bindings <https://symengine.org/symengine/md_md_doc_guide.html>`__.
+As first demonstrated in `d-SEAMS <https://dseams.info/>`_ and then for the
+`Symengine C++ bindings <https://symengine.org/symengine/md_md_doc_guide.html>`_.
 
 General Conventions
 ~~~~~~~~~~~~~~~~~~~

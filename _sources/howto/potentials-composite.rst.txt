@@ -1,5 +1,3 @@
-.. Written by meerkat from potentials-composite.org
-
 
 
 Dispersion, long-range and composite potentials
@@ -28,7 +26,7 @@ module.
 The long-range examples need a build with ``-Dwith_long_range=true``.
 The library examples also need ``-Dwith_dftd3=true`` and ``-Dwith_dftd4=true``
 (s-dftd3 and dftd4 from conda-forge).
-All energies are in eV, forces in eV/Angstrom and stresses in eV/Angstrom^3.
+All energies are in eV, forces in eV/Angstrom and stresses in eV/Angstrom\ :sup:`3`\.
 Atomic units appear only where a formula says bohr or hartree.
 
 ``D2`` Grimme DFT-D2
@@ -573,7 +571,7 @@ follows.
 - Forces: ``F = F_hartree_bohr * HARTREE_BOHR_TO_EV_ANGSTROM``.
 
 - Stress: the driver returns the extensive virial ``W`` in hartree, and the Cauchy
-  stress is ``sigma = -W / V`` in eV/Angstrom^3 with ``V`` in Angstrom^3.
+  stress is ``sigma = -W / V`` in eV/Angstrom\ :sup:`3`\ with ``V`` in Angstrom\ :sup:`3`\.
 
 - The variance is 0.
 
@@ -834,14 +832,12 @@ for ``DSF``.
 (order 3 to 16).
 ``short_cutoff`` and ``skin`` set the pair list.
 ``periodic`` is ignored by ``DSF``.
-``cutoff`` may exceed the shortest lattice vector: a rock-salt cell of 8 ions and
-the 64-ion cell of the example below give the same energy per ion.
-``kmax`` and ``grid`` count along the lattice vectors, so what they resolve depends
-on the lengths of the vectors.
-A cell written with slanted vectors, such as ``b + 17 a`` in place of ``b``, is
-summed in the shorter vectors of the same lattice.
-The ``grid`` counts then follow the lengths: the count given for the longest
-vector goes to the longest of the shorter ones.
+Keep ``cutoff`` below the shortest lattice vector of a periodic cell.
+With a shorter cell the pair list holds each atom with both of its own images,
+and the real-space loop counts each listed pair once.
+A rock-salt cell of 8 ions (edge 5.64 Angstrom) with ``alpha`` 0.30 and ``cutoff``
+12 gave -34.606 eV, whereas the 64-ion cell of the example below gives the
+Madelung energy of the same crystal, -35.694 eV per 8 ions.
 The force call throws
 ``std::invalid_argument`` for a ``cutoff`` or ``alpha`` that is not positive, for ``kmax`` below 1 with ``Ewald``, and for ``spline_order``
 outside 3 to 16 with ``SPME``.
@@ -1166,60 +1162,59 @@ for the in-tree ``D4`` kernel.
 Zero for ``lib_disp2``, ``lib_disp3`` and ``lib_cn`` keeps the library or in-tree
 default.
 ``periodic`` must be true for a periodic cell, and as for ``LrCoulomb`` the ``cutoff``
-may exceed the shortest lattice vector.
-The ``mbd_k`` mesh divides the reciprocal vectors of the cell as it is written, so
-a mesh other than Gamma samples other points when the same lattice is written
-with other vectors.
+must stay below the shortest lattice vector: for a one-species fcc argon cell of
+edge 5.26 Angstrom with ``cutoff`` 7, ``QDO`` gave -0.0907 eV per atom, while the 2
+x 2 x 2 and 3 x 3 x 3 supercells gave -0.0842 eV per atom.
 
 The constants of the models are in the source, not in a config field.
 
 .. table::
 
-    +-------------------------------+----------------------------+-------------------+
-    | Constant                      | Value                      | Where             |
-    +===============================+============================+===================+
-    | D3 BJ ``pbe``                 | 1, 0.7875, 1, 0.4289,      | ``FastD3.hpp``    |
-    +-------------------------------+----------------------------+-------------------+
-    | (``s6 s8 s9 a1 a2 alp``)      | 4.4407, 14                 | \                 |
-    +-------------------------------+----------------------------+-------------------+
-    | D3 BJ ``blyp``                | 1, 2.6996, 1, 0.4298,      | ``FastD3.cc``     |
-    +-------------------------------+----------------------------+-------------------+
-    | \                             | 4.2359, 14                 | \                 |
-    +-------------------------------+----------------------------+-------------------+
-    | D3 BJ ``b3lyp``               | 1, 1.9889, 1, 0.3981,      | ``FastD3.cc``     |
-    +-------------------------------+----------------------------+-------------------+
-    | \                             | 4.4211, 14                 | \                 |
-    +-------------------------------+----------------------------+-------------------+
-    | D4 BJ ``pbe``                 | 1, 0.95948085, 1,          | ``FastD4.hpp``    |
-    +-------------------------------+----------------------------+-------------------+
-    | \                             | 0.38574991, 4.80688534, 16 | \                 |
-    +-------------------------------+----------------------------+-------------------+
-    | ``gamma`` fit ``b0 b1 b2 b3`` | -0.00433008, 0.24428889,   | ``Dispersion.cc`` |
-    +-------------------------------+----------------------------+-------------------+
-    | \                             | 0.04125273, -0.00078893    | \                 |
-    +-------------------------------+----------------------------+-------------------+
-    | ``fs``                        | 7.2973525693e-3            | ``Dispersion.cc`` |
-    +-------------------------------+----------------------------+-------------------+
-    | QDO H, alpha and C6           | 4.6013, 6.916624           | ``QdoTable.inc``  |
-    +-------------------------------+----------------------------+-------------------+
-    | QDO C, alpha and C6           | 11.205754, 50.583488       | ``QdoTable.inc``  |
-    +-------------------------------+----------------------------+-------------------+
-    | QDO O, alpha and C6           | 5.269107, 18.739491        | ``QdoTable.inc``  |
-    +-------------------------------+----------------------------+-------------------+
-    | legacy H, alpha and C6        | 4.5, 6.5                   | ``QdoTable.inc``  |
-    +-------------------------------+----------------------------+-------------------+
-    | legacy C, alpha and C6        | 12.0, 46.6                 | ``QdoTable.inc``  |
-    +-------------------------------+----------------------------+-------------------+
-    | legacy O, alpha and C6        | 5.4, 15.6                  | ``QdoTable.inc``  |
-    +-------------------------------+----------------------------+-------------------+
-    | TS H, alpha, C6, R\_vdw       | 4.5, 6.5, 3.1              | ``TsTable.inc``   |
-    +-------------------------------+----------------------------+-------------------+
-    | TS C, alpha, C6, R\_vdw       | 12.0, 46.6, 3.59           | ``TsTable.inc``   |
-    +-------------------------------+----------------------------+-------------------+
-    | TS O, alpha, C6, R\_vdw       | 5.4, 15.6, 3.19            | ``TsTable.inc``   |
-    +-------------------------------+----------------------------+-------------------+
+    +---------------------------------+----------------------------+-------------------+
+    | Constant                        | Value                      | Where             |
+    +=================================+============================+===================+
+    | D3 BJ ``pbe``                   | 1, 0.7875, 1, 0.4289,      | ``FastD3.hpp``    |
+    +---------------------------------+----------------------------+-------------------+
+    | (``s6 s8 s9 a1 a2 alp``)        | 4.4407, 14                 | \                 |
+    +---------------------------------+----------------------------+-------------------+
+    | D3 BJ ``blyp``                  | 1, 2.6996, 1, 0.4298,      | ``FastD3.cc``     |
+    +---------------------------------+----------------------------+-------------------+
+    | \                               | 4.2359, 14                 | \                 |
+    +---------------------------------+----------------------------+-------------------+
+    | D3 BJ ``b3lyp``                 | 1, 1.9889, 1, 0.3981,      | ``FastD3.cc``     |
+    +---------------------------------+----------------------------+-------------------+
+    | \                               | 4.4211, 14                 | \                 |
+    +---------------------------------+----------------------------+-------------------+
+    | D4 BJ ``pbe``                   | 1, 0.95948085, 1,          | ``FastD4.hpp``    |
+    +---------------------------------+----------------------------+-------------------+
+    | \                               | 0.38574991, 4.80688534, 16 | \                 |
+    +---------------------------------+----------------------------+-------------------+
+    | ``gamma`` fit ``b0 b1 b2 b3``   | -0.00433008, 0.24428889,   | ``Dispersion.cc`` |
+    +---------------------------------+----------------------------+-------------------+
+    | \                               | 0.04125273, -0.00078893    | \                 |
+    +---------------------------------+----------------------------+-------------------+
+    | ``fs``                          | 7.2973525693e-3            | ``Dispersion.cc`` |
+    +---------------------------------+----------------------------+-------------------+
+    | QDO H, alpha and C6             | 4.6013, 6.916624           | ``QdoTable.inc``  |
+    +---------------------------------+----------------------------+-------------------+
+    | QDO C, alpha and C6             | 11.205754, 50.583488       | ``QdoTable.inc``  |
+    +---------------------------------+----------------------------+-------------------+
+    | QDO O, alpha and C6             | 5.269107, 18.739491        | ``QdoTable.inc``  |
+    +---------------------------------+----------------------------+-------------------+
+    | legacy H, alpha and C6          | 4.5, 6.5                   | ``QdoTable.inc``  |
+    +---------------------------------+----------------------------+-------------------+
+    | legacy C, alpha and C6          | 12.0, 46.6                 | ``QdoTable.inc``  |
+    +---------------------------------+----------------------------+-------------------+
+    | legacy O, alpha and C6          | 5.4, 15.6                  | ``QdoTable.inc``  |
+    +---------------------------------+----------------------------+-------------------+
+    | TS H, alpha, C6, R\ :sub:`vdw`\ | 4.5, 6.5, 3.1              | ``TsTable.inc``   |
+    +---------------------------------+----------------------------+-------------------+
+    | TS C, alpha, C6, R\ :sub:`vdw`\ | 12.0, 46.6, 3.59           | ``TsTable.inc``   |
+    +---------------------------------+----------------------------+-------------------+
+    | TS O, alpha, C6, R\ :sub:`vdw`\ | 5.4, 15.6, 3.19            | ``TsTable.inc``   |
+    +---------------------------------+----------------------------+-------------------+
 
-The alpha and C6 values are in atomic units, and R\_vdw is in bohr.
+The alpha and C6 values are in atomic units, and R\ :sub:`vdw`\ is in bohr.
 
 The tables are
 ``CppCore/rgpot/LongRange/QdoTable.inc`` (86 elements, or 102 with ``qdo_legacy``) and ``CppCore/rgpot/LongRange/TsTable.inc``
@@ -1417,7 +1412,7 @@ Functional form
 ^^^^^^^^^^^^^^^
 
 The kernel is ``CppCore/rgpot/LongRange/Nlh.cc``.
-For each pair with ``0 < r < cutoff``, with atomic numbers ``Z_i <`` Z\_j= used for
+For each pair with ``0 < r < cutoff``, with atomic numbers ``Z_i <`` Z\ :sub:`j`\= used for
 the table lookup and ``ke`` as for ``LrCoulomb``:
 
 - ``E_pair = w(r) * ke * Z_i Z_j / r * phi(r)``.
@@ -1428,7 +1423,7 @@ the table lookup and ``ke`` as for ``LrCoulomb``:
 
 - ``w(r) = s(1 - c) / (s(1 - c) + s(c))`` with ``c = r / switch_off`` and
   ``s(x) = exp(-1/x)`` for ``x > 0`` (and 0 otherwise).
-  ``w`` is 1 at ``r = 0``, falls smoothly, and is 0 for ``r >`` switch\_off=.
+  ``w`` is 1 at ``r = 0``, falls smoothly, and is 0 for ``r >`` switch\ :sub:`off`\=.
 
 - Forces are the analytic derivative, and the Cauchy stress is written when the
   cell volume is positive.
@@ -1452,7 +1447,7 @@ All fields are in ``rgpot::lr::NlhConfig``.
 
 The constructor throws ``std::invalid_argument`` unless ``cutoff > switch_off > 0``.
 The coefficients are in ``CppCore/rgpot/LongRange/NlhTable.inc``: 92 x 92 pairs
-with three ``(a_k, b_k)`` each, "from SO3LR nlh\_ref.npz (MIT)", indexed by the
+with three ``(a_k, b_k)`` each, "from SO3LR nlh\ :sub:`ref.npz`\ (MIT)", indexed by the
 smaller atomic number first.
 The file is not copied here.
 These anchor values are read from it, as
@@ -1602,7 +1597,7 @@ Parameters
 The terms are added with
 ``add(std::unique_ptr<PotentialBase>)``, which throws ``std::invalid_argument`` for
 a null term.
-Units are those of the terms: eV, eV/Angstrom and eV/Angstrom^3.
+Units are those of the terms: eV, eV/Angstrom and eV/Angstrom\ :sup:`3`\.
 
 Example
 ^^^^^^^

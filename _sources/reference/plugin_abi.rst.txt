@@ -1,5 +1,3 @@
-.. Written by meerkat from plugin_abi.org
-
 
 
 Plugin C ABI
@@ -132,7 +130,7 @@ Units
     ``energy`` is in the plugin's
     ``energy_unit``, ``variance`` in that unit squared, and ``forces`` in ``energy_unit``
     per ``length_unit``.
-    The host converts them to eV, eV^2 and eV/Angstrom.
+    The host converts them to eV, eV\ :sup:`2`\ and eV/Angstrom.
 
 Outputs
     the plugin writes ``energy``, ``variance`` and every element of
@@ -176,13 +174,13 @@ Units
     none.
 
 Outputs
-    ``RGPOT_PLUGIN_OK`` and a non-null ``*out``.
+    ``RGPOT_PLUGIN_OK`` and a non-null ``\*out``.
 
 Errors
     a status other than ``RGPOT_PLUGIN_OK``, or a null
-    ``*out``, makes the host throw ``std::runtime_error`` with the ``last_error`` text of ``*out``,
-    or "plugin create failed" when ``*out`` is null or has no message.
-    The host calls ``destroy`` on a non-null ``*out`` even when the status is a
+    ``\*out``, makes the host throw ``std::runtime_error`` with the ``last_error`` text of ``\*out``,
+    or "plugin create failed" when ``\*out`` is null or has no message.
+    The host calls ``destroy`` on a non-null ``\*out`` even when the status is a
     failure.
 
 ``rgpot_plugin_calculate_fn``

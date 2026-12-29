@@ -1,5 +1,3 @@
-.. Written by meerkat from index.org
-
 =========================
 Contributing to ``rgpot``
 =========================
@@ -36,10 +34,10 @@ Reporting Issues
 ----------------
 
 Ask questions, report bugs and suggest enhancements on the
-`rgpot issue tracker <https://github.com/OmniPotentRPC/rgpot/issues>`__.
+`rgpot issue tracker <https://github.com/OmniPotentRPC/rgpot/issues>`_.
 Please provide a minimal reproducible example for all bug reports.
 Report security vulnerabilities privately, following
-`SECURITY.md <https://github.com/OmniPotentRPC/rgpot/blob/main/SECURITY.md>`__.
+`SECURITY.md <https://github.com/OmniPotentRPC/rgpot/blob/main/SECURITY.md>`_.
 Do not open a public issue for them.
 
 Contributing

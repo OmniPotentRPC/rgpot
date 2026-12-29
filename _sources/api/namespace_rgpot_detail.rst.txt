@@ -7,8 +7,6 @@ namespace rgpot::detail
 .. toctree::
 	:hidden:
 
-	struct_rgpot_detail_OpenMMContextDelete.rst
-
 Overview
 ~~~~~~~~
 
@@ -21,20 +19,9 @@ Overview
 	
 	namespace detail {
 
-	// typedefs
-
-	typedef std::unique_ptr<OpenMM::Context, :ref:`OpenMMContextDelete<doxid-structrgpot_1_1detail_1_1_open_m_m_context_delete>`> :target:`OpenMMContextPtr<doxid-_open_m_m_8hpp_1a9944719b1a2fb55ad96dc9ba68420e63>`;
-
-	// structs
-
-	struct :ref:`OpenMMContextDelete<doxid-structrgpot_1_1detail_1_1_open_m_m_context_delete>`;
-
 	// global functions
 
 	void :ref:`addCentre<doxid-_centre_terms_8hpp_1a43cc203ada7db67043e324fe8cf7066c>`(double* force, double& energy, double* strain, double e, const double* s, std::size_t rows, const std::int32_t* atoms, const double* f);
-	void :ref:`require_openmm_platform<doxid-_open_m_m_8cc_1a33ff6dd87204ae0239c0148cb58b9fe6>`(const std::string& name);
-	OpenMMContextPtr :ref:`make_openmm_context<doxid-_open_m_m_8cc_1addb2e071831dce3ea983394def79c37a>`(const OpenMM::System& system, OpenMM::Integrator& integrator, const std::string& platform);
-	std::shared_lock<std::shared_mutex> :ref:`openmm_evaluation<doxid-_open_m_m_8cc_1a82de9c435f0b7b1b45ba5e1e38b38193>`();
 
 	template <class List>
 	void :target:`readMullerBrownList<doxid-_muller_brown_config_8hpp_1aa7db309d034c4043ae98301f333852d1>`(const List& source, std::array<double, 4>& target, const char* name);
@@ -70,36 +57,6 @@ Global Functions
 One centre into the totals: its energy, its strain, then the force of each row, the centre's own first.
 
 Hidden so a debug build's out-of-line copy is not a dynamic export. At -O0 the compiler keeps this inline function as a weak symbol, and default visibility would put rgpot::detail::addCentre in the shared library's dynamic table.
-
-.. index:: pair: function; require_openmm_platform
-.. _doxid-_open_m_m_8cc_1a33ff6dd87204ae0239c0148cb58b9fe6:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void require_openmm_platform(const std::string& name)
-
-Loads the plugins once and throws when no platform has this name.
-
-.. index:: pair: function; make_openmm_context
-.. _doxid-_open_m_m_8cc_1addb2e071831dce3ea983394def79c37a:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	OpenMMContextPtr make_openmm_context(const OpenMM::System& system, OpenMM::Integrator& integrator, const std::string& platform)
-
-Makes a Context on the named platform.
-
-.. index:: pair: function; openmm_evaluation
-.. _doxid-_open_m_m_8cc_1a82de9c435f0b7b1b45ba5e1e38b38193:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	std::shared_lock<std::shared_mutex> openmm_evaluation()
-
-Hold the result while a Context computes forces or steps. Several threads can hold one at a time. Do not make or delete a Context meanwhile.
 
 .. index:: pair: function; teamFor
 .. _doxid-_slices_8cc_1a729ae23d0df399662807376667e6c347:

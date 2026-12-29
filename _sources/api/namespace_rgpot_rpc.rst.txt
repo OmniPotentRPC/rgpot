@@ -11,18 +11,14 @@ namespace rgpot::rpc
 	struct_rgpot_rpc_CompositeConfigureResult.rst
 	struct_rgpot_rpc_D2ConfigureResult.rst
 	struct_rgpot_rpc_D4ConfigureResult.rst
-	struct_rgpot_rpc_GprConfigureResult.rst
 	struct_rgpot_rpc_MorseConfigureResult.rst
 	struct_rgpot_rpc_MullerBrownConfigureResult.rst
 	struct_rgpot_rpc_QmcpackConfigureResult.rst
-	class_rgpot_rpc_ConnectionThreads.rst
-	class_rgpot_rpc_HomeThread.rst
-	class_rgpot_rpc_InstancePool.rst
 
 Overview
 ~~~~~~~~
 
-The parts of potserv that compute several calls at once. :ref:`More...<details-namespacergpot_1_1rpc>`
+Potentials built from PotentialSpec, and PotentialConfig.composite. :ref:`More...<details-namespacergpot_1_1rpc>`
 
 
 .. ref-code-block:: cpp
@@ -43,22 +39,12 @@ The parts of potserv that compute several calls at once. :ref:`More...<details-n
 	struct :ref:`D2ConfigureResult<doxid-structrgpot_1_1rpc_1_1_d2_configure_result>`;
 
 	struct :ref:`D4ConfigureResult<doxid-structrgpot_1_1rpc_1_1_d4_configure_result>`;
-	struct :ref:`GprConfigureResult<doxid-structrgpot_1_1rpc_1_1_gpr_configure_result>`;
 	struct :ref:`MorseConfigureResult<doxid-structrgpot_1_1rpc_1_1_morse_configure_result>`;
 	struct :ref:`MullerBrownConfigureResult<doxid-structrgpot_1_1rpc_1_1_muller_brown_configure_result>`;
 	struct :ref:`QmcpackConfigureResult<doxid-structrgpot_1_1rpc_1_1_qmcpack_configure_result>`;
 
-	// classes
-
-	class :ref:`ConnectionThreads<doxid-classrgpot_1_1rpc_1_1_connection_threads>`;
-	class :ref:`HomeThread<doxid-classrgpot_1_1rpc_1_1_home_thread>`;
-
-	template <class Served>
-	class :ref:`InstancePool<doxid-classrgpot_1_1rpc_1_1_instance_pool>`;
-
 	// global functions
 
-	void :ref:`acceptFor<doxid-namespacergpot_1_1rpc_1acb13eb175f7c12338f1ca7460fc8b3f7>`(:ref:`ConnectionThreads<doxid-classrgpot_1_1rpc_1_1_connection_threads>`& threads, const char* host, unsigned port, const std::function<void()>& listening);
 	std::unique_ptr<:ref:`SumPot<doxid-classrgpot_1_1_sum_pot>`> :ref:`compositeFromParams<doxid-namespacergpot_1_1rpc_1a803659cc59db106d2ab498879b21893d>`(const ::CompositeParams::Reader& params);
 	std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> :ref:`potentialFromSpec<doxid-namespacergpot_1_1rpc_1a722f60a98b20cefa24b86d67b0b4d238>`(const ::PotentialSpec::Reader& spec);
 	:ref:`CompositeConfigureResult<doxid-structrgpot_1_1rpc_1_1_composite_configure_result>` :ref:`configureComposite<doxid-namespacergpot_1_1rpc_1aec9f888cb85661b241e437a12e8f9231>`(const ::PotentialConfig::Reader& cfg);
@@ -68,15 +54,11 @@ The parts of potserv that compute several calls at once. :ref:`More...<details-n
 	:ref:`D2ConfigureResult<doxid-structrgpot_1_1rpc_1_1_d2_configure_result>`<:ref:`D2CpmdPot<doxid-classrgpot_1_1_d2_cpmd_pot>`> :ref:`configureD2Cpmd<doxid-namespacergpot_1_1rpc_1abccabff1851caafb486ceffecbf7dc30>`(const ::PotentialConfig::Reader& cfg);
 	:ref:`D4Config<doxid-structrgpot_1_1_d4_config>` :ref:`d4ConfigFrom<doxid-namespacergpot_1_1rpc_1a3b4e955d1fac9c17a9f5ab2cc2d9335a>`(const ::D4Params::Reader& params);
 	:ref:`D4ConfigureResult<doxid-structrgpot_1_1rpc_1_1_d4_configure_result>` :ref:`configureD4<doxid-namespacergpot_1_1rpc_1a76476d2339ca14507e81dd278fe76e57>`(const ::PotentialConfig::Reader& cfg);
-	::GprModelParams::Reader :ref:`gprModelFrom<doxid-namespacergpot_1_1rpc_1a1586bd535fe17791cb5cda11b65fb309>`(const ::GprParams::Reader& params);
-	:ref:`GPRConfig<doxid-structrgpot_1_1_g_p_r_config>` :ref:`gprConfigFrom<doxid-namespacergpot_1_1rpc_1a618b8bcd92de2d2d51f70c9f551b54a6>`(const ::GprModelParams::Reader& params);
-	:ref:`GprConfigureResult<doxid-structrgpot_1_1rpc_1_1_gpr_configure_result>` :ref:`configureGpr<doxid-namespacergpot_1_1rpc_1a718db29f2fdeedd6265857e0e342ec0f>`(const ::PotentialConfig::Reader& cfg);
 	:ref:`MorseConfig<doxid-structrgpot_1_1_morse_config>` :target:`morseConfigFrom<doxid-namespacergpot_1_1rpc_1a4751c890b98cbfa6cf37b5a3eab60398>`(const ::MorseParams::Reader& params, :ref:`MorseConfig<doxid-structrgpot_1_1_morse_config>` base = {});
 	:ref:`MorseConfigureResult<doxid-structrgpot_1_1rpc_1_1_morse_configure_result>` :ref:`configureMorse<doxid-namespacergpot_1_1rpc_1ab83faaef2555881901170c5cad5a8dd0>`(const ::PotentialConfig::Reader& cfg, const :ref:`MorsePot<doxid-classrgpot_1_1_morse_pot>`& current);
 	:ref:`MullerBrownConfig<doxid-structrgpot_1_1_muller_brown_config>` :ref:`mullerBrownConfigFrom<doxid-namespacergpot_1_1rpc_1a43e837439c6c53071edd0734cd06289b>`(const ::MullerBrownParams::Reader& params);
 	:ref:`MullerBrownConfigureResult<doxid-structrgpot_1_1rpc_1_1_muller_brown_configure_result>` :target:`configureMullerBrown<doxid-namespacergpot_1_1rpc_1abeb84aa16f1dd7fcdf99a46656d7e45b>`(const ::PotentialConfig::Reader& cfg);
-	std::string :target:`potentialConfigArm<doxid-namespacergpot_1_1rpc_1aa5ce00fd0876a1e736183a7079f813b2>`(::PotentialConfig::Which arm);
-	std::string :ref:`potentialConfigArm<doxid-namespacergpot_1_1rpc_1a71b92072123e54c3b049b6d25f24eade>`(const ::PotentialConfig::Reader& cfg);
+	std::string :target:`potentialConfigArm<doxid-namespacergpot_1_1rpc_1a71b92072123e54c3b049b6d25f24eade>`(const ::PotentialConfig::Reader& cfg);
 	:ref:`QMCConfig<doxid-structrgpot_1_1_q_m_c_config>` :ref:`qmcConfigFrom<doxid-namespacergpot_1_1rpc_1a8f93130af8ed0b5bc6ba178a386b4776>`(const ::QmcpackParams::Reader& params);
 	:ref:`QmcpackConfigureResult<doxid-structrgpot_1_1rpc_1_1_qmcpack_configure_result>` :target:`configureQmcpack<doxid-namespacergpot_1_1rpc_1a4f4c6fb1b25190bb4e1d5ccf01407687>`(const ::PotentialConfig::Reader& cfg);
 
@@ -86,23 +68,15 @@ The parts of potserv that compute several calls at once. :ref:`More...<details-n
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-The parts of potserv that compute several calls at once.
+Potentials built from PotentialSpec, and PotentialConfig.composite.
 
-Names of the arms of PotentialConfig, as the schema writes them.
+Name of the PotentialConfig arm a configure() call carries.
 
 PotentialConfig.morse for a :ref:`MorsePot <doxid-classrgpot_1_1_morse_pot>` backend.
 
 PotentialConfig.d4 for the D4 backend and composite terms.
 
 PotentialConfig.d2 and d2cpmd for the D2 backends and composite terms.
-
-Potentials built from PotentialSpec, and PotentialConfig.composite.
-
-Every connection is served by a thread of its own, with its own event loop, so a call is read, computed and answered on one thread and a lone client waits for no other. A call borrows a potential from an ``:ref:`InstancePool <doxid-classrgpot_1_1rpc_1_1_instance_pool>```, which lends an instance to one call at a time.
-
-A configuration that makes the potential process-serial (an engine term in a composite) moves every later call to the thread of ``main``, where a serial potserv computes too. Threads hand work over through ``std::mutex`` and ``std::condition_variable`` only: no event loop is touched by two threads.
-
-POSIX only. Elsewhere potserv computes one call at a time.
 
 A composite term names its child with a PotentialSpec: the builtin arm for the in-process potentials (its config carries their parameters) and the engine arms (cpmd) for the DFT frontends. A disabled term is recorded in the sum and never constructed, so switching off an engine term does not load the engine.
 
@@ -116,16 +90,6 @@ A peer built against a newer schema can send an arm this build does not know. wh
 
 Global Functions
 ----------------
-
-.. index:: pair: function; acceptFor
-.. _doxid-namespacergpot_1_1rpc_1acb13eb175f7c12338f1ca7460fc8b3f7:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void acceptFor(:ref:`ConnectionThreads<doxid-classrgpot_1_1rpc_1_1_connection_threads>`& threads, const char* host, unsigned port, const std::function<void()>& listening)
-
-Accepts connections on ``host`` and ``port`` for ``threads``, and does not return. ``listening`` is called once the port is bound. Throws only before that.
 
 .. index:: pair: function; compositeFromParams
 .. _doxid-namespacergpot_1_1rpc_1a803659cc59db106d2ab498879b21893d:
@@ -217,40 +181,6 @@ The :ref:`D4Config <doxid-structrgpot_1_1_d4_config>` ``params`` names. The func
 
 none is a no-op, d4 rebuilds the pot, every other arm is refused. A functional dftd4 has no parameters for is refused with dftd4's message.
 
-.. index:: pair: function; gprModelFrom
-.. _doxid-namespacergpot_1_1rpc_1a1586bd535fe17791cb5cda11b65fb309:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	::GprModelParams::Reader gprModelFrom(const ::GprParams::Reader& params)
-
-The fixed model of the gpr arm.
-
-The other mode of the arm, a surrogate that learns from ``oracle``, answers a geometry by what it was asked before. A potential does not, so that mode belongs to a host that drives a learning engine through the engine C ABI.
-
-Throws std::invalid_argument for a message that sets both or neither of ``oracle`` and ``model``, that sets ``oracle``, or that gives the fixed model a setting of the learning mode.
-
-.. index:: pair: function; gprConfigFrom
-.. _doxid-namespacergpot_1_1rpc_1a618b8bcd92de2d2d51f70c9f551b54a6:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	:ref:`GPRConfig<doxid-structrgpot_1_1_g_p_r_config>` gprConfigFrom(const ::GprModelParams::Reader& params)
-
-The fields of GprModelParams as those of :ref:`GPRConfig <doxid-structrgpot_1_1_g_p_r_config>`, whose constructor checks the values.
-
-.. index:: pair: function; configureGpr
-.. _doxid-namespacergpot_1_1rpc_1a718db29f2fdeedd6265857e0e342ec0f:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	:ref:`GprConfigureResult<doxid-structrgpot_1_1rpc_1_1_gpr_configure_result>` configureGpr(const ::PotentialConfig::Reader& cfg)
-
-Builds the model of the gpr arm. The message says how the fit ended. A fit that reached maxIterations is served, and nothing else tells the client.
-
 .. index:: pair: function; configureMorse
 .. _doxid-namespacergpot_1_1rpc_1ab83faaef2555881901170c5cad5a8dd0:
 
@@ -270,16 +200,6 @@ none is a no-op, morse rebuilds the pot, every other arm is refused.
 	:ref:`MullerBrownConfig<doxid-structrgpot_1_1_muller_brown_config>` mullerBrownConfigFrom(const ::MullerBrownParams::Reader& params)
 
 Every field is on the wire, so the result never depends on the pot being replaced; the rule for empty lists is in mullerBrownConfigFromLists.
-
-.. index:: pair: function; potentialConfigArm
-.. _doxid-namespacergpot_1_1rpc_1a71b92072123e54c3b049b6d25f24eade:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	std::string potentialConfigArm(const ::PotentialConfig::Reader& cfg)
-
-The arm a configure() call carries.
 
 .. index:: pair: function; qmcConfigFrom
 .. _doxid-namespacergpot_1_1rpc_1a8f93130af8ed0b5bc6ba178a386b4776:

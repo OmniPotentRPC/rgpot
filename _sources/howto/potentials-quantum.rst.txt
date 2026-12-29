@@ -1,5 +1,3 @@
-.. Written by meerkat from potentials-quantum.org
-
 
 
 Quantum and machine-learned potentials
@@ -24,8 +22,8 @@ names and options <../reference/potential_names>`.
 None of the potentials below has such a name, so none is reachable from those
 three tools.
 
-None of xtb, tblite, libtorch, NWChem, CPMD, CP2K, MOPAC, ORCA, QMCPACK or
-gpridge is installed on the machine that builds this page.
+None of xtb, tblite, libtorch, NWChem, CPMD, CP2K, MOPAC, ORCA or QMCPACK is
+installed on the machine that builds this page.
 Most examples therefore compile against the rgpot headers but do not run, and
 each section says what to install to run them.
 The blocks that do run print the error a missing engine gives.
@@ -76,8 +74,6 @@ A force is minus the gradient, so a gradient in Hartree/bohr is multiplied by
     +---------------+------------------+-----------------------------+--------------------------------------------------+
     | ``QMC``       | ``QMCPot``       | ``libqmcpackc`` and QMCPACK | none                                             |
     +---------------+------------------+-----------------------------+--------------------------------------------------+
-    | ``GPR``       | ``GPRPot``       | ``libgpridge``              | none                                             |
-    +---------------+------------------+-----------------------------+--------------------------------------------------+
 
 The defaults in ``meson_options.txt`` are false for ``with_xtb``,
 ``with_tblite``, ``with_metatomic``, ``with_uma``, ``with_skala``,
@@ -85,8 +81,7 @@ The defaults in ``meson_options.txt`` are false for ``with_xtb``,
 ``with_uma`` builds ``UmaPot`` and the UMA plugin against torch alone without the metatensor and metatomic packages, while ``with_metatomic``
 enables both.
 ``with_skala`` and ``with_cp2k`` also need ``with_rpc``.
-``MOPACPot`` and ``GPRPot`` are always built and open ``libmopacc`` and ``libgpridge``
-at run time.
+``MOPACPot`` is always built and opens ``libmopacc`` at run time.
 
 ``XTB`` GFN tight binding through libxtb
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -314,9 +309,7 @@ There is no cutoff, shift or species rule in rgpot.
 The source in ``CppCore/rgpot/TBLitePot/TBLitePot.cc`` does this:
 
 - Positions and the cell go to tblite in bohr.
-  The structure is periodic along all three vectors of the cell.
-  An all-zero box gives a molecule, and a singular cell throws
-  ``std::invalid_argument``.
+  The periodicity argument is null, so the structure is not periodic.
 
 - The temperature goes to tblite in Hartree, as
   ``electronic_temperature`` times ``KB_HARTREE``.
@@ -333,9 +326,8 @@ The source in ``CppCore/rgpot/TBLitePot/TBLitePot.cc`` does this:
 
 - The first force builds the structure and the calculator from that call's
   atoms, including ``charge`` and ``uhf``.
-  Later forces of the same atoms only update the geometry, and their SCF starts
-  from the last one.
-  Other atoms get a structure, a calculator and an SCF of their own.
+  Later forces only update the geometry, and do not check the composition, so
+  use one ``TBLitePot`` for each composition.
 
 - A failed SCF replaces the result object, so the next call does not start from
   the failed wavefunction.
@@ -466,10 +458,8 @@ The source in ``CppCore/rgpot/MetatomicPot/MetatomicPot.cc`` does this:
   required.
   The cell is passed as given, and an axis whose cell vector has length of at
   most 1e-9 is not periodic.
-  One or two such rows make a slab or a wire, and three make a cluster.
 
-- The neighbour lists the model requests are ``nlist::build``, which loads
-  linkcell.
+- The neighbour lists the model requests are built with vesin.
 
 - The model's ``energy`` output is summed over atoms, or over the batch entry for
   a per-system output.
@@ -487,7 +477,7 @@ The source in ``CppCore/rgpot/MetatomicPot/MetatomicPot.cc`` does this:
   It sums the squared difference between each copy's force and the returned
   force over every copy, atom and Cartesian component, and divides by the number
   of those terms.
-  Its unit is (eV/Angstrom)^2, and it is not the RMS spread, so take one square
+  Its unit is (eV/Angstrom)\ :sup:`2`\, and it is not the RMS spread, so take one square
   root to get a force scale.
   It is 0 when there is a single pass.
   With ``so3_probe_scatter`` the unrotated copy gives the energy and forces, and
@@ -498,7 +488,7 @@ The source in ``CppCore/rgpot/MetatomicPot/MetatomicPot.cc`` does this:
   squared.
   Here ``energy_uncertainty_mean`` is the mean of that output over the atoms of
   the first pass, in eV.
-  Its unit is eV^2, and one square root recovers the mean.
+  Its unit is eV\ :sup:`2`\, and one square root recovers the mean.
   The threshold only switches the output on; its value is never compared with
   anything.
   A model without a per-atom ``energy_uncertainty`` output turns the switch off
@@ -744,10 +734,9 @@ then ``.rgpot-cache`` in the working directory.
 Example
 ^^^^^^^
 
-Building ``UmaPot`` needs libtorch, via
+Building ``UmaPot`` needs libtorch and vesin, via
 ``-Dwith_uma=true`` (torch alone) or ``-Dwith_metatomic=true`` (with the metatensor
 and metatomic packages).
-A package that imports vesin brings that wheel itself.
 Exporting a package needs the ``umaexport`` environment and a UMA checkpoint, as
 in :doc:`Export a UMA model with dynamic shapes <uma-export>`.
 
@@ -1174,13 +1163,6 @@ ABI is in :doc:`Quantum engine C ABIs <../reference/quantum_abi>`.
 The walk-through with a stand-in engine is in
 :doc:`Evaluate a water geometry with CPMD <../tutorials/cpmd>`.
 
-The ``Potential`` interface has no session open, close or reset method.
-Restart ``potserv`` to drop the engine session with the process.
-``configure`` with changed ``CPMDParams`` forces a new session when the engine has
-the session result ABI.
-The same serialized params and the same engine path keep the live session.
-The ``none`` arm does not reset it.
-
 Functional form
 ^^^^^^^^^^^^^^^
 
@@ -1206,7 +1188,7 @@ In ``CppCore/rgpot/CPMDPot/CPMDPot.cc``:
   Positions, the order of the atoms, and the cell keep the session.
 
 - The stress is copied when the engine reports one, and then ``has_stress`` is 1.
-  An engine tensor in Hartree/bohr^3 is multiplied by
+  An engine tensor in Hartree/bohr\ :sup:`3`\ is multiplied by
   ``HARTREE_PER_BOHR3_TO_EV_PER_ANGSTROM3``.
 
 - Every rank of a calculator group enters a force call together.
@@ -1690,9 +1672,9 @@ In ``CppCore/rgpot/ORCAPot/ORCAFiles.cc`` and ``CppCore/rgpot/ORCAPot/ORCAPot.cc
 
 - The input carries ``method``, ``basis`` and ``keywords`` on the ``!`` line followed by
   ``EnGrad``, ``%maxcore``, ``%pal nprocs`` when ``nprocs`` is above 1, and the atoms in
-  a ``* xyz`` block with ``charge`` and ``multiplicity``.
+  a ``\* xyz`` block with ``charge`` and ``multiplicity``.
 
-- Positions go to ORCA in Angstrom unchanged, the unit of a ``* xyz`` block.
+- Positions go to ORCA in Angstrom unchanged, the unit of a ``\* xyz`` block.
   The ``.engrad`` energy comes back in Hartree and the gradient in Hartree/bohr.
 
 - Energy in eV is the Hartree energy times ``HARTREE_TO_EV``.
@@ -2003,8 +1985,9 @@ one orcac session.
 ``ORCAPot``, under ``ORCA`` above, is the separate child-process frontend.
 The class is in every ``librgpot``.
 It needs neither ORCA nor ``liborcac`` at build time.
-The vendored header is that of orcac 0.1.2.
-``orcac_c_abi_version`` and ``orcac_abi_version`` both return 1, and the older struct interface returns 1 as well, so ``ORCACPot`` tells them apart by ``orcac_session_create``.
+The C ABI is version 1 (``RGPOT_ORCAC_C_ABI_VERSION`` and ``ORCAC_ABI_VERSION``),
+and ``CppCore/rgpot/ORCACPot/orcac.h`` declares the thirteen functions from
+``orcac_config_init`` to ``orcac_probe_executable``.
 The class entries are under "ORCA through liborcac" in
 :doc:`C++ engine-backed potentials <../reference/cpp_backends>`.
 
@@ -2024,13 +2007,12 @@ The box is unused, ``caps()`` reports ``Reentrancy::PerInstance`` and
 Parameters
 ^^^^^^^^^^
 
-The C++ config is ``ORCACConfig``.
-The ``orca`` arm passes the whole ``PotentialConfig``, and a direct ``ORCACConfig`` is
-written as an ``ORCAParams`` message.
-Defaults are charge 0, multiplicity 1, nprocs 1, maxcore 1024 MB, timeout 3600
-seconds, restart on and ``keep_files`` off.
-A non-empty ``blocks`` string is an error: that text belongs in ``keywords``, which
-the library copies as it is when it starts with ``!`` or ``%`` or has several lines.
+The C++ config is ``ORCACConfig``, filled by the ``orca`` arm from ``ORCAParams``.
+``orcac_config_init`` sets the C defaults that fit in the caller's
+``struct_size``: multiplicity 1, nprocs 1, maxcore\ :sub:`mb`\ 0,
+timeout\ :sub:`s`\ 0 and ``ORCAC_GUESS_FRESH``.
+A null ``method`` is ``"HF"`` and a null ``basis`` is ``"STO-3G"``, from the comments on
+``OrcaCConfig`` in ``orcac.h``.
 There is no runnable example on this page: a force needs ``liborcac`` and an ORCA
 executable, and this tree does not ship a numerical ORCA result.
 
@@ -2039,367 +2021,6 @@ Literature
 
 The program is the same ORCA package cited under ``ORCA``.
 No further paper is cited here.
-
-``GPR`` Gaussian-process models through libgpridge
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-What it is
-^^^^^^^^^^
-
-``GPRPot`` (``CppCore/rgpot/GPRPot/GPRPot.hpp``) evaluates a Gaussian-process model
-of a potential energy surface.
-Use it to serve the surrogate that a saddle, path or instanton search trained,
-or to fit one to energies and gradients of your own.
-It returns the variance of the predicted energy beside the energy and the
-forces.
-The class opens ``libgpridge``, the library of the gpridge project, with ``dlopen``,
-and always builds.
-The covariance function, the fit and the linear algebra are those of gpridge.
-The ``potserv`` type names are ``GPR`` and ``GPR:<model_path>``.
-The factory ``rgpot::makePotential`` builds the class for the ``gpr`` arm of a
-``PotentialConfig``.
-A host of the engine ABI, such as the Rust crate, opens ``libgpr_model_engine``
-with the ``GprParams`` message of that arm.
-There is no Python class and no ``rgpot-eval`` or ``pair_coeff`` name.
-The class entries are under "gpridge" in
-:doc:`C++ engine-backed potentials <../reference/cpp_backends>`, and the
-arm is in :doc:`PotentialConfig arms <../reference/potential_config>`.
-
-A model belongs to one list of atoms.
-Every call passes the atoms of the training data in the order they have there,
-and a frozen atom stays where it was in the training data.
-
-Functional form
-^^^^^^^^^^^^^^^
-
-The energy is the posterior mean of a Gaussian process, conditioned on the
-energies and the Cartesian gradients of the training geometries.
-The covariance of the energies at two geometries ``x`` and ``y`` is squared
-exponential in the inverse interatomic distances,
-``k(x, y) = s^2 exp(-sum_p (1/r_p(x) - 1/r_p(y))^2 / l_p^2)``, over the pairs ``p``
-of atoms of which at least one moves.
-Every pair of atom types has its own length scale ``l_p`` in 1/Angstrom.
-The covariances with the gradients are the derivatives of ``k``.
-Koistinen and coauthors (2019) divide by ``2 l_p^2``, so a length scale here is
-sqrt(2) times one of theirs.
-
-- The prior mean is subtracted from the training data, the energies are shifted
-  by their mean, and the data is divided by the standard deviation of the
-  energies.
-  The signal variance ``s^2`` belongs to these scaled energies.
-
-- The diagonal of the covariance takes the noise variance of the data and the
-  jitter, which is a fraction of the variance of the training energies.
-
-- The forces are minus the gradient of the posterior mean.
-  The Hessian and its product with a vector are its analytic second derivatives.
-
-- ``ForceOut::variance`` is the posterior variance of the energy in eV^2, with the
-  noise and without the jitter.
-
-- The force on a frozen atom is zero, and so are its rows and columns of the
-  Hessian.
-
-- The cell is not used, ``caps()`` reports ``periodic = false``, and no stress is
-  written.
-
-- A geometry whose correlation with every training geometry is below exp(-1/2)
-  throws, because the posterior falls back to the prior mean there.
-  ``answer_outside_support`` takes the number anyway.
-
-Training data
-^^^^^^^^^^^^^
-
-``training_path`` names a NumPy ``.npz`` archive of n geometries of N atoms:
-
-.. table::
-
-    +--------------------+----------------------+-------------+-------------------------------------------------------------------+
-    | Array              | Shape                | Unit        | Meaning                                                           |
-    +====================+======================+=============+===================================================================+
-    | ``R``              | (n, 3N) or (n, N, 3) | Angstrom    | positions                                                         |
-    +--------------------+----------------------+-------------+-------------------------------------------------------------------+
-    | ``E``              | (n,) or (n, 1)       | eV          | energies                                                          |
-    +--------------------+----------------------+-------------+-------------------------------------------------------------------+
-    | ``G``              | as ``R``             | eV/Angstrom | gradients dE/dR, minus the forces                                 |
-    +--------------------+----------------------+-------------+-------------------------------------------------------------------+
-    | ``atomic_numbers`` | (N,)                 | none        | atomic numbers                                                    |
-    +--------------------+----------------------+-------------+-------------------------------------------------------------------+
-    | ``is_frozen``      | (N,), optional       | none        | nonzero for a frozen atom; every atom moves without it            |
-    +--------------------+----------------------+-------------+-------------------------------------------------------------------+
-    | ``atom_types``     | (N,), optional       | none        | atoms of one type share length scales; one per element without it |
-    +--------------------+----------------------+-------------+-------------------------------------------------------------------+
-
-An archive with any other array is refused by the name of the array.
-``GPRTrainingSet`` holds the same rows for a caller that has them in memory.
-
-``model_path`` names a trained state instead, the ``gp-state.npz`` file that the
-gpridge programs and its Python ``GaussianProcess.save`` write.
-The file holds the rows and the fitted hyperparameters, so nothing is fitted
-again, and a field of the fit beside ``model_path`` is refused.
-The jitter is not in the file: set ``jitter_variance`` to the value of the
-training run.
-
-Parameters
-^^^^^^^^^^
-
-Every row is a field of ``GPRConfig`` in ``CppCore/rgpot/GPRPot/GPRPot.hpp``.
-
-.. table::
-
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | Field                            | Default                | Unit                     | Meaning                                                                |
-    +==================================+========================+==========================+========================================================================+
-    | ``model_path``                   | empty                  | path                     | trained state to restore                                               |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``training_path``                | empty                  | path                     | archive to fit                                                         |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``library_path``                 | empty                  | path                     | library to open                                                        |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``process``                      | ``Gaussian``           | none                     | ``Gaussian`` or ``StudentT``                                           |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``fit_objective``                | ``MaximumAPosteriori`` | none                     | or ``MarginalLikelihood``, which has no priors and also fits the noise |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``prior_mean``                   | ``Constant``           | none                     | ``Constant``, ``ZBL`` or ``Morse``                                     |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``likelihood_noise_variance``    | 1e-4                   | eV^2 and (eV/Angstrom)^2 | noise of an energy and of a gradient component                         |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``max_iterations``               | 400                    | iterations               | limit of the fit; a fit that reaches it is used and reported           |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``function_tolerance``           | 1e-3                   | none                     | tolerance of the fit on the objective                                  |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``solution_tolerance``           | 1e-3                   | none                     | tolerance of the fit on the log hyperparameters                        |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``student_t_shape``              | 1e-20                  | none                     | shape of the inverse-gamma prior of ``StudentT``                       |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``student_t_scale``              | 1e-20                  | none                     | scale of that prior                                                    |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``frozen_activation_radius``     | 0                      | Angstrom                 | frozen atoms that enter the model; 0 takes all                         |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``rff_features``                 | 0                      | features                 | random features in place of the exact posterior; -1 selects the count  |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``rff_force_tolerance_fraction`` | 0                      | fraction                 | held-out force error the selection accepts                             |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``use_rigid_null_deflation``     | false                  | none                     | deflate rigid motions from the factorization                           |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``posterior_solver``             | ``LibraryDefault``     | none                     | ``LibraryDefault``, ``HsSvd`` or ``Cholesky``                          |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``jitter_variance``              | 1e-4                   | variance of the energies | added to the diagonal of the covariance                                |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``answer_outside_support``       | false                  | none                     | answer far from every training geometry                                |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-    | ``predict_variance``             | true                   | none                     | fill ``ForceOut::variance``                                            |
-    +----------------------------------+------------------------+--------------------------+------------------------------------------------------------------------+
-
-Exactly one of ``model_path`` and ``training_path`` is set.
-An empty ``library_path`` takes the library that ``GPRIDGE_LIBRARY`` names, and
-without that variable the default name on the loader path.
-The library has to speak C ABI 1.26 or a later 1.x, which every release of
-gpridge does.
-
-Two fields that cannot hold together are refused rather than ignored.
-``StudentT`` takes ``MaximumAPosteriori`` alone and no random features.
-Random features replace the factorization, so they go with neither
-``posterior_solver`` nor ``use_rigid_null_deflation``, and a count needs two
-training values per feature.
-The ``ZBL`` and ``Morse`` means know the elements up to curium.
-When gpridge cannot build the random features or the ``HsSvd`` basis it falls back
-to another method, and ``GPRPot`` then throws instead of serving that method under
-the name of the one asked for.
-
-A noise far below the jitter does not make the model follow its data more
-closely, so lower both.
-On training energies with a standard deviation of 1 eV the default jitter is
-worth a noise of 1e-4 eV^2, and Koistinen and coauthors (2019) use a noise of
-1e-8 eV^2.
-
-Options beside published surrogates
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-.. table::
-
-    +---------------+--------------------------------------------------------------------------------------------------+---------------------------------------------+
-    | Choice        | In the literature                                                                                | In ``GPRPot``                               |
-    +===============+==================================================================================================+=============================================+
-    | covariance    | squared exponential, also Matérn 5/2 (Koistinen 2019)                                            | squared exponential                         |
-    +---------------+--------------------------------------------------------------------------------------------------+---------------------------------------------+
-    | coordinates   | Cartesian (Koistinen 2017), inverse distances (Koistinen 2019), internal (Laude 2018, Fang 2024) | inverse distances                           |
-    +---------------+--------------------------------------------------------------------------------------------------+---------------------------------------------+
-    | length scales | one per pair of atom types, frozen atoms within 5 Angstrom (Koistinen 2019)                      | the same, with ``frozen_activation_radius`` |
-    +---------------+--------------------------------------------------------------------------------------------------+---------------------------------------------+
-    | training data | energies and gradients (Koistinen 2017), with Hessians for instantons (Laude 2018, Fang 2024)    | energies and gradients                      |
-    +---------------+--------------------------------------------------------------------------------------------------+---------------------------------------------+
-    | prior mean    | constant, repulsion (Bisbo 2020), pair force field (Teng 2024)                                   | ``Constant``, ``ZBL``, ``Morse``            |
-    +---------------+--------------------------------------------------------------------------------------------------+---------------------------------------------+
-    | noise         | one value per derivative order (Koistinen 2019)                                                  | one value for both                          |
-    +---------------+--------------------------------------------------------------------------------------------------+---------------------------------------------+
-    | fit           | maximum a posteriori with scaled conjugate gradients (Koistinen 2019)                            | the same, or the marginal likelihood        |
-    +---------------+--------------------------------------------------------------------------------------------------+---------------------------------------------+
-    | factorization | Cholesky                                                                                         | ``HsSvd`` or ``Cholesky``                   |
-    +---------------+--------------------------------------------------------------------------------------------------+---------------------------------------------+
-    | large data    | subsets of the rows (Goswami 2026)                                                               | random features                             |
-    +---------------+--------------------------------------------------------------------------------------------------+---------------------------------------------+
-
-Hessian rows, internal coordinates, a Matérn covariance and a noise per
-derivative order are not in the C interface of gpridge, and ``GPRPot`` has no
-field for them.
-Which geometry to evaluate next and when to stop belong to the search, not to
-the potential.
-
-Example
-^^^^^^^
-
-gpridge is installed separately; this repository does not build it.
-The program fits five points of a Morse curve for carbon monoxide and asks for
-one between them:
-
-.. code:: cpp
-
-    #include <cmath>
-    #include <cstdio>
-
-    #include "rgpot/GPRPot/GPRPot.hpp"
-
-    // 11.2 eV deep at 1.128 Angstrom, 2.3 per Angstrom wide.
-    double morse(double r, double &slope) {
-      const double decay = std::exp(-2.3 * (r - 1.128));
-      slope = 2.0 * 11.2 * 2.3 * decay * (1.0 - decay);
-      return 11.2 * decay * (decay - 2.0);
-    }
-
-    int main() {
-      rgpot::GPRTrainingSet rows;
-      rows.atomic_numbers = {6, 8};
-      for (const double r : {1.00, 1.08, 1.16, 1.24, 1.32}) {
-        double slope = 0.0;
-        rows.energies.push_back(morse(r, slope));
-        rows.positions.insert(rows.positions.end(), {0.0, 0.0, 0.0, 0.0, 0.0, r});
-        rows.gradients.insert(rows.gradients.end(),
-                              {0.0, 0.0, -slope, 0.0, 0.0, slope});
-      }
-
-      rgpot::GPRConfig config;
-      config.likelihood_noise_variance = 1e-6;
-      config.jitter_variance = 1e-6;
-      try {
-        const rgpot::GPRPot pot(config, rows);
-        const double positions[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 1.20};
-        const int numbers[2] = {6, 8};
-        const double box[9] = {};
-        double forces[6] = {};
-        const rgpot::ForceInput in{2, positions, numbers, box};
-        rgpot::ForceOut out{};
-        out.F = forces;
-        pot.forceImpl(in, &out);
-        double slope = 0.0;
-        const double exact = morse(1.20, slope);
-        std::printf("energy %.4f +/- %.4f eV, Morse %.4f\n", out.energy,
-                    std::sqrt(out.variance), exact);
-        std::printf("force on O %.4f eV/Angstrom, Morse %.4f\n", forces[5], -slope);
-      } catch (const rgpot::GPRError &error) {
-        std::printf("%s\n", error.what());
-      }
-      return 0;
-    }
-
-Without gpridge it prints
-
-::
-
-    GPRPot: libgpridge not loaded (tried libgpridge.so): dlopen failed: libgpridge.so: libgpridge.so: cannot open shared object file: No such file or directory
-
-and with ``GPRIDGE_LIBRARY`` naming the library of gpridge 1.5.4
-
-::
-
-    energy -10.9392 +/- 0.0011 eV, Morse -10.9391
-    force on O -6.6625 eV/Angstrom, Morse -6.6628
-
-gpridge also writes one line on the rank of the factorization to the standard
-error stream.
-
-A trained state is served the same way.
-The atoms of the call are the ones ``atomicNumbers()`` returns:
-
-.. code:: cpp
-
-    rgpot::GPRConfig config;
-    config.model_path = "/work/h2co/gp-state.npz";
-    config.library_path = "/opt/gpridge/lib/libgpridge.so";
-    const rgpot::GPRPot pot(config);
-    for (const int z : pot.atomicNumbers()) {
-      std::printf("%d ", z);
-    }
-    std::printf("\n%s, %zu rows\n", pot.libraryVersion().c_str(),
-                pot.report().observations);
-
-A Rust host writes the same choice into a ``GprParams`` message, opens the engine
-library with it and asks for the variance:
-
-.. code:: rust
-
-    let mut message = capnp::message::Builder::new_default();
-    let mut model = message.init_root::<gpr_params::Builder>().init_model();
-    model.set_model_path("/work/h2co/gp-state.npz");
-    model.set_library_path("/opt/gpridge/lib/libgpridge.so");
-    let words = capnp::serialize::write_message_to_words(&message);
-    let mut engine = unsafe { EnginePotential::load(path, &words) }?;
-    let answer = engine.force_with_variance(&request, None)?;
-    let deviation = answer.variance.sqrt();
-
-``path`` names ``libgpr_model_engine.so``, and ``request`` is an ``EngineRequest`` with
-the atoms of the training data.
-The crate needs its features ``engine`` and ``schema``;
-``gpr_params`` is in the module ``rgpot_core::Potentials_capnp``.
-
-Literature
-^^^^^^^^^^
-
-- Koistinen, Dagbjartsdóttir, Ásgeirsson, Vehtari and Jónsson, J. Chem.
-  Phys. 147, 152720 (2017), https://doi.org/10.1063/1.4986787: Gaussian processes trained on
-  energies and forces along a path.
-
-- Koistinen, Ásgeirsson, Vehtari and Jónsson, J. Chem.
-  Theory Comput. 15, 6738 (2019), https://doi.org/10.1021/acs.jctc.9b00692: the covariance
-  in inverse interatomic distances.
-
-- Denzel and Kästner, J. Chem.
-  Theory Comput. 14, 5777 (2018), https://doi.org/10.1021/acs.jctc.8b00708: transition-state
-  search on the surrogate.
-
-- Laude, Calderini, Tew and Richardson, Faraday Discuss. 212, 237 (2018),
-  https://doi.org/10.1039/c8fd00085a: instanton rates from such a surrogate.
-
-- Fang, Zhu, Cheng, Hao and Richardson, J. Chem.
-  Theory Comput. 20, 3766 (2024), https://doi.org/10.1021/acs.jctc.4c00158: tunnelling paths
-  at surfaces.
-
-- Goswami, Masterov, Kamath, Peña-Torres and Jónsson, J. Chem.
-  Theory Comput. (2025), https://doi.org/10.1021/acs.jctc.5c00866: a saddle search on this
-  covariance.
-
-- Goswami and Jónsson, ChemPhysChem (2026), https://doi.org/10.1002/cphc.202500730: subsets
-  of the training rows.
-
-- Bisbo and Hammer, Phys.
-  Rev. Lett. 124, 086102 (2020), https://doi.org/10.1103/PhysRevLett.124.086102: a repulsive
-  prior mean.
-
-- Teng, Wang and Bao, J. Chem.
-  Theory Comput. (2024), https://doi.org/10.1021/acs.jctc.4c00291: pair force fields as
-  prior mean, the ``Morse`` choice.
-
-- Cordero et al., Dalton Trans. 2832 (2008), https://doi.org/10.1039/b801115j: the covalent
-  radii of the ``ZBL`` and ``Morse`` means.
-
-- Fasshauer and McCourt, SIAM J. Sci.
-  Comput.
-  34, A737 (2012), https://doi.org/10.1137/110824784: the stable basis behind ``HsSvd``.
-
-- Andrianakis and Challenor, Comput.
-  Stat.
-  Data Anal. 56, 4215 (2012), https://doi.org/10.1016/j.csda.2012.04.020: what a jitter does
-  to an interpolant.
 
 ``Engine`` an engine library over the generic C ABI
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -35,7 +35,7 @@ A lightweight row-major matrix class for atomic data. :ref:`More...<details-clas
 		size_t :ref:`size<doxid-class_atom_matrix_1a058094707e53d5d40785bf5f46cf528c>`() const;
 		double* :ref:`data<doxid-class_atom_matrix_1abaa8f5f9f59a73913532efc894810f6a>`();
 		const double* :ref:`data<doxid-class_atom_matrix_1a1c90618b37cae46072f062a2a1b57980>`() const;
-		static AtomMatrix :ref:`Zero<doxid-class_atom_matrix_1acecda4c0cbfa45e5260e31a79c08373f>`(size_t rows, size_t cols);
+		static :ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>` :ref:`Zero<doxid-class_atom_matrix_1acecda4c0cbfa45e5260e31a79c08373f>`(size_t rows, size_t cols);
 	};
 .. _details-class_atom_matrix:
 
@@ -265,7 +265,7 @@ Const raw pointer to memory.
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	static AtomMatrix Zero(size_t rows, size_t cols)
+	static :ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>` Zero(size_t rows, size_t cols)
 
 Creates a matrix initialized with zeroes.
 

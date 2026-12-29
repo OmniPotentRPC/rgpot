@@ -1,10 +1,8 @@
-.. Written by meerkat from code_of_conduct.org
-
 ===============
 Code of Conduct
 ===============
 
-    :Author: `Rohit Goswami <https://rgoswami.me>`__
+    :Author: `Rohit Goswami <https://rgoswami.me>`_
 
 .. include:: ../../CODE_OF_CONDUCT.md
    :parser: commonmark

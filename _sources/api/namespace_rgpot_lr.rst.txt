@@ -7,7 +7,6 @@ namespace rgpot::lr
 .. toctree::
 	:hidden:
 
-	namespace_rgpot_lr_detail.rst
 	enum_rgpot_lr_CoulombMethod.rst
 	enum_rgpot_lr_DispersionKind.rst
 	struct_rgpot_lr_CellGeom.rst
@@ -21,7 +20,6 @@ namespace rgpot::lr
 	struct_rgpot_lr_NlhConfig.rst
 	struct_rgpot_lr_Pair.rst
 	struct_rgpot_lr_PmeTrace.rst
-	struct_rgpot_lr_ShortCell.rst
 	class_rgpot_lr_ChargeResponse.rst
 	class_rgpot_lr_ChargeSource.rst
 	class_rgpot_lr_CoulombPot.rst
@@ -37,9 +35,6 @@ namespace rgpot::lr
 	class_rgpot_lr_SumPot.rst
 	class_rgpot_lr_UnitRatios.rst
 
-Overview
-~~~~~~~~
-
 
 
 
@@ -48,10 +43,6 @@ Overview
 
 	
 	namespace lr {
-
-	// namespaces
-
-	namespace :ref:`rgpot::lr::detail<doxid-namespacergpot_1_1lr_1_1detail>`;
 
 	// enums
 
@@ -71,7 +62,6 @@ Overview
 	struct :ref:`NlhConfig<doxid-structrgpot_1_1lr_1_1_nlh_config>`;
 	struct :ref:`Pair<doxid-structrgpot_1_1lr_1_1_pair>`;
 	struct :ref:`PmeTrace<doxid-structrgpot_1_1lr_1_1_pme_trace>`;
-	struct :ref:`ShortCell<doxid-structrgpot_1_1lr_1_1_short_cell>`;
 
 	// classes
 
@@ -101,14 +91,13 @@ Overview
 	double :target:`damp_sum_cuda<doxid-_cuda_path_8cc_1a090274a53d5f6ec6a227bbab52d9d0ae>`(const double* c6, const double* r0, const double* r, std::size_t n, double a1, double a2, int* used_device);
 	std::unique_ptr<:ref:`DispersionModel<doxid-classrgpot_1_1lr_1_1_dispersion_model>`> :target:`make_dispersion<doxid-_dispersion_8cc_1a10e3c7c3fcbd40215de9c4f47b37c8fa>`(DispersionKind kind);
 	void :target:`so3lr_erf_pair<doxid-_electro_8cc_1abd86ae308d072f96f0f3a7decc3b6541>`(double qi, double qj, double r, double sigma, double cuton, double cutoff, double ke, double* energy, double* dEdr);
-	void :target:`evaluate_electrostatics<doxid-_electro_8cc_1aeddac7ade7b1fd4c3ac210472fabb058>`(CoulombMethod method, const :ref:`CoulombConfig<doxid-structrgpot_1_1lr_1_1_coulomb_config>`& given, const double* pos, const double* q, std::size_t n, double total_charge, const double* box, const std::vector<:ref:`Pair<doxid-structrgpot_1_1lr_1_1_pair>`>& pairs, double* F, double* dE_dq, :ref:`ElecOut<doxid-structrgpot_1_1lr_1_1_elec_out>`* out);
+	void :target:`evaluate_electrostatics<doxid-_electro_8cc_1afefa8cbd26d573fd18aead0d592c0eae>`(CoulombMethod method, const :ref:`CoulombConfig<doxid-structrgpot_1_1lr_1_1_coulomb_config>`& cfg, const double* pos, const double* q, std::size_t n, double total_charge, const double* box, const std::vector<:ref:`Pair<doxid-structrgpot_1_1lr_1_1_pair>`>& pairs, double* F, double* dE_dq, :ref:`ElecOut<doxid-structrgpot_1_1lr_1_1_elec_out>`* out);
 	:ref:`PmeTrace<doxid-structrgpot_1_1lr_1_1_pme_trace>` :target:`pme_trace<doxid-_electro_8cc_1a3e9a8a49cf06f9c21c3fad172be0865e>`();
 	bool :target:`d3bj_param<doxid-_fast_d3_8cc_1a716f99a2d5c65d9f9b126928dcd32105>`(const char* functional, :ref:`D3BjParam<doxid-structrgpot_1_1lr_1_1_d3_bj_param>`* out);
 	void :target:`d3bj_evaluate<doxid-_fast_d3_8cc_1a0e24a5732c061a5c797d937765230ae3>`(const double* pos, const int* z, std::size_t n, const double* box, bool periodic, const std::vector<:ref:`Pair<doxid-structrgpot_1_1lr_1_1_pair>`>& pairs, const :ref:`D3BjParam<doxid-structrgpot_1_1lr_1_1_d3_bj_param>`& param, double cut2, double cut3, double cut_cn, double* energy, double* F, double strain[6]);
 	bool :target:`d4bj_param<doxid-_fast_d4_8cc_1a4aa2439629a7c184f729c62048cdf810>`(const char* functional, :ref:`D4BjParam<doxid-structrgpot_1_1lr_1_1_d4_bj_param>`* out);
 	void :target:`d4_evaluate<doxid-_fast_d4_8cc_1a5ace102e5813b3ba4d8b973a63cda343>`(const double* pos, const int* z, std::size_t n, const double* box, bool periodic, double charge, const :ref:`D4BjParam<doxid-structrgpot_1_1lr_1_1_d4_bj_param>`& param, double cut2, double cut3, double cut_cn, double* energy, double* F, double strain[6]);
 	:ref:`CellGeom<doxid-structrgpot_1_1lr_1_1_cell_geom>` :target:`cell_from_box<doxid-_lattice_8hpp_1af676905267bb8254b18dc20c1c6fd496>`(const double* box);
-	:ref:`ShortCell<doxid-structrgpot_1_1lr_1_1_short_cell>` :ref:`short_cell<doxid-_lattice_8hpp_1acacd19d96b975dedc3cf2b43282f2a4a>`(const double* box);
 	int& :target:`caller_team<doxid-_team_8hpp_1a450d0c0302b9158a05f61b519fcce498>`();
 	int :target:`axis_workers<doxid-_team_8hpp_1a2fb0b7edcd34718a01f596da9d835061>`(int npoints, int team);
 	int :target:`atom_workers<doxid-_team_8hpp_1a5abd3b8bbd047ae4b8e3c6f17e35dd65>`(int natoms, int team);
@@ -116,23 +105,3 @@ Overview
 	int :target:`pme_team<doxid-_team_8hpp_1a96f6af03839d76bf2c14294b1ec9adfe>`(int natoms, int npoints, int requested);
 
 	} // namespace lr
-.. _details-namespacergpot_1_1lr:
-
-Detailed Documentation
-~~~~~~~~~~~~~~~~~~~~~~
-
-
-
-Global Functions
-----------------
-
-.. index:: pair: function; short_cell
-.. _doxid-_lattice_8hpp_1acacd19d96b975dedc3cf2b43282f2a4a:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	:ref:`ShortCell<doxid-structrgpot_1_1lr_1_1_short_cell>` short_cell(const double* box)
-
-The shorter vectors of the lattice. The caller's own ones are kept, bit for bit, unless the sorted lengths of the new ones are all at most theirs, so no axis is resolved less than the caller asked for.
-

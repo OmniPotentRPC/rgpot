@@ -32,9 +32,9 @@ Detailed Documentation
 
 One batch of independent systems for a single evaluation call.
 
-Systems in a batch share nothing: each carries its own atom count, cell and species list, so a caller may batch NEB images of one system or a set of unrelated structures. ``:ref:`in <doxid-structrgpot_1_1_force_batch_1a33c47afc6e55da460075389ed5b82f65>``` and ``:ref:`out <doxid-structrgpot_1_1_force_batch_1a3a1062f4608c5b7209c1ef3ab2e66b78>``` are parallel arrays of length ``:ref:`nSystems <doxid-structrgpot_1_1_force_batch_1a5f2b0902499fe59ba63fb256ecbcc42b>```, and ``:ref:`out <doxid-structrgpot_1_1_force_batch_1a3a1062f4608c5b7209c1ef3ab2e66b78>`[i]`` corresponds to ``:ref:`in <doxid-structrgpot_1_1_force_batch_1a33c47afc6e55da460075389ed5b82f65>`[i]``.
+Systems in a batch share nothing: each carries its own atom count, cell and species list, so a caller may batch NEB images of one system or a set of unrelated structures. ``in`` and ``out`` are parallel arrays of length ``nSystems``, and ``out[i]`` corresponds to ``in[i]``.
 
-The caller owns both arrays and every buffer they point at, including each ``:ref:`out <doxid-structrgpot_1_1_force_batch_1a3a1062f4608c5b7209c1ef3ab2e66b78>`[i].F``, which must have room for ``3 * :ref:`in <doxid-structrgpot_1_1_force_batch_1a33c47afc6e55da460075389ed5b82f65>`[i].nAtoms`` doubles.
+The caller owns both arrays and every buffer they point at, including each ``out[i].F``, which must have room for ``3 * in[i].nAtoms`` doubles.
 
 Fields
 ------

@@ -1,0 +1,11 @@
+.. index:: pair: namespace; rgpot
+.. _doxid-namespacergpot_1_1_0d371345205050316044211301074104100300046352051004:
+
+namespace rgpot
+===============
+
+.. toctree::
+	:hidden:
+
+
+

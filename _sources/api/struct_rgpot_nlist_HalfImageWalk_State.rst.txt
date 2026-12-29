@@ -7,9 +7,6 @@ struct rgpot::nlist::HalfImageWalk::State
 .. toctree::
 	:hidden:
 
-Overview
-~~~~~~~~
-
 
 
 
@@ -21,74 +18,10 @@ Overview
 		// fields
 	
 		:ref:`detail::BuiltGrid<doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid>` :target:`built<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1a1a82e408586a1831b77e4698c85a6be5>`;
-		:ref:`ReducedCell<doxid-structrgpot_1_1nlist_1_1_reduced_cell>` :ref:`cell<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1a3fef07c423aeeeddb07ba3ba1d9610c7>`;
+		lc_row_cursor :target:`cursor<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1a574a02589655420f8ad475e9fc99598d>` {};
 		std::size_t :target:`n<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1abbea5e50c0d74e0cf2f305f346270ee8>` = 0;
-		bool :ref:`direct<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1a5539a2af098555751f8e439c8c4c8a23>` = false;
-		int :target:`extent<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1ae22cc3c80eea7988163cd63b6a47f274>`[3] {};
-		std::vector<double> :ref:`frac<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1ae9dd51561ef8aaaa97ab56c678989181>`;
-		int :target:`lo<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1ab80238709afe4d4107603852599e6487>`[3] {};
-		int :target:`hi<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1ab36a9d759b3d9413f24018be80dd801f>`[3] {};
-		std::size_t :ref:`scan_i<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1a8991ffd021c0c407d55f0a644b83c138>` = 0;
-		std::size_t :target:`scan_j<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1ac96b822853ccfa0d475496e50f6202b2>` = 0;
-		int :target:`scan_h<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1a2e24bc076fb82adfb77d57410d8ea97f>` = 0;
-		int :target:`scan_k<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1ab36817c87a3de0d5d137dc1f143fe79f>` = 0;
-		int :target:`scan_l<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1a1ed4b3ffb24d725e6bb35ce98745a80e>` = 0;
 
 		// construction
 	
 		:target:`~State<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1af1988b0a71e44323b446c534fcfe9072>`();
-
-		// methods
-	
-		void :target:`openPair<doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1aa5fc91199141d748f3cce6c8d89d9481>`();
 	};
-.. _details-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state:
-
-Detailed Documentation
-~~~~~~~~~~~~~~~~~~~~~~
-
-
-
-Fields
-------
-
-.. index:: pair: variable; cell
-.. _doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1a3fef07c423aeeeddb07ba3ba1d9610c7:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	:ref:`ReducedCell<doxid-structrgpot_1_1nlist_1_1_reduced_cell>` cell
-
-The cell the walk searches. Shifts leave it as those of the caller's.
-
-.. index:: pair: variable; direct
-.. _doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1a5539a2af098555751f8e439c8c4c8a23:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool direct = false
-
-The grid cannot bin this cell. ``:ref:`next <doxid-classrgpot_1_1nlist_1_1_half_image_walk_1ac541bc2c3753ffe6d2aefe432df7a1f4>``` enumerates every pair.
-
-.. index:: pair: variable; frac
-.. _doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1ae9dd51561ef8aaaa97ab56c678989181:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	std::vector<double> frac
-
-Fractional coordinates on the periodic axes. The window of a pair is centred on its nearest lattice shift, so an atom given outside the cell still meets every image inside the cutoff.
-
-.. index:: pair: variable; scan_i
-.. _doxid-structrgpot_1_1nlist_1_1_half_image_walk_1_1_state_1a8991ffd021c0c407d55f0a644b83c138:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	std::size_t scan_i = 0
-
-The atom ``:ref:`next <doxid-classrgpot_1_1nlist_1_1_half_image_walk_1ac541bc2c3753ffe6d2aefe432df7a1f4>``` reads from, in both walks.
-

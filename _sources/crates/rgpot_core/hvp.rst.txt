@@ -137,7 +137,7 @@
 
    .. rubric:: Re-exports
 
-   * :rust:any:`rgpot_core::fused::FusedValue`
+   * :rust:any:``rgpot_core::fused::FusedValue``
      Energy, variance and forces (``3 * n_atoms``, row-major) at a centre.
 
    .. rubric:: Types

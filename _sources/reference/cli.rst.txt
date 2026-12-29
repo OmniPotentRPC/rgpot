@@ -1,5 +1,3 @@
-.. Written by meerkat from cli.org
-
 
 
 Command-line programs
@@ -26,7 +24,7 @@ Meson subproject, each gated by its build options (``rgpot-mdi`` is described in
 
 .. code:: bash
 
-    potserv <port> <PotentialType> [--jobs <N>]
+    potserv <port> <PotentialType>
 
 Inputs
     ``port``, the TCP port to listen on, and ``PotentialType``, the backend
@@ -34,10 +32,7 @@ Inputs
     ``LJ``, ``LJCluster``, ``Morse``, ``SWSi``, ``ZBL``, ``Buckingham``, ``Eckart``,
     ``MullerBrown``, ``ModifiedMullerBrown``, ``LEPS-HH2``, ``LEPS-HCl2``, ``LEPS-FH2``,
     ``DoubleWell``, ``CoupledProtonWell``, ``Composite``, ``D2``, ``D2Cpmd``,
-    ``NWChem[:basis[:theory[:xc]]]``, ``CPMD`` and ``GPR[:<model_path>]`` are always
-    offered.
-    ``GPR`` starts without a model and takes the ``gpr`` arm through ``configure``;
-    ``GPR:<model_path>`` restores that trained state of gpridge.
+    ``NWChem[:basis[:theory[:xc]]]`` and ``CPMD`` are always offered.
     ``QMCPACK`` is offered on every host except Windows; it starts without a
     configuration and takes the ``qmcpack`` arm through ``configure``.
     The rest depend on the build: ``CuH2`` and ``EAMAl`` (the Fortran potentials),
@@ -47,11 +42,6 @@ Inputs
     ``Skala[:<basis>]`` and ``CP2K``.
     The program is built only with the RPC stack and not with
     ``with_rpc_client_only``.
-    ``--jobs N`` is the most calls the server computes at once.
-    The default is the number of hardware threads divided by the threads that one
-    call takes.
-    A backend that has to compute one call at a time ignores the option; see
-    :doc:`the RPC model <../explanation/rpc-model>`.
 
 Units
     those of the ``ForceInput`` of :doc:`the schema <capnp_schema>`,
@@ -60,20 +50,14 @@ Units
 Outputs
     a server on ``localhost`` that prints "Server running on port N with
     TYPE potential." and serves the ``Potential`` interface until it is stopped.
-    A line "Computing at most N calls at once." comes before it when the server
-    does so.
 
 Errors
     fewer than two arguments print the usage with the names of this
     build and exit with 1.
     A port that is not an integer prints a notice and falls back to 12345.
-    A port that another program holds exits with 1 and the reason.
     An unknown type, a type this build lacks, or an ``IPI`` type without an address
     exits with 1.
-    So does a ``--jobs`` without a positive number.
     ``CP2K`` in a build without it exits with 1 and names the build option.
-    ``GPR:<model_path>`` exits with 1 and the reason when it cannot read the state
-    or open libgpridge.
 
 ``potserv_mpi``
 ^^^^^^^^^^^^^^^
@@ -84,7 +68,6 @@ Errors
 
 Inputs
     the arguments of ``potserv``.
-    This program computes one call at a time.
 
 Units
     as ``potserv``.
@@ -114,7 +97,7 @@ Inputs
     The argument count must be even and at least two.
 
 Units
-    positions in Angstrom; the stress is in eV/Angstrom^3.
+    positions in Angstrom; the stress is in eV/Angstrom\ :sup:`3`\.
 
 Outputs
     ``energy E``, one ``force i fx fy fz`` line per atom and, when the
@@ -519,8 +502,7 @@ Units
     none.
 
 Outputs
-    the Meson metatomic build and test.
-    The job still installs the vesin wheel those packages import.
+    the Meson metatomic and vesin build and test.
 
 Errors
     the failure of the first step that fails.

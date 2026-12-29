@@ -25,7 +25,6 @@ namespace rgpot::nlist
 	struct_rgpot_nlist_Pairs.rst
 	struct_rgpot_nlist_Query.rst
 	struct_rgpot_nlist_Range.rst
-	struct_rgpot_nlist_ReducedCell.rst
 	struct_rgpot_nlist_Spec.rst
 	struct_rgpot_nlist_Systems.rst
 	struct_rgpot_nlist_Table.rst
@@ -36,13 +35,12 @@ namespace rgpot::nlist
 	class_rgpot_nlist_HalfImageWalk.rst
 	class_rgpot_nlist_MinimumImage.rst
 	class_rgpot_nlist_Neighbours.rst
-	class_rgpot_nlist_ThreeBodyNeighbours.rst
 	class_rgpot_nlist_Walk.rst
 
 Overview
 ~~~~~~~~
 
-Orthogonal image sums with bins at least as wide as the cutoff. :ref:`More...<details-namespacergpot_1_1nlist>`
+Every periodic image inside a cutoff. :ref:`More...<details-namespacergpot_1_1nlist>`
 
 
 .. ref-code-block:: cpp
@@ -81,7 +79,6 @@ Orthogonal image sums with bins at least as wide as the cutoff. :ref:`More...<de
 	struct :ref:`Pairs<doxid-structrgpot_1_1nlist_1_1_pairs>`;
 	struct :ref:`Query<doxid-structrgpot_1_1nlist_1_1_query>`;
 	struct :ref:`Range<doxid-structrgpot_1_1nlist_1_1_range>`;
-	struct :ref:`ReducedCell<doxid-structrgpot_1_1nlist_1_1_reduced_cell>`;
 	struct :ref:`Spec<doxid-structrgpot_1_1nlist_1_1_spec>`;
 	struct :ref:`Systems<doxid-structrgpot_1_1nlist_1_1_systems>`;
 	struct :ref:`Table<doxid-structrgpot_1_1nlist_1_1_table>`;
@@ -95,20 +92,17 @@ Orthogonal image sums with bins at least as wide as the cutoff. :ref:`More...<de
 	class :ref:`HalfImageWalk<doxid-classrgpot_1_1nlist_1_1_half_image_walk>`;
 	class :ref:`MinimumImage<doxid-classrgpot_1_1nlist_1_1_minimum_image>`;
 	class :ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`;
-	class :ref:`ThreeBodyNeighbours<doxid-classrgpot_1_1nlist_1_1_three_body_neighbours>`;
 	class :ref:`Walk<doxid-classrgpot_1_1nlist_1_1_walk>`;
 
 	// global variables
 
 	const char* :ref:`kLinkcellLibraryEnv<doxid-namespacergpot_1_1nlist_1a55af4f9d74c2e22df002f9302d3d7c36>` = "RGPOT_LINKCELL_LIBRARY";
-	const char* :ref:`kLinkcellThreadsEnv<doxid-namespacergpot_1_1nlist_1a4d0cbf76d59580394d6e93fca550be0d>` = "RGPOT_LINKCELL_THREADS";
 	const char* :ref:`kMinimageLibraryEnv<doxid-namespacergpot_1_1nlist_1a0f61b4f2fc9067aa179753e1b8dbe9d0>` = "RGPOT_MINIMAGE_LIBRARY";
-	const char* :ref:`kRefusedCell<doxid-namespacergpot_1_1nlist_1a2b625904c41a20e83d79be34664296ff>`                                      = "the periodic cell has no volume, or its vectors are so slanted that " "rounding hides the short vectors of the lattice; write the cell with " "shorter vectors";
 	std::size_t :target:`kTeamMinAtoms<doxid-namespacergpot_1_1nlist_1afb5ee1583e43c821309267edc275a93a>`;
 
 	// global functions
 
-	double :ref:`faceSpacing<doxid-namespacergpot_1_1nlist_1a4a0922d6010d2eedabeabe39bfc950d1>`(const double* box, int axis);
+	const :ref:`NeighborList<doxid-structrgpot_1_1nlist_1_1_neighbor_list>`& :ref:`orderedPairs<doxid-namespacergpot_1_1nlist_1a30e70c079db00399c9c53172445e0fea>`(const double* positions, const double* box, std::size_t n, double cutoff, :ref:`NeighborList<doxid-structrgpot_1_1nlist_1_1_neighbor_list>`* cache);
 	RGPOT_API void :ref:`setLinkcellLibrary<doxid-namespacergpot_1_1nlist_1a110d8d68d53b7e645944ee8829d7fb9e>`(const std::string& path);
 	RGPOT_API std::string :ref:`linkcellStatus<doxid-namespacergpot_1_1nlist_1acc5954f9c218d591c3367d3256089554>`();
 	RGPOT_API bool :ref:`linkcellLoaded<doxid-namespacergpot_1_1nlist_1ae9ef80bf23dbbfef4458b813cedbef72>`();
@@ -116,16 +110,11 @@ Orthogonal image sums with bins at least as wide as the cutoff. :ref:`More...<de
 	RGPOT_API std::string :ref:`minimageStatus<doxid-namespacergpot_1_1nlist_1adf1c67146470bdd91b6bf8c864f1f109>`();
 	RGPOT_API bool :ref:`minimageLoaded<doxid-namespacergpot_1_1nlist_1aaac124bc30dc6857027a19732d35397f>`();
 	void :target:`invertCell<doxid-namespacergpot_1_1nlist_1ad4a38d62e2b788a027aaa82d27ed17a3>`(const double* cell, double inv[9], double dual_norm[3]);
-	:ref:`ReducedCell<doxid-structrgpot_1_1nlist_1_1_reduced_cell>` :ref:`changeCell<doxid-namespacergpot_1_1nlist_1ab7a8ff20990549a016c343cdbcad6b09>`(const double* box, const std::array<bool, 3>& periodic, const std::array<std::int64_t, 9>& change);
-	:ref:`ReducedCell<doxid-structrgpot_1_1nlist_1_1_reduced_cell>` :ref:`reduceCell<doxid-namespacergpot_1_1nlist_1a60bd6a3b608057460272871bafcb6588>`(const double* box, const std::array<bool, 3>& periodic);
-	std::array<double, 9> :ref:`closedCell<doxid-namespacergpot_1_1nlist_1ac4fb2bea1c3d0cd45ddc6f964ee50b56>`(const double* pos, std::size_t n, const double* box, double reach);
+	double :ref:`faceSpacing<doxid-namespacergpot_1_1nlist_1a4a0922d6010d2eedabeabe39bfc950d1>`(const double* box, int axis);
 	bool :ref:`cutoffExceedsHalfFace<doxid-namespacergpot_1_1nlist_1a189fd0198a59f664383fc591acdbe4d9>`(const double* box, double cutoff, const std::array<bool, 3>& periodic);
 
 	template <typename Fn>
 	void :ref:`visitHalfImages<doxid-namespacergpot_1_1nlist_1a79460505c9243218b1cefc6095a2a0fe>`(const double* pos, std::size_t n, const double* box, const std::array<bool, 3>& periodic, double cutoff, Fn&& fn);
-
-	template <typename Fn>
-	void :ref:`visitInclusiveHalfImages<doxid-namespacergpot_1_1nlist_1ae7c9fca4a3b5bfd5eb2abd61ea76d864>`(const double* pos, std::size_t n, const double* box, double cutoff, const char* kernel, const char* coincident, Fn&& fn);
 
 	void :ref:`build<doxid-namespacergpot_1_1nlist_1a3641a03aa5c89a7f06e3f4a10f875e3f>`(:ref:`Table<doxid-structrgpot_1_1nlist_1_1_table>`& table, const double* positions, std::size_t n, const double* box9, const :ref:`Query<doxid-structrgpot_1_1nlist_1_1_query>`& query);
 	void :ref:`buildByAtom<doxid-namespacergpot_1_1nlist_1a1b061e6d56f25a6d6692411e283cfe68>`(:ref:`Table<doxid-structrgpot_1_1nlist_1_1_table>`& table, const double* positions, std::size_t n, const double* box9, const :ref:`Query<doxid-structrgpot_1_1nlist_1_1_query>`& query);
@@ -145,12 +134,11 @@ Orthogonal image sums with bins at least as wide as the cutoff. :ref:`More...<de
 	template <typename Term>
 	void :ref:`sumPairs<doxid-namespacergpot_1_1nlist_1af863d8bc59f3361fe672a61be0050b3b>`(const :ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`& cells, std::size_t n, std::size_t from, :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` team, double cutoff2, :ref:`Overlap<doxid-namespacergpot_1_1nlist_1a6fc9a6e5cc7bd4bdb94b10b09e397965>` overlap, const Term& term, double* force, double& energy, double* strain, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`* atoms);
 
-	void :ref:`updateThreeBodyCells<doxid-namespacergpot_1_1nlist_1a912300cb0ed1466de22fb775ee72637e>`(:ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`& cells, const double* positions, std::size_t n_atoms, const double* box, double cutoff, :ref:`Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode, :ref:`NeighborList<doxid-class_neighbor_list>`* cache);
+	void :ref:`updateThreeBodyCells<doxid-namespacergpot_1_1nlist_1a912300cb0ed1466de22fb775ee72637e>`(:ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`& cells, const double* positions, std::size_t n_atoms, const double* box, double cutoff, :ref:`Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode, :ref:`NeighborList<doxid-structrgpot_1_1nlist_1_1_neighbor_list>`* cache);
 
 	template <typename Bond, typename AcceptFn>
 	void :ref:`collectAtomBonds<doxid-namespacergpot_1_1nlist_1a8bf2aa3db1f7a4cf5a58c8816f94ba3a>`(const :ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`& cells, int i, std::vector<Bond>& nb, AcceptFn&& accept);
 
-	bool :ref:`countsPair<doxid-namespacergpot_1_1nlist_1a3dc41fb9f1ff6e5a11dc4dde5219af25>`(int i, int j, double x, double y, double z);
 	double :ref:`clampCosine<doxid-namespacergpot_1_1nlist_1afa647992970db20f90c9926160cab5fd>`(double c);
 	double :ref:`mul_add<doxid-namespacergpot_1_1nlist_1a6400dc19dfc6964f5daa7da968fc9e12>`(double a, double b, double c);
 
@@ -167,21 +155,13 @@ Orthogonal image sums with bins at least as wide as the cutoff. :ref:`More...<de
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Orthogonal image sums with bins at least as wide as the cutoff.
+Every periodic image inside a cutoff.
 
 Shared neighbour-update, bond-collection, and slice-reduction helpers for three-body potentials (Stillinger-Weber and Tersoff).
 
-Every periodic image inside a cutoff.
-
-visitHalfImages and visitInclusiveHalfImages use this when the cell is orthogonal and this thread may still build a neighbour grid. Bins are at least the cutoff wide, so a short face is one bin and a long face is several. Each atom is paired once with the atoms of the neighbouring bins, and the lattice shifts of that pair are the ones inside the same window :ref:`HalfImageWalk <doxid-classrgpot_1_1nlist_1_1_half_image_walk>` would use whose separation is inside the cutoff. The kept images are the same set. A sheared cell, a released neighbour library, or a bin grid this walk will not build returns false, and the caller uses :ref:`HalfImageWalk <doxid-classrgpot_1_1nlist_1_1_half_image_walk>`.
-
-A pair of atoms is visited once for all of its images. That pays when the cutoff is several cell edges long and a row of :ref:`HalfImageWalk <doxid-classrgpot_1_1nlist_1_1_half_image_walk>` holds thousands of images. pair_loop_bench times the two walks.
-
 A stored pair list keeps one image (the minimum image) of each partner. That spans the full cutoff sphere only while 2 \* cutoff is below every periodic face spacing. Past that, a pair can have multiple periodic images inside the cutoff, and an atom can see translations of itself.
 
-This header walks those images. An orthogonal cell bins the atoms, each bin at least as wide as the cutoff, and enumerates the lattice shifts of each neighbour-bin pair. A sheared cell, a thread whose neighbour library has already been released, and a cell those bins will not cover use :ref:`HalfImageWalk <doxid-classrgpot_1_1nlist_1_1_half_image_walk>`. That walk reads the linkcell row grid, or every pair when the grid cannot bin. Each image is measured from the positions as given and kept by that distance. Shift counts are taken in the cell :ref:`reduceCell() <doxid-namespacergpot_1_1nlist_1a60bd6a3b608057460272871bafcb6588>` returns, so they are the same for every way to write a lattice, and the shifts themselves are those of the caller's cell. The product of the per-axis shift counts is bounded, so three thin faces are refused. A fractional coordinate that is not finite, or whose nearest integer plus the extent does not fit in an ``int`` index, is refused the same way.
-
-visitHalfImages keeps a separation strictly inside the cutoff. visitInclusiveHalfImages keeps a pair that lands on the cutoff. Its invalid_argument text starts with the kernel name it is given.
+This header walks those images. The candidates are the rows of :ref:`HalfImageWalk <doxid-classrgpot_1_1nlist_1_1_half_image_walk>`, which reads them from the linkcell row grid: every image of every pair within a radius a little wider than the cutoff. Each image is then measured here from the positions as given and kept by that distance. The product of the per-axis shift counts is bounded, so three thin faces are refused. A fractional coordinate that is not finite, or whose nearest integer plus the extent does not fit in an ``int`` index, is refused the same way.
 
 Typedefs
 --------
@@ -209,16 +189,6 @@ Global Variables
 
 Name of the environment variable the loader reads.
 
-.. index:: pair: variable; kLinkcellThreadsEnv
-.. _doxid-namespacergpot_1_1nlist_1a4d0cbf76d59580394d6e93fca550be0d:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	const char* kLinkcellThreadsEnv = "RGPOT_LINKCELL_THREADS"
-
-Width passed to ``lc_set_threads`` once a library is accepted. Unset or blank makes no call, so the library keeps its width. A positive integer is the thread count. ``1`` runs each search on the calling thread. ``0`` is still passed. linkcell treats ``0`` as unset, so the default Rayon pool comes back. A library with no ``lc_set_threads`` is refused. A negative integer is stored as one caller thread. Anything else refuses the library.
-
 .. index:: pair: variable; kMinimageLibraryEnv
 .. _doxid-namespacergpot_1_1nlist_1a0f61b4f2fc9067aa179753e1b8dbe9d0:
 
@@ -229,30 +199,18 @@ Width passed to ``lc_set_threads`` once a library is accepted. Unset or blank ma
 
 Name of the environment variable the loader reads.
 
-.. index:: pair: variable; kRefusedCell
-.. _doxid-namespacergpot_1_1nlist_1a2b625904c41a20e83d79be34664296ff:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	const char* kRefusedCell                                      = "the periodic cell has no volume, or its vectors are so slanted that " "rounding hides the short vectors of the lattice; write the cell with " "shorter vectors"
-
-What a refused cell is told, after the name of the kernel.
-
 Global Functions
 ----------------
 
-.. index:: pair: function; faceSpacing
-.. _doxid-namespacergpot_1_1nlist_1a4a0922d6010d2eedabeabe39bfc950d1:
+.. index:: pair: function; orderedPairs
+.. _doxid-namespacergpot_1_1nlist_1a30e70c079db00399c9c53172445e0fea:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	double faceSpacing(const double* box, int axis)
+	const :ref:`NeighborList<doxid-structrgpot_1_1nlist_1_1_neighbor_list>`& orderedPairs(const double* positions, const double* box, std::size_t n, double cutoff, :ref:`NeighborList<doxid-structrgpot_1_1nlist_1_1_neighbor_list>`* cache)
 
-Defined in :ref:`MultiImage.hpp <doxid-_multi_image_8hpp_source>`. Declared here so the bin walk can use it.
-
-Perpendicular spacing of the face opposite lattice axis ``axis``.
+:ref:`Pairs <doxid-structrgpot_1_1nlist_1_1_pairs>` with r < cutoff + skin, ordered as the 27-cell walk. The reference is valid until the next call on this thread that passes a null cache. On a hit, the cached pairs are returned as stored.
 
 .. index:: pair: function; setLinkcellLibrary
 .. _doxid-namespacergpot_1_1nlist_1a110d8d68d53b7e645944ee8829d7fb9e:
@@ -314,35 +272,15 @@ Loads the library when it is not loaded yet and returns one line that identifies
 
 True when a library is loaded. Does not try to load one.
 
-.. index:: pair: function; changeCell
-.. _doxid-namespacergpot_1_1nlist_1ab7a8ff20990549a016c343cdbcad6b09:
+.. index:: pair: function; faceSpacing
+.. _doxid-namespacergpot_1_1nlist_1a4a0922d6010d2eedabeabe39bfc950d1:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	:ref:`ReducedCell<doxid-structrgpot_1_1nlist_1_1_reduced_cell>` changeCell(const double* box, const std::array<bool, 3>& periodic, const std::array<std::int64_t, 9>& change)
+	double faceSpacing(const double* box, int axis)
 
-The cell that ``change`` makes of ``box``, with the same fields. A list that is kept while its cell deforms stays in one set of vectors this way.
-
-.. index:: pair: function; reduceCell
-.. _doxid-namespacergpot_1_1nlist_1a60bd6a3b608057460272871bafcb6588:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	:ref:`ReducedCell<doxid-structrgpot_1_1nlist_1_1_reduced_cell>` reduceCell(const double* box, const std::array<bool, 3>& periodic)
-
-The cell of the lattice of ``box`` with the widest face spacings. ``refused`` is set when the vectors are not finite, span no volume, or are longer than those spacings by a factor near 1e7. A cell at right angles comes back as it is, and an edge of length zero then has the height zero.
-
-.. index:: pair: function; closedCell
-.. _doxid-namespacergpot_1_1nlist_1ac4fb2bea1c3d0cd45ddc6f964ee50b56:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	std::array<double, 9> closedCell(const double* pos, std::size_t n, const double* box, double reach)
-
-``box`` with every open direction closed. An edge of length zero in a cell at right angles is open, so a box of zeros is a cluster. Such an edge gets a length that no image within ``reach`` of the points crosses, and the separation of two of the points stays its own nearest image. A cell with any other shape comes back as it is.
+Perpendicular spacing of the face opposite lattice axis ``axis``.
 
 .. index:: pair: function; cutoffExceedsHalfFace
 .. _doxid-namespacergpot_1_1nlist_1a189fd0198a59f664383fc591acdbe4d9:
@@ -363,18 +301,7 @@ True when one minimum image is not the whole shell on a periodic side.
 	template <typename Fn>
 	void visitHalfImages(const double* pos, std::size_t n, const double* box, const std::array<bool, 3>& periodic, double cutoff, Fn&& fn)
 
-Unordered pairs ``(i, j)`` with ``j >= i``, one call per image inside the cutoff. ``fn`` is ``fn(i, j, dx, dy, dz, r2)``, with ``dx = r_i - r_j`` less the lattice shift of the image. The calls come in ascending ``i``, then ascending ``j``, then ascending shift, and an atom meets its own images in the positive half space of the shift. Throws ``std::invalid_argument`` for a singular cell, an image extent or image count past the cap, a non-finite fractional coordinate, or one whose nearest integer plus the extent does not fit in ``int``. An orthogonal cell is binned. Anything else is :ref:`HalfImageWalk <doxid-classrgpot_1_1nlist_1_1_half_image_walk>`, which walks every pair when the row grid cannot bin. Throws ``std::runtime_error`` when that walk needs a library and none loads.
-
-.. index:: pair: function; visitInclusiveHalfImages
-.. _doxid-namespacergpot_1_1nlist_1ae7c9fca4a3b5bfd5eb2abd61ea76d864:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	template <typename Fn>
-	void visitInclusiveHalfImages(const double* pos, std::size_t n, const double* box, double cutoff, const char* kernel, const char* coincident, Fn&& fn)
-
-Every image with ``0 < r2 <= cutoff^2`` on a fully periodic cell. A distinct pair at ``r2 == 0`` throws ``std::domain_error(coincident)`` when ``coincident`` is set, and is skipped when it is null. An atom's own zero shift is skipped. The half list keeps one of each self-image pair ``±S``. Throws the same cell, extent, count and fractional-coordinate errors as visitHalfImages, with ``kernel`` in place of the :ref:`EAM <doxid-class_e_a_m>` table prefix.
+Unordered pairs ``(i, j)`` with ``j >= i``, one call per image inside the cutoff. ``fn`` is ``fn(i, j, dx, dy, dz, r2)``, with ``dx = r_i - r_j`` less the lattice shift of the image. The calls come in ascending ``i``, then ascending ``j``, then ascending shift, and an atom meets its own images in the positive half space of the shift. Throws ``std::invalid_argument`` for a singular cell, an image extent or image count past the cap, a non-finite fractional coordinate, or one whose nearest integer plus the extent does not fit in ``int``, and for a geometry the row grid refuses. Throws ``std::runtime_error`` when the linkcell library cannot be loaded.
 
 .. index:: pair: function; build
 .. _doxid-namespacergpot_1_1nlist_1a3641a03aa5c89a7f06e3f4a10f875e3f:
@@ -394,7 +321,7 @@ Fill ``table`` from ``query``. The table holds every pair. A caller that must no
 
 	void buildByAtom(:ref:`Table<doxid-structrgpot_1_1nlist_1_1_table>`& table, const double* positions, std::size_t n, const double* box9, const :ref:`Query<doxid-structrgpot_1_1nlist_1_1_query>`& query)
 
-The same pairs as ``:ref:`build <doxid-namespacergpot_1_1nlist_1a3641a03aa5c89a7f06e3f4a10f875e3f>```, gathered one atom at a time. A CUDA, HIP or Kokkos launch gives one thread one atom and runs this walk. The host ``:ref:`build <doxid-namespacergpot_1_1nlist_1a3641a03aa5c89a7f06e3f4a10f875e3f>``` remains the source of truth.
+The same pairs as ``build``, gathered one atom at a time. A CUDA, HIP or Kokkos launch gives one thread one atom and runs this walk. The host ``build`` remains the source of truth.
 
 .. index:: pair: function; build
 .. _doxid-namespacergpot_1_1nlist_1a3f91ff9cb57f985ee63364fbc20105c2:
@@ -436,7 +363,7 @@ Bind ``cells`` to this geometry. ``cutoff`` is the pair cutoff and ``skin`` is t
 	template <typename Fn>
 	void visitHalf(const :ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`& cells, std::int64_t begin, std::int64_t end, Fn&& fn)
 
-The pairs of ``:ref:`visitDirected <doxid-namespacergpot_1_1nlist_1a570dcf98e1a44f640e93d8a466258463>``` with ``j > i`` only.
+The pairs of ``visitDirected`` with ``j > i`` only.
 
 .. index:: pair: function; availableBytes
 .. _doxid-namespacergpot_1_1nlist_1ad73498fcacbec8d7bad2fdc78d14359e:
@@ -491,7 +418,7 @@ Adds the pairs of ``cells`` within ``cutoff2`` over ``n`` atoms, with the thresh
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void updateThreeBodyCells(:ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`& cells, const double* positions, std::size_t n_atoms, const double* box, double cutoff, :ref:`Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode, :ref:`NeighborList<doxid-class_neighbor_list>`* cache)
+	void updateThreeBodyCells(:ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`& cells, const double* positions, std::size_t n_atoms, const double* box, double cutoff, :ref:`Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode, :ref:`NeighborList<doxid-structrgpot_1_1nlist_1_1_neighbor_list>`* cache)
 
 Update ``cells`` for a three-body cutoff and synchronize ``cache`` when it carries a positive skin and the cell list rebuilt.
 
@@ -505,16 +432,6 @@ Update ``cells`` for a three-body cutoff and synchronize ``cache`` when it carri
 	void collectAtomBonds(const :ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`& cells, int i, std::vector<Bond>& nb, AcceptFn&& accept)
 
 Collect and sort by partner index all neighbour bonds of atom ``i``.
-
-.. index:: pair: function; countsPair
-.. _doxid-namespacergpot_1_1nlist_1a3dc41fb9f1ff6e5a11dc4dde5219af25:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool countsPair(int i, int j, double x, double y, double z)
-
-True when the pair term of atom ``i`` and its bond ``(x, y, z)`` to atom ``j`` is counted from ``i``. Of two atoms the lower index counts it. An atom has a bond to each of two opposite images of itself, and one of them counts.
 
 .. index:: pair: function; clampCosine
 .. _doxid-namespacergpot_1_1nlist_1afa647992970db20f90c9926160cab5fd:

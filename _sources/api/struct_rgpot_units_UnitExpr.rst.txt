@@ -34,5 +34,5 @@ struct rgpot::units::UnitExpr
 		// methods
 	
 		std::string :target:`to_string<doxid-structrgpot_1_1units_1_1_unit_expr_1a32772945fdb3fa40b85ec7de98a5d80e>`() const;
-		UnitValue :target:`eval<doxid-structrgpot_1_1units_1_1_unit_expr_1ae2854c74dcc98b71ef07796a5f0213a9>`() const;
+		:ref:`UnitValue<doxid-structrgpot_1_1units_1_1_unit_value>` :target:`eval<doxid-structrgpot_1_1units_1_1_unit_expr_1ae2854c74dcc98b71ef07796a5f0213a9>`() const;
 	};

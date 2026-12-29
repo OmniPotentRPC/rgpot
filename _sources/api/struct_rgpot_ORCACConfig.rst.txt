@@ -10,7 +10,7 @@ struct rgpot::ORCACConfig
 Overview
 ~~~~~~~~
 
-The ORCAParams fields a caller can set without building a message. :ref:`More...<details-structrgpot_1_1_o_r_c_a_c_config>`
+The fields of an orcac session, one for one with :ref:`OrcaCConfig <doxid-struct_orca_c_config>`. :ref:`More...<details-structrgpot_1_1_o_r_c_a_c_config>`
 
 
 .. ref-code-block:: cpp
@@ -30,10 +30,9 @@ The ORCAParams fields a caller can set without building a message. :ref:`More...
 		int :target:`charge<doxid-structrgpot_1_1_o_r_c_a_c_config_1ab1b1a460d1dbcca7ec7407e8cf5deec6>` = 0;
 		int :ref:`multiplicity<doxid-structrgpot_1_1_o_r_c_a_c_config_1a18cc5f73a979ae4217d629b61ce66691>` = 1;
 		int :ref:`nprocs<doxid-structrgpot_1_1_o_r_c_a_c_config_1ab3be52c4dbc5debbbd3007c1040fb432>` = 1;
-		int :ref:`maxcore_mb<doxid-structrgpot_1_1_o_r_c_a_c_config_1a55db506c776dc6221b939d98a15e58c9>` = 1024;
+		int :ref:`maxcore_mb<doxid-structrgpot_1_1_o_r_c_a_c_config_1a55db506c776dc6221b939d98a15e58c9>` = 0;
 		double :ref:`timeout_s<doxid-structrgpot_1_1_o_r_c_a_c_config_1a00e65bcddd73f87ab72e2065835a1e9d>` = 3600.0;
 		bool :ref:`restart<doxid-structrgpot_1_1_o_r_c_a_c_config_1abfbccbca774bc859dc5486d47a21959d>` = true;
-		bool :ref:`keep_files<doxid-structrgpot_1_1_o_r_c_a_c_config_1adcd8b56c030ac2b4c3d647a51848c19f>` = false;
 		std::string :ref:`engine_path<doxid-structrgpot_1_1_o_r_c_a_c_config_1acdcc65e980a3b4b0b081ee78c9468075>`;
 	};
 .. _details-structrgpot_1_1_o_r_c_a_c_config:
@@ -41,7 +40,7 @@ The ORCAParams fields a caller can set without building a message. :ref:`More...
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-The ORCAParams fields a caller can set without building a message. ``:ref:`blocks <doxid-structrgpot_1_1_o_r_c_a_c_config_1a98540bb41de10279882421a871bf0ca5>``` has no field in that struct: a non-empty value is an error, and the text belongs in ``:ref:`keywords <doxid-structrgpot_1_1_o_r_c_a_c_config_1a833a2cddabae3fe639a856ce35d23fef>```. The library copies ``:ref:`keywords <doxid-structrgpot_1_1_o_r_c_a_c_config_1a833a2cddabae3fe639a856ce35d23fef>``` as it is when it starts with ``!`` or ``%`` or has several lines; the words of any other value join the ``!`` line.
+The fields of an orcac session, one for one with :ref:`OrcaCConfig <doxid-struct_orca_c_config>`.
 
 Fields
 ------
@@ -54,7 +53,7 @@ Fields
 
 	std::string method
 
-Method text, which may hold several words.
+One ``!`` token, e.g. "PBE0"; required.
 
 .. index:: pair: variable; basis
 .. _doxid-structrgpot_1_1_o_r_c_a_c_config_1ae5356a8f73c6b0a39655de2154cb6100:
@@ -64,7 +63,7 @@ Method text, which may hold several words.
 
 	std::string basis
 
-Basis keyword; empty for a composite method.
+One ``!`` token; empty for a composite method.
 
 .. index:: pair: variable; keywords
 .. _doxid-structrgpot_1_1_o_r_c_a_c_config_1a833a2cddabae3fe639a856ce35d23fef:
@@ -74,7 +73,7 @@ Basis keyword; empty for a composite method.
 
 	std::string keywords
 
-Further keywords, including ``%`` blocks.
+Further ``!`` words on one line; may be empty.
 
 .. index:: pair: variable; blocks
 .. _doxid-structrgpot_1_1_o_r_c_a_c_config_1a98540bb41de10279882421a871bf0ca5:
@@ -84,7 +83,7 @@ Further keywords, including ``%`` blocks.
 
 	std::string blocks
 
-Not expressible; non-empty is a load error.
+Verbatim ``%`` blocks; may span lines.
 
 .. index:: pair: variable; executable
 .. _doxid-structrgpot_1_1_o_r_c_a_c_config_1a89075edb9c40d69a67224fe4532912d8:
@@ -94,7 +93,7 @@ Not expressible; non-empty is a load error.
 
 	std::string executable
 
-orca to run; empty lets liborcac search.
+orca to run; empty lets orcac search.
 
 .. index:: pair: variable; scratch_dir
 .. _doxid-structrgpot_1_1_o_r_c_a_c_config_1aec81cf3d894f9851c0196e0cf1c1cbdb:
@@ -104,7 +103,7 @@ orca to run; empty lets liborcac search.
 
 	std::string scratch_dir
 
-Parent of the run directory; empty for the default.
+Parent of the run directory; empty for TMPDIR.
 
 .. index:: pair: variable; multiplicity
 .. _doxid-structrgpot_1_1_o_r_c_a_c_config_1a18cc5f73a979ae4217d629b61ce66691:
@@ -124,7 +123,7 @@ Parent of the run directory; empty for the default.
 
 	int nprocs = 1
 
-``pal :ref:`nprocs <doxid-structrgpot_1_1_o_r_c_a_c_config_1ab3be52c4dbc5debbbd3007c1040fb432>```.
+``pal nprocs``; 1 omits the block.
 
 .. index:: pair: variable; maxcore_mb
 .. _doxid-structrgpot_1_1_o_r_c_a_c_config_1a55db506c776dc6221b939d98a15e58c9:
@@ -132,7 +131,7 @@ Parent of the run directory; empty for the default.
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	int maxcore_mb = 1024
+	int maxcore_mb = 0
 
 ``maxcore`` MB per process; 0 omits it.
 
@@ -144,7 +143,7 @@ Parent of the run directory; empty for the default.
 
 	double timeout_s = 3600.0
 
-Seconds per ORCA run; 0 waits with no limit.
+Seconds per ORCA run; 0 waits forever.
 
 .. index:: pair: variable; restart
 .. _doxid-structrgpot_1_1_o_r_c_a_c_config_1abfbccbca774bc859dc5486d47a21959d:
@@ -154,17 +153,7 @@ Seconds per ORCA run; 0 waits with no limit.
 
 	bool restart = true
 
-Start from the last orbitals.
-
-.. index:: pair: variable; keep_files
-.. _doxid-structrgpot_1_1_o_r_c_a_c_config_1adcd8b56c030ac2b4c3d647a51848c19f:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool keep_files = false
-
-Keep the run directory after destroy.
+Start from the last orbitals (MORead).
 
 .. index:: pair: variable; engine_path
 .. _doxid-structrgpot_1_1_o_r_c_a_c_config_1acdcc65e980a3b4b0b081ee78c9468075:

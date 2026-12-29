@@ -30,8 +30,8 @@ Overview
 		typedef void*(*)(const void*, size_t) :target:`SessionCreateFromConfigFn<doxid-classrgpot_1_1abi_1_1_profile_loader_1afb8c6fd55897c14fc0397156b3344f83>`;
 		typedef int(*)(void*, const void*, size_t) :target:`SessionConfigureFn<doxid-classrgpot_1_1abi_1_1_profile_loader_1aeb3a8e312340816803254e3045c3390e>`;
 		typedef void(*)(void*) :target:`SessionDestroyFn<doxid-classrgpot_1_1abi_1_1_profile_loader_1aae68f0eba4c822614fe44617a36a8724>`;
-		typedef :ref:`ProfileResult<doxid-structrgpot_1_1abi_1_1_profile_result>`(*)(void*, const void*, size_t, void*, size_t, size_t*) :target:`SessionCalculateResultFn<doxid-classrgpot_1_1abi_1_1_profile_loader_1a0df760660a78b1d09b9d536ebdbc5c7d>`;
-		typedef :ref:`ProfileResult<doxid-structrgpot_1_1abi_1_1_profile_result>`(*)(const void*, size_t, const void*, size_t, void*, size_t, size_t*) :target:`CalculateResultFromConfigFn<doxid-classrgpot_1_1abi_1_1_profile_loader_1a4a13700bd854cf8de45d83c8bce5bdf5>`;
+		typedef :ref:`ProfileResult<doxid-structrgpot_1_1abi_1_1_profile_result>`(*)(void*, const void*, size_t, void*, size_t, size_t*) :target:`SessionCalculateResultFn<doxid-classrgpot_1_1abi_1_1_profile_loader_1a79446f24568099021c2b0e0004f97016>`;
+		typedef :ref:`ProfileResult<doxid-structrgpot_1_1abi_1_1_profile_result>`(*)(const void*, size_t, const void*, size_t, void*, size_t, size_t*) :target:`CalculateResultFromConfigFn<doxid-classrgpot_1_1abi_1_1_profile_loader_1af11c9806dc45fcc9fc086e1526597749>`;
 		typedef size_t(*)(const void*, size_t) :target:`PotentialResultSizeFn<doxid-classrgpot_1_1abi_1_1_profile_loader_1aead12d28cdbfa815a822e1894b75d3bd>`;
 		typedef int(*)(void*, size_t, size_t*) :target:`CapabilitiesResultFn<doxid-classrgpot_1_1abi_1_1_profile_loader_1a8531b4b490d1eafcdb8cef1e9d537aa1>`;
 
@@ -59,7 +59,6 @@ Overview
 	
 		void :target:`clear<doxid-classrgpot_1_1abi_1_1_profile_loader_1ab000304493d89a4c355b70e4224306c6>`();
 		bool :ref:`open_candidates<doxid-classrgpot_1_1abi_1_1_profile_loader_1ada9026e8568038e8bf05701130709390>`(const std::string& prefix, const std::vector<std::string>& cands, std::string* open_error = nullptr);
-		void :ref:`attach<doxid-classrgpot_1_1abi_1_1_profile_loader_1adfb79ee1b528649d4dba59af33e222d5>`(std::string prefix, std::string path, :ref:`DynLib<doxid-classrgpot_1_1_dyn_lib>` lib);
 		void :ref:`load<doxid-classrgpot_1_1abi_1_1_profile_loader_1a2de51b82457889ecfbc63183833c732d>`(const std::string& prefix, const std::string& explicit_path = "");
 		bool :target:`loaded<doxid-classrgpot_1_1abi_1_1_profile_loader_1a06a3c20d8f8c279dd1c9a1ff31082011>`() const;
 		bool :target:`has_library<doxid-classrgpot_1_1abi_1_1_profile_loader_1a238524316a06282ae9aa936b6fc842a8>`() const;
@@ -90,16 +89,6 @@ Methods
 	bool open_candidates(const std::string& prefix, const std::vector<std::string>& cands, std::string* open_error = nullptr)
 
 Open the first loadable library in ``cands`` and resolve any available minimum-profile symbols without throwing on partial/legacy engines.
-
-.. index:: pair: function; attach
-.. _doxid-classrgpot_1_1abi_1_1_profile_loader_1adfb79ee1b528649d4dba59af33e222d5:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void attach(std::string prefix, std::string path, :ref:`DynLib<doxid-classrgpot_1_1_dyn_lib>` lib)
-
-Take ownership of an opened library and resolve the profile symbols it exports.
 
 .. index:: pair: function; load
 .. _doxid-classrgpot_1_1abi_1_1_profile_loader_1a2de51b82457889ecfbc63183833c732d:

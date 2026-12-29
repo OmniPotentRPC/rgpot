@@ -121,9 +121,6 @@
             Internally this blocks on the tokio runtime with a ``LocalSet``
             (required because ``capnp_rpc::RpcSystem`` is ``!Send``).
             
-            ``output.variance`` is the square of the standard error that the server
-            states for the energy, 0 when it states none.
-            
             The request is force-only. A server that answers with a stress
             anyway, as an older server may, is ignored: a stress nobody asked for
             never reaches the caller.

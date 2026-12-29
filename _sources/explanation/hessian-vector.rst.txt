@@ -1,5 +1,3 @@
-.. Written by meerkat from hessian-vector.org
-
 
 
 Hessian-vector products
@@ -188,7 +186,7 @@ That multiply reads all ``(3N)^2`` entries, which for a pair potential with ever
 pair in range costs a large fraction of a product, so a caller near ``k*`` should
 time it too: with
 ``t_mv`` per multiply, the products are cheaper while ``k < (t_dense - t_hvp + t_apply) / (t_apply - t_mv)``,
-and always when ``t_mv >`` t\_apply=.
+and always when ``t_mv >`` t\ :sub:`apply`\=.
 No scheme is chosen for the caller: the handle reports the schemes and their
 force-call costs, and the caller applies the rule to its own timings.
 

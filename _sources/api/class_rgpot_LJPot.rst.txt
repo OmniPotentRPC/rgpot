@@ -60,7 +60,11 @@ Detailed Documentation
 
 Implementation of a shifted 12-6 Lennard-Jones potential.
 
-Pairwise interactions within the cutoff radius. While twice the cutoff is at most every face spacing, each partner contributes its minimum image on an orthogonal or sheared box. A narrower face sums every periodic image inside the cutoff, including translations of an atom onto itself. Pairs on the wide-cell path come from the shared neighbour layer: a cell list, a Verlet skin, and either a stored list or a streaming walk. The pair term runs during that walk. A streaming call does not copy a half-list. A stored call keeps candidates out to the cutoff plus the skin and drops the rest from the current distances, so a later call inside half the skin reuses the candidates. The short-cell path updates that list and then sums the images itself. A short cell of at least 4096 atoms streams the list, because the image sum does not read the pairs. :ref:`nlist::sumPairs <doxid-namespacergpot_1_1nlist_1af863d8bc59f3361fe672a61be0050b3b>` adds the wide-cell pairs, with the same bits on any number of threads. A nonzero switch width uses the quintic switch. Cauchy stress is published from the kernel's strain accumulator.
+Pairwise interactions within the cutoff radius, minimum image convention on an orthogonal or sheared box. Pairs come from the shared neighbour layer: a cell list, a Verlet skin, and either a stored list or a streaming walk. The pair term runs during that walk. A streaming call does not copy a half-list. A stored call keeps candidates out to the cutoff plus the skin and drops the rest from the current distances, so a later call inside half the skin reuses the candidates. :ref:`nlist::sumPairs <doxid-namespacergpot_1_1nlist_1af863d8bc59f3361fe672a61be0050b3b>` adds the pairs, with the same bits on any number of threads. A nonzero switch width uses the quintic switch. Cauchy stress is published from the kernel's strain accumulator.
+
+.. warning::
+
+	The box is assumed to be orthogonal.
 
 Fields
 ------
@@ -165,7 +169,7 @@ Void.
 
 Analytic Hessian-vector product :math:`H v`.
 
-The pairs, images, shift or switch of ``forceImpl``, each pair image adding :math:`K (v_i - v_j)` to atom ``i`` and its negative to ``j``, with :math:`K = \phi'' \hat d \hat d^T + (\phi' / r)(I - \hat d \hat d^T)`. Two atoms on one point throw ``std::domain_error``, as the energy does. *v* and *hv* hold ``3*in``.nAtoms doubles. A cell at least twice the cutoff wide takes its pairs from the calling thread's kept neighbour list, as in ``forceImpl``. A narrower face walks every image inside the cutoff. One instance may serve any number of threads.
+The pairs, minimum image, shift or switch of ``forceImpl``, each pair adding :math:`K (v_i - v_j)` to atom ``i`` and its negative to ``j``, with :math:`K = \phi'' \hat d \hat d^T + (\phi' / r)(I - \hat d \hat d^T)`. Two atoms on one point throw ``std::domain_error``, as the energy does. *v* and *hv* hold ``3*in``.nAtoms doubles. The pairs come from the calling thread's kept neighbour list, as in ``forceImpl``, so one instance may serve any number of threads.
 
 With :math:`a = (\psi/r)^6` the bare pair term :math:`V = 4 u_0 a (a - 1)` has :math:`V' = (4 u_0 / r)(6 a - 12 a^2)` and :math:`V'' = (4 u_0 / r^2)(156 a^2 - 42 a)`. The shift is a constant and drops out. The switch multiplies the bare term by :math:`S`, so :math:`\phi' = V' S + V S'` and :math:`\phi'' = V'' S + 2 V' S' + V S''`. *v* and *hv* must not overlap (``hv`` is zeroed up front).
 

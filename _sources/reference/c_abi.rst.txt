@@ -1,5 +1,3 @@
-.. Written by meerkat from c_abi.org
-
 
 
 C ABI of rgpot-core
@@ -424,12 +422,12 @@ Units
     none.
 
 Outputs
-    ``*ndim_out`` is set to the number of dimensions; the return value
+    ``\*ndim_out`` is set to the number of dimensions; the return value
     points to the shape array of that length, owned by the tensor.
 
 Errors
     none.
-    A NULL ``tensor`` sets ``*ndim_out`` to 0 and returns NULL; a NULL ``ndim_out``
+    A NULL ``tensor`` sets ``\*ndim_out`` to 0 and returns NULL; a NULL ``ndim_out``
     returns NULL.
 
 Force input and output
@@ -710,9 +708,8 @@ Inputs
     ``RGPOT_EAM_TABLE_AUTO`` (0, the suffix chooses: ``.eam``, ``.eam.alloy`` or ``.setfl``, ``.eam.fs``), ``RGPOT_EAM_TABLE_FUNCFL``
     (1, ``pair_style eam``), ``RGPOT_EAM_TABLE_SETFL`` (2,
     ``eam/alloy``) or ``RGPOT_EAM_TABLE_FINNIS_SINCLAIR`` (3, ``eam/fs``); ``periodic``,
-    whether a calculation sums every image inside the cutoff, including an atom
-    and a lattice image of itself, or treats the atoms as a free cluster and
-    ignores the cell.
+    whether a calculation takes the nearest image of each partner on the cell, or
+    treats the atoms as a free cluster and ignores the cell.
 
 Units
     positions and cell in Angstrom, the cell as lattice vectors in rows;
@@ -736,9 +733,10 @@ Errors
     table of that format, or
     ``cannot tell the table format of <path> from its suffix`` for
     ``RGPOT_EAM_TABLE_AUTO`` and an unknown suffix.
-    A later ``rgpot_potential_calculate`` returns ``RGPOT_INVALID_PARAMETER`` for a
-    periodic cell with no volume, for a coordinate count that does not match the
-    atoms, a non-finite coordinate, or an atomic number that is in no element
+    A later ``rgpot_potential_calculate`` returns ``RGPOT_INVALID_PARAMETER`` with
+    ``cutoff exceeds half a face spacing`` for a periodic cell whose face spacing
+    does not exceed twice the cutoff, for a coordinate count that does not match
+    the atoms, a non-finite coordinate, or an atomic number that is in no element
     line, and ``RGPOT_INTERNAL_ERROR`` when the energy or a force is not finite.
 
 .. code:: c
@@ -986,7 +984,7 @@ Units
     none.
 
 Outputs
-    ``*out`` holds the current ``computed`` and ``served`` counters.
+    ``\*out`` holds the current ``computed`` and ``served`` counters.
 
 Errors
     ``RGPOT_INVALID_PARAMETER`` with
@@ -1132,7 +1130,7 @@ Units
     none.
 
 Outputs
-    ``*out`` holds the defaults, with ``struct_size`` set to the size of
+    ``\*out`` holds the defaults, with ``struct_size`` set to the size of
     this library's struct.
 
 Errors
@@ -1366,11 +1364,11 @@ Units
     those of ``rgpot_potential_hvp``.
 
 Outputs
-    ``hv_out`` as for ``rgpot_potential_hvp``, and ``*scheme_used`` the
+    ``hv_out`` as for ``rgpot_potential_hvp``, and ``\*scheme_used`` the
     scheme that computed it: ``RGPOT_HVP_AUTO`` reports ``RGPOT_HVP_ANALYTIC`` or
     ``RGPOT_HVP_FORWARD``, ``RGPOT_HVP_EXACT`` reports ``RGPOT_HVP_ANALYTIC`` or
     ``RGPOT_HVP_AD``, and any other scheme reports itself.
-    ``*scheme_used`` is written only on success.
+    ``\*scheme_used`` is written only on success.
 
 Errors
     those of ``rgpot_potential_hvp``, the messages naming
@@ -1477,7 +1475,7 @@ Units
     none.
 
 Outputs
-    ``*out`` holds the four counters of the handle.
+    ``\*out`` holds the four counters of the handle.
 
 Errors
     ``RGPOT_INVALID_PARAMETER`` with
@@ -1660,14 +1658,14 @@ Units
     per length squared.
 
 Outputs
-    ``hessian_out`` holds the Hessian, row-major, and ``*scheme_used`` the
+    ``hessian_out`` holds the Hessian, row-major, and ``\*scheme_used`` the
     scheme that computed it: ``RGPOT_HESSIAN_EXACT`` reports
     ``RGPOT_HESSIAN_ANALYTIC`` or ``RGPOT_HESSIAN_AD``, and any other scheme reports
     itself.
     The central force calls bypass the cached centre and are counted in
     ``hessian_force_calls`` of
     ``rgpot_derivative_counts_t``, not in ``rgpot_hvp_counts_t``.
-    ``*scheme_used`` is written only on success; on a failure the content of ``hessian_out``
+    ``\*scheme_used`` is written only on success; on a failure the content of ``hessian_out``
     is unspecified.
 
 Errors
@@ -1727,7 +1725,7 @@ Units
     none.
 
 Outputs
-    ``*out`` holds the capabilities of the handle; the analytic and
+    ``\*out`` holds the capabilities of the handle; the analytic and
     dual-number flags follow the callbacks registered at the time of the call, and
     the finite-difference flags are set for every handle.
 
@@ -1770,7 +1768,7 @@ Units
     none.
 
 Outputs
-    ``*out`` holds the counts of the handle;
+    ``\*out`` holds the counts of the handle;
     ``rgpot_potential_reset_hvp_counts`` zeros them.
 
 Errors
@@ -1802,8 +1800,8 @@ Errors
 Taylor jets
 ~~~~~~~~~~~
 
-A jet is the list of enclosures ``lo_k <`` D^k V(x)[v, ..., v] / k!
-<= hi\_k=, ``k = 0..=order``, of the energy along the line ``x + t v``.
+A jet is the list of enclosures ``lo_k <`` D\ :sup:`k`\ V(x)[v, ..., v] / k!
+<= hi\ :sub:`k`\=, ``k = 0..=order``, of the energy along the line ``x + t v``.
 The bounds are about the real function the potential's source defines with every
 literal read as its compiler assigns it, not about the floating-point program.
 A potential with no such enclosure answers ``RGPOT_NO_JET`` and is never
@@ -2172,7 +2170,7 @@ Inputs
 
 Units
     distances in Angstrom, energy in eV, gradient in
-    eV/Angstrom. ``r_AC`` is ``r_ab + r_bc``. ``gradient[0]`` is dE/dr\_AB and ``gradient[1]`` is dE/dr\_BC.
+    eV/Angstrom. ``r_AC`` is ``r_ab + r_bc``. ``gradient[0]`` is dE/dr\ :sub:`AB`\ and ``gradient[1]`` is dE/dr\ :sub:`BC`\.
 
 Outputs
     0 and errno 0, with the energy and the two bond derivatives of the
@@ -2416,9 +2414,8 @@ Units
     those of the remote potential.
 
 Outputs
-    ``output->energy``; ``output->variance``, the square of the
-    ``energyUncertainty`` that the server states, 0 when it states none; and
-    ``output->forces``, a new owning ``[n_atoms, 3]`` tensor.
+    ``output->energy`` and ``output->forces``, a new owning ``[n_atoms, 3]``
+    tensor; ``output->variance`` is not written.
     Each call opens a TCP connection to the server and asks for its capabilities
     before it sends the geometry.
 
@@ -2427,8 +2424,8 @@ Errors
     (or ``input``, ``output``) for a NULL argument.
     ``RGPOT_RPC_ERROR`` with ``rgpot_rpc_calculate: <reason>`` when the positions
     tensor gives no atom count, a tensor is NULL or not on the CPU, the connection
-    fails, the server is refused, the call fails, the reply has other than
-    ``3 * n_atoms`` forces, or its ``energyUncertainty`` is negative or not finite.
+    fails, the server is refused, the call fails, or the reply has other than
+    ``3 * n_atoms`` forces.
     ``RGPOT_INTERNAL_ERROR`` for a caught panic.
 
 ``rgpot_rpc_calculate_stress``
@@ -2559,9 +2556,6 @@ Outputs
     thread.
     Each request runs ``pot->callback`` on that thread; a refused peer recorded on
     the handle is not checked.
-    The reply carries the energy and the forces.
-    It states no ``energyUncertainty``, because the variance of a callback is not
-    the variance of the energy for every potential.
     A callback error is sent to the client as a failed call.
 
 Errors

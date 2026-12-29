@@ -59,7 +59,7 @@
 
    .. rubric:: Re-exports
 
-   * :rust:any:`rgpot_core::Potentials_capnp`
+   * :rust:any:``rgpot_core::Potentials_capnp``
      Re-export of the generated Cap'n Proto schema from the crate root.
      
      The generated code uses ``crate::Potentials_capnp`` internally, so the

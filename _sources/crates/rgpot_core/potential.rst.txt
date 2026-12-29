@@ -49,12 +49,12 @@
       :used_name: NonNull
 
 
-   .. rust:use:: rgpot_core::eindir::new_handle
-      :used_name: new_handle
-
-
    .. rust:use:: rgpot_core::eindir::rgpot_potential_free_eindir
       :used_name: rgpot_potential_free_eindir
+
+
+   .. rust:use:: rgpot_core::eindir::rgpot_potential_new_eindir
+      :used_name: rgpot_potential_new_eindir
 
 
    .. rust:use:: rgpot_core::status::rgpot_status_t
@@ -79,7 +79,7 @@
 
    .. rubric:: Re-exports
 
-   * :rust:any:`rgpot_core::eindir::rgpot_potential_t`
+   * :rust:any:``rgpot_core::eindir::rgpot_potential_t``
 
    .. rubric:: Types
 

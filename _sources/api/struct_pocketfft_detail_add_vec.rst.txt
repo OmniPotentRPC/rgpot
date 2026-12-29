@@ -1,8 +1,8 @@
-.. index:: pair: struct; pocketfft::detail::add_vec
-.. _doxid-structpocketfft_1_1detail_1_1add__vec:
+.. index:: pair: struct; pocketfft::detail::add_vec<cmplx<T>>
+.. _doxid-structpocketfft_1_1detail_1_1add__vec_3_01cmplx_3_01_t_01_4_01_4:
 
-template struct pocketfft::detail::add_vec
-==========================================
+template struct pocketfft::detail::add_vec<cmplx<T>>
+====================================================
 
 .. toctree::
 	:hidden:
@@ -15,8 +15,9 @@ template struct pocketfft::detail::add_vec
 
 	
 	template <typename T>
-	struct add_vec {
+	struct add_vec<cmplx<T>> {
 		// typedefs
 	
+		typedef :ref:`cmplx<doxid-structpocketfft_1_1detail_1_1cmplx>`<vtype_t<T>> :target:`type<doxid-structpocketfft_1_1detail_1_1add__vec_3_01cmplx_3_01_t_01_4_01_4_1a257b1c81fb9f559c48ee90497013494e>`;
 		typedef vtype_t<T> :target:`type<doxid-structpocketfft_1_1detail_1_1add__vec_1a7568dc83136c1b41eb71dcb78527227e>`;
 	};

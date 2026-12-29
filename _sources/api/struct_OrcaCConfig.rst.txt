@@ -1,0 +1,225 @@
+.. index:: pair: struct; OrcaCConfig
+.. _doxid-struct_orca_c_config:
+
+struct OrcaCConfig
+==================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+Session options. :ref:`More...<details-struct_orca_c_config>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <orcac.h>
+	
+	struct OrcaCConfig {
+		// fields
+	
+		uint32_t :ref:`magic<doxid-struct_orca_c_config_1a4abb6d44203f78c309203699b268264f>`;
+		uint32_t :ref:`version<doxid-struct_orca_c_config_1a5f3415632a27ffbe4eec146cff80e487>`;
+		size_t :ref:`struct_size<doxid-struct_orca_c_config_1a36bf89b4bd2de00685d381dc055aaf3d>`;
+		const char* :ref:`method<doxid-struct_orca_c_config_1a192d450b738f7a72ca0e401c91244e04>`;
+		const char* :ref:`basis<doxid-struct_orca_c_config_1ab2ae7181991ceaf79acd5f7c1055781b>`;
+		const char* :ref:`keywords<doxid-struct_orca_c_config_1a040009284f1d744556e4254cca4d23b8>`;
+		const char* :ref:`blocks<doxid-struct_orca_c_config_1a984fe9ed627edbb1255f4986c6504e29>`;
+		const char* :ref:`executable<doxid-struct_orca_c_config_1a11cc8cc60bf323bfc339c3574ce9d7b2>`;
+		const char* :ref:`scratch_dir<doxid-struct_orca_c_config_1a861fbb1f994b14f8d497ea9de32eaf7e>`;
+		int :ref:`charge<doxid-struct_orca_c_config_1a53b736eeb93b9ccf5229e1a0837fef07>`;
+		int :ref:`multiplicity<doxid-struct_orca_c_config_1acbffa2e3bf6eebedcf514902e3da1ab7>`;
+		int :ref:`nprocs<doxid-struct_orca_c_config_1a6ff8f4e12c80a5ed830a7f3baf876d5b>`;
+		int :ref:`maxcore_mb<doxid-struct_orca_c_config_1a9dc21f833d9ff7e0827c6600a5f653c3>`;
+		double :ref:`timeout_s<doxid-struct_orca_c_config_1a7a14ccf813c5ed6307b977dd413b9332>`;
+		int :ref:`guess_policy<doxid-struct_orca_c_config_1a65d3fab2a6c3c360578a74b16b176dd8>`;
+		uint32_t :ref:`flags<doxid-struct_orca_c_config_1a303a38e9326099615bbee06ea4dc9884>`;
+		uint64_t :ref:`reserved<doxid-struct_orca_c_config_1aaade0aeb502b05d48930c8b86182734b>`[8];
+	};
+.. _details-struct_orca_c_config:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Session options. Fill with orcac_config_init, then set fields. Strings are borrowed for the duration of orcac_create or orcac_configure only.
+
+struct_size is the number of bytes the caller's layout holds. The library reads only those bytes: any size from ORCAC_CONFIG_MIN_SIZE up is accepted, and fields past struct_size take their orcac_config_init defaults, so a caller built against an older, shorter header keeps working. A larger struct_size from a newer header is accepted when every byte past this layout is zero, and is ORCAC_E_UNSUPPORTED otherwise.
+
+orcac_create rejects a struct whose magic is wrong, whose struct_size is below ORCAC_CONFIG_MIN_SIZE, whose version is 0, or whose reserved words within struct_size are not zero (ORCAC_E_INVALID). A version above ORCAC_CONFIG_VERSION is ORCAC_E_UNSUPPORTED. Later versions only use reserved words or append fields.
+
+Fields
+------
+
+.. index:: pair: variable; magic
+.. _doxid-struct_orca_c_config_1a4abb6d44203f78c309203699b268264f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	uint32_t magic
+
+ORCAC_CONFIG_MAGIC
+
+.. index:: pair: variable; version
+.. _doxid-struct_orca_c_config_1a5f3415632a27ffbe4eec146cff80e487:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	uint32_t version
+
+ORCAC_CONFIG_VERSION
+
+.. index:: pair: variable; struct_size
+.. _doxid-struct_orca_c_config_1a36bf89b4bd2de00685d381dc055aaf3d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	size_t struct_size
+
+bytes the caller allocated for this struct
+
+.. index:: pair: variable; method
+.. _doxid-struct_orca_c_config_1a192d450b738f7a72ca0e401c91244e04:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const char* method
+
+``!`` line method; NULL is "HF"
+
+.. index:: pair: variable; basis
+.. _doxid-struct_orca_c_config_1ab2ae7181991ceaf79acd5f7c1055781b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const char* basis
+
+``!`` line basis; NULL is "STO-3G", "" omits
+
+.. index:: pair: variable; keywords
+.. _doxid-struct_orca_c_config_1a040009284f1d744556e4254cca4d23b8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const char* keywords
+
+extra ``!`` words; one line, NULL omits
+
+.. index:: pair: variable; blocks
+.. _doxid-struct_orca_c_config_1a984fe9ed627edbb1255f4986c6504e29:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const char* blocks
+
+user % blocks, validated; NULL omits
+
+.. index:: pair: variable; executable
+.. _doxid-struct_orca_c_config_1a11cc8cc60bf323bfc339c3574ce9d7b2:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const char* executable
+
+path or PATH name; NULL or "" uses the default lookup ($ORCAC_ORCA, then PATH)
+
+.. index:: pair: variable; scratch_dir
+.. _doxid-struct_orca_c_config_1a861fbb1f994b14f8d497ea9de32eaf7e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const char* scratch_dir
+
+parent of the run directory; NULL or "" uses $TMPDIR, then /tmp
+
+.. index:: pair: variable; charge
+.. _doxid-struct_orca_c_config_1a53b736eeb93b9ccf5229e1a0837fef07:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int charge
+
+net charge
+
+.. index:: pair: variable; multiplicity
+.. _doxid-struct_orca_c_config_1acbffa2e3bf6eebedcf514902e3da1ab7:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int multiplicity
+
+2S+1, >= 1
+
+.. index:: pair: variable; nprocs
+.. _doxid-struct_orca_c_config_1a6ff8f4e12c80a5ed830a7f3baf876d5b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int nprocs
+
+``pal nprocs``, >= 1; 1 omits the block
+
+.. index:: pair: variable; maxcore_mb
+.. _doxid-struct_orca_c_config_1a9dc21f833d9ff7e0827c6600a5f653c3:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int maxcore_mb
+
+``maxcore`` MB per process; 0 omits it
+
+.. index:: pair: variable; timeout_s
+.. _doxid-struct_orca_c_config_1a7a14ccf813c5ed6307b977dd413b9332:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double timeout_s
+
+wall-clock limit per ORCA run; 0 is none
+
+.. index:: pair: variable; guess_policy
+.. _doxid-struct_orca_c_config_1a65d3fab2a6c3c360578a74b16b176dd8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int guess_policy
+
+ORCAC_GUESS_FRESH or ORCAC_GUESS_CHAIN
+
+.. index:: pair: variable; flags
+.. _doxid-struct_orca_c_config_1a303a38e9326099615bbee06ea4dc9884:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	uint32_t flags
+
+ORCAC_F\_\* bits
+
+.. index:: pair: variable; reserved
+.. _doxid-struct_orca_c_config_1aaade0aeb502b05d48930c8b86182734b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	uint64_t reserved[8]
+
+must be zero
+

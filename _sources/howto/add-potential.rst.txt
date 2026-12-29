@@ -1,5 +1,3 @@
-.. Written by meerkat from add-potential.org
-
 
 
 Add a potential to the Rust core

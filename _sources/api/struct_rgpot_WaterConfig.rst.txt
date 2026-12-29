@@ -7,7 +7,7 @@ struct rgpot::WaterConfig
 .. toctree::
 	:hidden:
 
-Cutoff and switching width shared by the flexible water kernels. The defaults are the values the eOn wrappers pass. The constructors throw std::invalid_argument unless the cutoff is finite and above zero and the width is between zero and the cutoff.
+Cutoff and switching width shared by the flexible water kernels. The defaults are the values the eOn wrappers pass.
 
 
 .. ref-code-block:: cpp

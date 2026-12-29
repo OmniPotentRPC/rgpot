@@ -1,13 +1,11 @@
-.. Written by meerkat from changelog.org
-
 =========
 Changelog
 =========
 
-    :Author: `Rohit Goswami <https://rgoswami.me>`__
+    :Author: `Rohit Goswami <https://rgoswami.me>`_
 
 Canonical user-facing changelog is the repo-root
-`CHANGELOG.md <https://github.com/OmniPotentRPC/rgpot/blob/main/CHANGELOG.md>`__
+`CHANGELOG.md <https://github.com/OmniPotentRPC/rgpot/blob/main/CHANGELOG.md>`_
 (Keep a Changelog, maintained by towncrier + ``cog bump`` hooks).
 This org file is a Sphinx/docs entry point only and must not diverge as a second
 source of truth.

@@ -1,5 +1,3 @@
-.. Written by meerkat from uma-export.org
-
 
 
 Export a UMA model with dynamic shapes

@@ -110,7 +110,7 @@ Truncation distance in the coordinate unit. 0 keeps every pair. 40 matches the o
 
 	bool periodic = false
 
-Every periodic image within the cutoff. Needs a cell and a positive cutoff. Cluster references leave this false.
+Minimum image convention. Cluster references leave this false.
 
 .. index:: pair: variable; stress
 .. _doxid-structrgpot_1_1_sutton_chen_config_1adb64eb00472f3d4967c998a209e11cf5:

@@ -32,7 +32,7 @@ Detailed Documentation
 
 Linked s-dftd3 pot (NEEDED libs-dftd3).
 
-``:ref:`atm <doxid-structrgpot_1_1_d3_config_1aeee24bf9a424a4d339f64a9dce9365c5>``` is the Axilrod-Teller-Muto E(3) three-body term. The literature D3-ATM default is on; the flag is an explicit constructor field so tests can pin both states. ``functional`` is the s-dftd3 method key for C6 parameters (for example ``"pbe"``).
+``atm`` is the Axilrod-Teller-Muto E(3) three-body term. The literature D3-ATM default is on; the flag is an explicit constructor field so tests can pin both states. ``functional`` is the s-dftd3 method key for C6 parameters (for example ``"pbe"``).
 
 Fields
 ------

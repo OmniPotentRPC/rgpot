@@ -159,7 +159,7 @@ Stored Verlet list or a streaming cell walk.
 
 	bool listReused() const
 
-True when the last force call kept the Verlet list. A periodic cell with a face spacing of at most twice the cutoff is summed over its images without a list.
+True when the last force call kept the Verlet list.
 
 .. index:: pair: function; setPairTermLimit
 .. _doxid-classrgpot_1_1_sutton_chen_pot_1a40fac4a3cc3d2a5e7991296b539371d4:

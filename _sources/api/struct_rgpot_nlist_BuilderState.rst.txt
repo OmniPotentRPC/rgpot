@@ -22,8 +22,6 @@ struct rgpot::nlist::BuilderState
 		std::vector<double> :target:`ref_frac<doxid-structrgpot_1_1nlist_1_1_builder_state_1a2b27c61606019ebae327371b60549a9c>`;
 		std::vector<std::int32_t> :target:`wrap<doxid-structrgpot_1_1nlist_1_1_builder_state_1a49b26451674b73c74cd3057410409609>`;
 		double :target:`box<doxid-structrgpot_1_1nlist_1_1_builder_state_1a92921598a2d8c3bb9c030e33ba436df3>`[9] {};
-		double :target:`given<doxid-structrgpot_1_1nlist_1_1_builder_state_1a91ec3e71b6bfb19a1fe2113f9c7f0081>`[9] {};
-		std::array<std::int64_t, 9> :target:`change<doxid-structrgpot_1_1nlist_1_1_builder_state_1aed22fdd6bb0cce36c5f87b9e691103a5>` = :ref:`ReducedCell<doxid-structrgpot_1_1nlist_1_1_reduced_cell>`{}.change;
 		:ref:`Query<doxid-structrgpot_1_1nlist_1_1_query>` :target:`query<doxid-structrgpot_1_1nlist_1_1_builder_state_1a84ae89f41ff108b2f1eab9edcd77b710>` {};
 		int :target:`span<doxid-structrgpot_1_1nlist_1_1_builder_state_1a08584e90c9536c480bede627cf922db8>`[3] {};
 		std::size_t :target:`n<doxid-structrgpot_1_1nlist_1_1_builder_state_1abd1aa1e30495c6849398c4482ab6a8bf>` = 0;
@@ -35,8 +33,7 @@ struct rgpot::nlist::BuilderState
 
 		// methods
 	
-		bool :target:`to_given<doxid-structrgpot_1_1nlist_1_1_builder_state_1ab870d542d65f6691a3551905add54ad9>`(const :ref:`Frame<doxid-structrgpot_1_1nlist_1_1_frame>`& frame, std::vector<std::int32_t>& w) const;
-		bool :target:`rewrap<doxid-structrgpot_1_1nlist_1_1_builder_state_1a0482b9dac932f22868f5d092c5ce0bdb>`(const :ref:`Frame<doxid-structrgpot_1_1nlist_1_1_frame>`& frame, const std::vector<std::int32_t>& now);
-		const double* :target:`nearest<doxid-structrgpot_1_1nlist_1_1_builder_state_1ab1ea5d81001fb629530ef9726117eb2e>`(const :ref:`Frame<doxid-structrgpot_1_1nlist_1_1_frame>`& frame, std::vector<std::int32_t>& basis, std::vector<double>& moved) const;
+		bool :target:`rewrap<doxid-structrgpot_1_1nlist_1_1_builder_state_1aa192cd9dfe7a1b8051c0fc19f9540f33>`(const std::vector<std::int32_t>& now);
+		const double* :target:`nearest<doxid-structrgpot_1_1nlist_1_1_builder_state_1a45bcdcbe3b5ee7336e06f46ec774de90>`(const :ref:`Frame<doxid-structrgpot_1_1nlist_1_1_frame>`& frame, const double* box9, std::vector<std::int32_t>& basis, std::vector<double>& moved) const;
 		void :target:`update<doxid-structrgpot_1_1nlist_1_1_builder_state_1a655fc8a1d6ca9acf29320174286d62b1>`(const double* positions, std::size_t natoms, const double* box9, const :ref:`Query<doxid-structrgpot_1_1nlist_1_1_query>`& q);
 	};

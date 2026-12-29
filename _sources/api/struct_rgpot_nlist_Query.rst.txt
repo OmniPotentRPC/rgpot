@@ -7,7 +7,7 @@ struct rgpot::nlist::Query
 .. toctree::
 	:hidden:
 
-One neighbour query. ``:ref:`build <doxid-namespacergpot_1_1nlist_1a3641a03aa5c89a7f06e3f4a10f875e3f>``` and ``:ref:`Builder <doxid-classrgpot_1_1nlist_1_1_builder>``` store the pairs. ``:ref:`Walk <doxid-classrgpot_1_1nlist_1_1_walk>``` streams them. There is no mode flag that can store nothing.
+One neighbour query. ``build`` and ``:ref:`Builder <doxid-classrgpot_1_1nlist_1_1_builder>``` store the pairs. ``:ref:`Walk <doxid-classrgpot_1_1nlist_1_1_walk>``` streams them. There is no mode flag that can store nothing.
 
 
 .. ref-code-block:: cpp

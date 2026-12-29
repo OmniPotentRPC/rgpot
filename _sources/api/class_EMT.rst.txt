@@ -20,6 +20,18 @@ The Effective Medium Theory (:ref:`EMT <doxid-class_e_m_t>`) potential. :ref:`Mo
 	
 	class EMT: public :ref:`AsapPotential<doxid-class_asap_potential>` {
 	public:
+		// fields
+	
+		int :target:`ids<doxid-class_e_m_t_1a4c48e02c242fc9053e4cfff675d5495e>`;
+		int :target:`nblist<doxid-class_e_m_t_1aab3aa1f98d747ec7249f26b0c9d6f127>`;
+		int :target:`sigma1<doxid-class_e_m_t_1a43a92317e0f41f35c5922ff097998a29>`;
+		int :target:`sigma2<doxid-class_e_m_t_1a22bff169dcaafd11e445fe790637eaeb>`;
+		int :target:`beforeforces<doxid-class_e_m_t_1aca2239df41379a2943d6b67a2062fc72>`;
+		int :target:`energies<doxid-class_e_m_t_1a3dc602b95e1118813eeb782b7763f587>`;
+		int :target:`forces<doxid-class_e_m_t_1a5b057973233292a4be5ff82441943a28>`;
+		int :target:`stresses<doxid-class_e_m_t_1a1cf20d970112f19d9d9bc546a7fb4925>`;
+		int :target:`fullstresses<doxid-class_e_m_t_1a20c75707d41618d357c839f9348605f5>`;
+
 		// construction
 	
 		:ref:`EMT<doxid-class_e_m_t_1a867725590570ce05a20e470ef0048edd>`(:ref:`EMTParameterProvider<doxid-class_e_m_t_parameter_provider>`* prov = 0);

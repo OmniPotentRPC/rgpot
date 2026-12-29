@@ -125,7 +125,7 @@ Stored neighbour indices after the last build.
 
 	bool listReused() const
 
-True when the last force call kept the Verlet list. A cell with an edge of at most twice the cutoff, or with a tilted vector, is summed over its images without a list.
+True when the last force call reused the Verlet list.
 
 .. index:: pair: function; streamPartners
 .. _doxid-classrgpot_1_1_e_a_m_pot_1a508c91d24c7a3ae0a61217250d55a049:

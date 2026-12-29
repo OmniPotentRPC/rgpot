@@ -72,7 +72,7 @@ Evaluate CuH2 forces and energy in a per-caller workspace.
 
 	integer(c_int) function, public rgpot_cuh2_force_strain_ws(type(c_ptr), value handle, integer(c_int), intent(in), value natoms, real(c_double), dimension(3, natoms), intent(in) positions, integer(c_int), dimension(natoms), intent(in) atomic_numbers, real(c_double), dimension(3, 3), intent(in) cell, real(c_double), dimension(3, natoms), intent(out) forces, real(c_double), intent(out) energy, real(c_double), dimension(6), intent(out), optional strain)
 
-Same as ``:ref:`rgpot_cuh2_force_ws <doxid-namespacergpot__cuh2__capi_1a713059faa85dc363ed248bcf0734476b>```, plus ``strain``.
+Same as ``rgpot_cuh2_force_ws``, plus ``strain``.
 
 ``strain`` is six doubles, dE/dε in eV, in the order of :ref:`stress.hpp <doxid-stress_8hpp_source>`. A NULL ``strain`` skips the virial. The seven-argument entry is unchanged, so an old caller does not pass a pointer.
 
@@ -86,7 +86,7 @@ Same as ``:ref:`rgpot_cuh2_force_ws <doxid-namespacergpot__cuh2__capi_1a713059fa
 
 Hessian-vector product of the CuH2 energy in a per-caller workspace.
 
-Takes the arguments of ``:ref:`rgpot_cuh2_force_ws <doxid-namespacergpot__cuh2__capi_1a713059faa85dc363ed248bcf0734476b>``` with ``direction`` and ``product``, ``3 * natoms`` doubles each, in place of the forces and energy. Returns zero on success, non-zero on failure with the message available through ``rgpot_fortran_workspace_error``; a NULL handle returns -1.
+Takes the arguments of ``rgpot_cuh2_force_ws`` with ``direction`` and ``product``, ``3 * natoms`` doubles each, in place of the forces and energy. Returns zero on success, non-zero on failure with the message available through ``rgpot_fortran_workspace_error``; a NULL handle returns -1.
 
 .. index:: pair: function; rgpot_cuh2_ensure_params
 .. _doxid-namespacergpot__cuh2__capi_1a9e9798f4fab0b2ec897e9d2a4a58420d:

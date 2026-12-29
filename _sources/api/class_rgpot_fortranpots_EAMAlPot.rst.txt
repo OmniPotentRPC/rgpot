@@ -10,7 +10,7 @@ class rgpot::fortranpots::EAMAlPot
 Overview
 ~~~~~~~~
 
-Embedded-atom aluminium (PotType::EAMAl), atomic number 13. :ref:`More...<details-classrgpot_1_1fortranpots_1_1_e_a_m_al_pot>`
+Embedded-atom aluminium (PotType::EAMAl). :ref:`More...<details-classrgpot_1_1fortranpots_1_1_e_a_m_al_pot>`
 
 
 .. ref-code-block:: cpp
@@ -28,14 +28,13 @@ Embedded-atom aluminium (PotType::EAMAl), atomic number 13. :ref:`More...<detail
 	
 		void :target:`forceImpl<doxid-classrgpot_1_1fortranpots_1_1_e_a_m_al_pot_1a94f71c4e40f15f59adc4f1d3a96406a1>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1fortranpots_1_1_e_a_m_al_pot_1a33693c0014f1a0164b115e5f3537cd32>`() const;
-		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1fortranpots_1_1_e_a_m_al_pot_1ae6e1aa92464b2788290d0061dfd6a35a>`() const;
 	};
 .. _details-classrgpot_1_1fortranpots_1_1_e_a_m_al_pot:
 
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Embedded-atom aluminium (PotType::EAMAl), atomic number 13. When :ref:`ForceInput::compute_stress <doxid-structrgpot_1_1_force_input_1ac9f939ca4e54b0ce8e5f62dd2e75dbac>` is set, the call publishes the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of :ref:`stress.hpp <doxid-stress_8hpp_source>`. A force-only call skips the virial and leaves has_stress at 0.
+Embedded-atom aluminium (PotType::EAMAl). When :ref:`ForceInput::compute_stress <doxid-structrgpot_1_1_force_input_1ac9f939ca4e54b0ce8e5f62dd2e75dbac>` is set, the call publishes the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of :ref:`stress.hpp <doxid-stress_8hpp_source>`. A force-only call skips the virial and leaves has_stress at 0.
 
 Methods
 -------
@@ -51,14 +50,4 @@ Methods
 Concurrency and evaluation capabilities of this potential.
 
 Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
-
-.. index:: pair: function; paramsKey
-.. _doxid-classrgpot_1_1fortranpots_1_1_e_a_m_al_pot_1ae6e1aa92464b2788290d0061dfd6a35a:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	virtual uint64_t paramsKey() const
-
-Version of the numerics. The result cache keys on it.
 

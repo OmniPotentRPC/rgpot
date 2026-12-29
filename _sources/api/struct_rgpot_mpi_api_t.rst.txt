@@ -19,12 +19,12 @@ struct rgpot_mpi_api_t
 	
 		uint32_t :target:`abi_version<doxid-structrgpot__mpi__api__t_1ae1024f0ee8adc99d1990d856d8631faf>`;
 		uint32_t :target:`struct_size<doxid-structrgpot__mpi__api__t_1aa906a7e556356736ca54182140d85938>`;
-		void(*) :target:`bind<doxid-structrgpot__mpi__api__t_1a6bd812bc3130d9990b111d2776092400>`(int ranks_per_calculator, rgpot_mpi_group_t *out);
-		int(*) :target:`comm<doxid-structrgpot__mpi__api__t_1a350057b297ae6c2aa7ffe6447a2f92fb>`(void *comm_out, size_t comm_bytes);
-		int(*) :target:`initialized<doxid-structrgpot__mpi__api__t_1ac5c5a17ce702b1771d8f9e202437bb4c>`(void);
-		int(*) :target:`share<doxid-structrgpot__mpi__api__t_1a31a8eccfb179952b64889a71a52c6a3c>`(int owner, void *data, size_t bytes);
-		void(*) :target:`finalize_at_exit<doxid-structrgpot__mpi__api__t_1a7f26b68a0df5b1c8725dcff48a54390e>`(int(*abort_requested)(void));
-		int(*) :target:`agree<doxid-structrgpot__mpi__api__t_1a32c9b67b69aab299d39c94c14d0bcdba>`(unsigned char *flags, size_t n);
-		void(*) :target:`publish_error<doxid-structrgpot__mpi__api__t_1ac2d097fd83fed314f3c7b8a6d7d58434>`(const char *message, size_t len);
-		int(*) :target:`adopt<doxid-structrgpot__mpi__api__t_1a474a6e4d52fa57677b92f9091351f95b>`(int(*callback)(const void *, size_t, int));
+		void(* :target:`bind<doxid-structrgpot__mpi__api__t_1a486f00d47957bc0aba32c3f9048b3605>`)(int ranks_per_calculator, rgpot_mpi_group_t *out);
+		int(* :target:`comm<doxid-structrgpot__mpi__api__t_1a858955a6c5fb3e63b235afb816d60846>`)(void *comm_out, size_t comm_bytes);
+		int(* :target:`initialized<doxid-structrgpot__mpi__api__t_1a6ab0b590ee08ccfde02fa3bed14ef96b>`)(void);
+		int(* :target:`share<doxid-structrgpot__mpi__api__t_1af65efedcb0a0f0560f2360860576bbe4>`)(int owner, void *data, size_t bytes);
+		void(* :target:`finalize_at_exit<doxid-structrgpot__mpi__api__t_1a2a13430498c2c15fd0e84a665fb035d9>`)(int(*abort_requested)(void));
+		int(* :target:`agree<doxid-structrgpot__mpi__api__t_1ac99790a7f536d163d57cf0289d1de3b4>`)(unsigned char *flags, size_t n);
+		void(* :target:`publish_error<doxid-structrgpot__mpi__api__t_1ab5763010b49f5a447357c8fc36158728>`)(const char *message, size_t len);
+		int(* :target:`adopt<doxid-structrgpot__mpi__api__t_1a49a07f5ee8b1c48faa402bf2ab67877a>`)(int(*callback)(const void *, size_t, int));
 	};

@@ -33,7 +33,7 @@ Overview
 
 		// methods
 	
-		:ref:`EnginePot<doxid-classrgpot_1_1_engine_pot_1a3a1c9f319ae41d6a613739e83cbe738c>`& :target:`operator=<doxid-classrgpot_1_1_engine_pot_1add101aa9828d43db591765af5787483c>`(const :ref:`EnginePot<doxid-classrgpot_1_1_engine_pot_1a3a1c9f319ae41d6a613739e83cbe738c>`&);
+		EnginePot& :target:`operator=<doxid-classrgpot_1_1_engine_pot_1add101aa9828d43db591765af5787483c>`(const EnginePot&);
 		void :target:`forceImpl<doxid-classrgpot_1_1_engine_pot_1a993e2ab14d9248a1413d534a11b9daed>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_engine_pot_1a043c92f7ef56e2c4f68bfa9f961de89c>`() const;
 		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_engine_pot_1a33f87ffff1db4d7f56e39ff08da475a0>`() const;

@@ -1,5 +1,3 @@
-.. Written by meerkat from gromacs_dropin.org
-
 
 
 GROMACS QM/MM drop-in reference
@@ -24,7 +22,7 @@ The ``&RGPOT`` keys are:
     +---------------------------+---------------------------------------------------------+
     | Key                       | Value                                                   |
     +===========================+=========================================================+
-    | ``POTENTIAL`` Name        | a name from :doc:\`potential\_names\`                   |
+    | ``POTENTIAL`` Name        | a name from :doc:\`potential\ :sub:`names`\\`           |
     +---------------------------+---------------------------------------------------------+
     | ``OPTIONS`` key value ... | its options in Angstrom and eV; may repeat              |
     +---------------------------+---------------------------------------------------------+
@@ -297,7 +295,7 @@ Units
     none.
 
 Outputs
-    ``*new_force_env``, a new handle.
+    ``\*new_force_env``, a new handle.
     The ``&RGPOT`` section selects the potential or engine, which is opened here,
     and the PDB file the input names gives the atoms.
     The log file gets the library version, the backend, the atom counts, the
@@ -411,7 +409,7 @@ Units
     none.
 
 Outputs
-    ``*natom``, the number of atoms in the PDB file, QM and MM.
+    ``\*natom``, the number of atoms in the PDB file, QM and MM.
 
 Errors
     an unknown handle.
@@ -470,7 +468,7 @@ Units
     Hartree.
 
 Outputs
-    ``*e_pot``, the energy of the last evaluation.
+    ``\*e_pot``, the energy of the last evaluation.
 
 Errors
     an unknown handle, or a call before the first evaluation.

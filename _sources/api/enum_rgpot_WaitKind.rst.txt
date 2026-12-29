@@ -1,0 +1,18 @@
+.. index:: pair: enum; WaitKind
+.. _doxid-namespacergpot_1_1_0d117006220354111135317006001266146351236321010327_1a8b6442174391a7c567dd2427b01f4f7d:
+
+enum rgpot::WaitKind
+====================
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	enum WaitKind {
+	    :target:`Done<doxid-namespacergpot_1_1_0d117006220354111135317006001266146351236321010327_1a8b6442174391a7c567dd2427b01f4f7daf92965e2c8a7afb3c1b9a5c09a263636>`,
+	    :target:`Timeout<doxid-namespacergpot_1_1_0d117006220354111135317006001266146351236321010327_1a8b6442174391a7c567dd2427b01f4f7dac85a251cc457840f1e032f1b733e9398>`,
+	    :target:`Failed<doxid-namespacergpot_1_1_0d117006220354111135317006001266146351236321010327_1a8b6442174391a7c567dd2427b01f4f7dad7c8c85bf79bbe1b7188497c32c3b0ca>`,
+	};
+

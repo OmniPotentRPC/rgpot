@@ -1,5 +1,3 @@
-.. Written by meerkat from mpi.org
-
 
 
 MPI
@@ -63,8 +61,8 @@ How ``CPMDPot`` and ``CP2KPot`` run a force call across the ranks of a calculato
 how the result cache agrees on hits, and how CP2K takes its communicator are
 explained in :doc:`Calculator groups over MPI <../explanation/mpi>`.
 
-C ABI of librgpot\_mpi
-~~~~~~~~~~~~~~~~~~~~~~
+C ABI of librgpot\ :sub:`mpi`\
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 ``CppCore/rgpot/CalculatorGroupMpi.cc`` implements the table.
 The library keeps one calculator split per process.
@@ -106,7 +104,7 @@ Outputs
     ``struct_size`` is ``sizeof(rgpot_mpi_api_t)`` of the library.
     ``bind(ranks_per_calculator, out)`` is collective on ``MPI_COMM_WORLD``, calls
     ``MPI_Init`` when MPI is not up, splits the world into calculators of ``ranks_per_calculator``
-    ranks (<= 0 means one calculator) and writes the group into ``*out`` when ``out``
+    ranks (<= 0 means one calculator) and writes the group into ``\*out`` when ``out``
     is not null.
     ``comm(comm_out, comm_bytes)`` copies the calculator's
     ``MPI_Comm`` into ``comm_out`` and returns 1 when
@@ -188,7 +186,7 @@ Outputs
 Errors
     none; the call cannot fail.
     ``loadCalculatorMpi`` rejects a library without the symbol ("lacks
-    rgpot\_mpi\_api\_v1") or a table with another ``abi_version`` or a smaller
+    rgpot\ :sub:`mpi`\ \ :sub:`api`\ \ :sub:`v1`\") or a table with another ``abi_version`` or a smaller
     ``struct_size`` ("has an incompatible rgpot MPI ABI"), and
     ``calculatorMpiLoadError`` returns that reason.
 

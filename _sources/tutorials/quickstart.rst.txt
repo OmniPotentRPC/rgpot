@@ -1,5 +1,3 @@
-.. Written by meerkat from quickstart.org
-
 
 
 Quickstart
@@ -13,7 +11,7 @@ clients.
 What you will need
 ~~~~~~~~~~~~~~~~~~
 
-- `pixi <https://pixi.sh>`__ (manages the full toolchain)
+- `pixi <https://pixi.sh>`_ (manages the full toolchain)
 
 Clone and build
 ~~~~~~~~~~~~~~~

@@ -10,9 +10,12 @@ template class forcefields::ZhuPhilpott
 Overview
 ~~~~~~~~
 
-Forcefield for water and platinum interactions. This forcefield is the A2 water-platinum potential invented by :ref:`Zhuand Philpott <doxid-classforcefields_1_1_zhu_philpott_1zhu1994>`. It includes the SPC/E+CCL potential for interaction between the molecules of water. The SPC/E is a potential for constrained water. This implementation includes restraints so it may be used without constraint (see class :ref:`SpceCcl <doxid-classforcefields_1_1_spce_ccl>`).
-
-The potential uses Kong's rules to combine the Lennard-Jones parameters of platinum with oxygen and hydrogen. A :ref:`review of combination rules <doxid-classforcefields_1_1_zhu_philpott_1combinationReview>` including Kong's rule can be find on the web.
+Forcefield for water and platinum interactions. This forcefield is the A2 water-platinum potential invented by :ref:`Zhu <doxid-classforcefields_1_1_zhu_philpott_1zhu1994>` and Philpott". It includes the SPC/E+CCL potential for interaction between the
+molecules of water. The SPC/E is a potential for constrained water. This
+implementation includes restraints so it may be used without constraint (see
+class SpceCcl).\n The potential uses Kong's rules to combine the Lennard-Jones
+parameters of platinum with oxygen and hydrogen. A @ref combinationReview
+"review of combination rules" including Kong's rule can be find on the web.
 
 The system of unit used by the class is (eV, Angstrom, fs, e). :ref:`More...<details-classforcefields_1_1_zhu_philpott>`
 
@@ -36,10 +39,14 @@ The system of unit used by the class is (eV, Angstrom, fs, e). :ref:`More...<det
 		// methods
 	
 		void :target:`operator=<doxid-classforcefields_1_1_zhu_philpott_1a6b0a83cda9d3e6d3364a48d8f3c75a9e>`(ZhuPhilpott const& zhuPhilpott);
-		void :ref:`computeHH_O_Pt_<doxid-classforcefields_1_1_zhu_philpott_1aebe8800ec30324eeaf5e97f364bf4670>`(const int nWater, const int nPt, const double r[], double f[], double& energy, const :ref:`Cell<doxid-namespaceforcefields_1afc6c95fb58d9fc8d08acbb709e00b077>`& cell, bool const fixed[] = nullptr);
-		void :ref:`computeHH_O_<doxid-classforcefields_1_1_zhu_philpott_1afb1b6d8d790861f1a61b407263cd6aa0>`(const int nWater, const double r[], double f[], double& energy, const :ref:`Cell<doxid-namespaceforcefields_1afc6c95fb58d9fc8d08acbb709e00b077>`& cell, bool const fixed[] = nullptr);
+		void :ref:`computeHH_O_Pt_<doxid-classforcefields_1_1_zhu_philpott_1a803dcfb887567aee516fceb7ddaf80b9>`(const int nWater, const int nPt, const double r[], double f[], double& energy, double const b[], bool const fixed[]);
+		void :ref:`computeHH_O_<doxid-classforcefields_1_1_zhu_philpott_1a5ee9ab5ae2fb66b43eac8d3a5eaf7424>`(const int nWater, const double r[], double f[], double& energy, double const b[], bool const fixed[]);
 		int :ref:`nPlatinum<doxid-classforcefields_1_1_zhu_philpott_1ae50d5d63065340f1dfb61295745a827e>`() const;
 		void :ref:`setPlatinum<doxid-classforcefields_1_1_zhu_philpott_1a85061840564b45f49c5928752f6d2013>`(int nPlatinum, double const positions[]);
+	
+		template <int H, int O, int H3, int O3>
+		void :target:`computeTemplate<doxid-classforcefields_1_1_zhu_philpott_1aecff987bbb62f8a54575aa087c42bb41>`(const int nWater, const double(*) rh1[H3], const double(*) rh2[H3], const double(*) ro[O3], double(*) fh1[H3], double(*) fh2[H3], double(*) fo[O3], const int nPt, const double rPt[][3], double fPt[][3], double& energy, double const b[], bool const(*) xh1[H], bool const(*) xh2[H], bool const(*) xo[O], bool const xPt[]);
+	
 		static char const* :ref:`getName<doxid-classforcefields_1_1_zhu_philpott_1a37f84839a970a6aafb8391895e792753>`();
 	};
 
@@ -85,7 +92,8 @@ Inherited Members
 		void :ref:`computeHH_O_<doxid-classforcefields_1_1_ccl_1afaddf7e6574e1f5f4aa78d919e6ce9fc>`(const int nAtoms, const double R[], double F[], double& U, const double b[]);
 		void :ref:`computeHH_O_<doxid-classforcefields_1_1_ccl_1a8c5e0067700e1cebea0bc05fa776a210>`(const int nAtoms, const double R[], double F[], double& U, const double b[], const bool fixed[]);
 		char const* :ref:`getName<doxid-classforcefields_1_1_ccl_1a742cf4634c13311e07238d08bce6bce9>`() const;
-		void :ref:`computeHH_O_<doxid-classforcefields_1_1_spce_ccl_1a2419361ff0420cd79fe5003e101bf5dd>`(const int nAtoms, const double R[], double F[], double& U, const :ref:`Cell<doxid-namespaceforcefields_1afc6c95fb58d9fc8d08acbb709e00b077>`& cell, const bool fixed[] = nullptr);
+		void :ref:`computeHH_O_<doxid-classforcefields_1_1_spce_ccl_1a8941045e104c1ad45d5e3bfb8dd3ce9a>`(const int nAtoms, const double R[], double F[], double& U, const double b[]);
+		void :ref:`computeHH_O_<doxid-classforcefields_1_1_spce_ccl_1ae380cc22053e2a6234d3a5785aa3769c>`(const int nAtoms, const double R[], double F[], double& U, const double b[], const bool fixed[]);
 		char const* :ref:`getName<doxid-classforcefields_1_1_spce_ccl_1a0138ffb90405dd123fced6e77cd1d827>`() const;
 
 .. _details-classforcefields_1_1_zhu_philpott:
@@ -93,9 +101,12 @@ Inherited Members
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Forcefield for water and platinum interactions. This forcefield is the A2 water-platinum potential invented by :ref:`Zhuand Philpott <doxid-classforcefields_1_1_zhu_philpott_1zhu1994>`. It includes the SPC/E+CCL potential for interaction between the molecules of water. The SPC/E is a potential for constrained water. This implementation includes restraints so it may be used without constraint (see class :ref:`SpceCcl <doxid-classforcefields_1_1_spce_ccl>`).
-
-The potential uses Kong's rules to combine the Lennard-Jones parameters of platinum with oxygen and hydrogen. A :ref:`review of combination rules <doxid-classforcefields_1_1_zhu_philpott_1combinationReview>` including Kong's rule can be find on the web.
+Forcefield for water and platinum interactions. This forcefield is the A2 water-platinum potential invented by :ref:`Zhu <doxid-classforcefields_1_1_zhu_philpott_1zhu1994>` and Philpott". It includes the SPC/E+CCL potential for interaction between the
+molecules of water. The SPC/E is a potential for constrained water. This
+implementation includes restraints so it may be used without constraint (see
+class SpceCcl).\n The potential uses Kong's rules to combine the Lennard-Jones
+parameters of platinum with oxygen and hydrogen. A @ref combinationReview
+"review of combination rules" including Kong's rule can be find on the web.
 
 The system of unit used by the class is (eV, Angstrom, fs, e).
 
@@ -116,12 +127,12 @@ Methods
 -------
 
 .. index:: pair: function; computeHH_O_Pt_
-.. _doxid-classforcefields_1_1_zhu_philpott_1aebe8800ec30324eeaf5e97f364bf4670:
+.. _doxid-classforcefields_1_1_zhu_philpott_1a803dcfb887567aee516fceb7ddaf80b9:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void computeHH_O_Pt_(const int nWater, const int nPt, const double r[], double f[], double& energy, const :ref:`Cell<doxid-namespaceforcefields_1afc6c95fb58d9fc8d08acbb709e00b077>`& cell, bool const fixed[] = nullptr)
+	void computeHH_O_Pt_(const int nWater, const int nPt, const double r[], double f[], double& energy, double const b[], bool const fixed[])
 
 Compute water-platinum forcefield.
 
@@ -162,32 +173,22 @@ Compute water-platinum forcefield.
 		- Potential energy.
 
 	*
-		- cell
+		- b
 
-		- :ref:`Cell <doxid-namespaceforcefields_1afc6c95fb58d9fc8d08acbb709e00b077>` vectors.
+		- Periodic boundaries. Length: 3
 
 	*
 		- fixed
 
-		- True for fixed atoms, false otherwise. The order of the atoms is all hydrogens (hydrogens belonging to the same molecule are next to each others), all oxygen, all platinum. The length of arrays *r* and *f* is :math:`3\times(3 \times nWater+nPt)`. The length of array *fixed* is :math:`3 \times nWater+nPt`. When *fixed* is provided the interaction of two different molecules whose atoms are all fixed is left out. The parameter is optional.
-
-	*
-		- std::invalid_argument
-
-		- for a singular cell, for a cell that the mirror does not map onto itself and for a coordinate that is not finite.
-
-	*
-		- std::domain_error
-
-		- when two atoms coincide, and when an oxygen lies in the mirror plane.
+		- True for fixed atoms, false otherwise. The order of the atoms is all hydrogens (hydrogens belonging to the same molecule are next to each others), all oxygen, all platinum. The length of arrays *r* and *f* is :math:`3\times(3 \times nWater+nPt)`. The length of array *fixed* is :math:`3 \times nWater+nPt`. When *fixed* is provided the interaction between two fixed atoms may be skipped to speed up the calculation. The parameter is optional.
 
 .. index:: pair: function; computeHH_O_
-.. _doxid-classforcefields_1_1_zhu_philpott_1afb1b6d8d790861f1a61b407263cd6aa0:
+.. _doxid-classforcefields_1_1_zhu_philpott_1a5ee9ab5ae2fb66b43eac8d3a5eaf7424:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void computeHH_O_(const int nWater, const double r[], double f[], double& energy, const :ref:`Cell<doxid-namespaceforcefields_1afc6c95fb58d9fc8d08acbb709e00b077>`& cell, bool const fixed[] = nullptr)
+	void computeHH_O_(const int nWater, const double r[], double f[], double& energy, double const b[], bool const fixed[])
 
 Compute water-platinum interactions, call with water's positions only. This function is called with the coordinates of the atoms of water only. The positions of the platinum atoms must have been previously provided through function :ref:`setPlatinum() <doxid-classforcefields_1_1_zhu_philpott_1a85061840564b45f49c5928752f6d2013>`.
 
@@ -223,9 +224,9 @@ Compute water-platinum interactions, call with water's positions only. This func
 		- Potential energy.
 
 	*
-		- cell
+		- b
 
-		- :ref:`Cell <doxid-namespaceforcefields_1afc6c95fb58d9fc8d08acbb709e00b077>` vectors.
+		- Periodic boundaries. Length: 3
 
 	*
 		- fixed
@@ -236,7 +237,7 @@ Compute water-platinum interactions, call with water's positions only. This func
 
 .. rubric:: See also:
 
-:ref:`setPlatinum() <doxid-classforcefields_1_1_zhu_philpott_1a85061840564b45f49c5928752f6d2013>` and :ref:`computeHH_O_Pt\_() <doxid-classforcefields_1_1_zhu_philpott_1aebe8800ec30324eeaf5e97f364bf4670>`.
+:ref:`setPlatinum() <doxid-classforcefields_1_1_zhu_philpott_1a85061840564b45f49c5928752f6d2013>` and :ref:`computeHH_O_Pt\_() <doxid-classforcefields_1_1_zhu_philpott_1a803dcfb887567aee516fceb7ddaf80b9>`.
 
 .. index:: pair: function; nPlatinum
 .. _doxid-classforcefields_1_1_zhu_philpott_1ae50d5d63065340f1dfb61295745a827e:
@@ -262,7 +263,7 @@ Number of platinum atoms.
 
 	void setPlatinum(int nPlatinum, double const positions[])
 
-Initialises the positions of the atoms of platinum. Use before calling :ref:`computeHH_O\_() <doxid-classforcefields_1_1_zhu_philpott_1afb1b6d8d790861f1a61b407263cd6aa0>`.
+Initialises the positions of the atoms of platinum. Use before calling :ref:`computeHH_O\_() <doxid-classforcefields_1_1_zhu_philpott_1a5ee9ab5ae2fb66b43eac8d3a5eaf7424>`.
 
 .. index:: pair: function; getName
 .. _doxid-classforcefields_1_1_zhu_philpott_1a37f84839a970a6aafb8391895e792753:

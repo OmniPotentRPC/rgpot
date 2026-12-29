@@ -1,5 +1,3 @@
-.. Written by meerkat from potentials-silicon.org
-
 
 
 Silicon potentials
@@ -20,10 +18,9 @@ The class contracts are in
 :doc:`C++ potentials <../reference/cpp_potentials>`.
 
 Lengths are Angstrom, energies are eV, forces are
-eV/Angstrom and the stress is eV/Angstrom^3.
+eV/Angstrom and the stress is eV/Angstrom\ :sup:`3`\.
 Each potential reads the cell as periodic in every direction.
-``SWSi``, ``SWSi1985``, ``EDIP`` and ``LenoskySi`` take silicon only: an atomic number
-other than 14 is an error.
+``SWSi``, ``SWSi1985``, ``EDIP`` and ``LenoskySi`` ignore the atomic numbers.
 ``TersoffSi`` also accepts carbon.
 ``StillingerWeber`` reads atomic numbers when its table names more than one.
 
@@ -285,7 +282,7 @@ The kernel is ``CppCore/rgpot/StillingerWeber/SWSi.cc``, with ``u = r / kSigma``
 - The cutoff is ``kCut * kSigma`` = 3.77118 Angstrom.
   A pair whose exponent ``1 / (u - kCut)`` is below -700 is dropped.
 
-- Every atomic number has to be 14, silicon.
+- Atomic numbers are not read.
   The force call writes the Cauchy stress.
 
 Parameters
@@ -448,7 +445,7 @@ The neighbour cutoff is the largest pair cutoff.
 A positive ``tol`` is not applied.
 The reduced-gap guard is the one ``StillingerWeberSi`` uses.
 Lengths are Angstrom, energies are eV, forces are
-eV/Angstrom and the stress is eV/Angstrom^3.
+eV/Angstrom and the stress is eV/Angstrom\ :sup:`3`\.
 On the eight-atom cell at 5.431 Angstrom the silicon rows return
 -4.3344783868922141 eV per atom, and the test requires agreement with
 ``StillingerWeberSi`` within 1e-9.
@@ -622,8 +619,11 @@ The energy is ``E = sum_i E_i`` with
   ``tau(Z) = u1 + u2 * (u3 * exp(-u4 * Z) - exp(-2 * u4 * Z))``.
 
 - The cutoff is the larger of ``a`` and ``b``, 3.1213820 Angstrom.
-  Every periodic image inside it is a neighbour of its own, in the three-body
-  term as well.
+  A triplet whose two ends are one atom reached through two periodic images is
+  dropped, so the force is the exact gradient of the reported energy.
+
+- The call throws ``std::runtime_error`` when the smallest perpendicular width of
+  the cell is below the cutoff.
 
 - The force call stores ``has_stress`` 0 and a zero tensor.
   A request is not answered.
@@ -688,7 +688,7 @@ Their table prints ``A`` = 7.9821730 eV, ``B`` = 1.5075463 Angstrom and ``eta`` 
 0.2523244.
 The kernel's ``delta / qo`` is 78.7590539 / 312.1341346 = 0.252324, and its
 ``cap_a * palp`` is 7.98217305 eV.
-The pair term ``cap_a * (cap_b)^rh`` is 13.1088543 eV Angstrom^rh against
+The pair term ``cap_a * (cap_b)^rh`` is 13.1088543 eV Angstrom\ :sup:`rh`\ against
 ``A * B^rho`` = 13.1088539 from the table, a relative difference below 4e-8.
 With ``cap_a * palp`` equal to ``A``, the kernel's pair term is the paper's to the
 digits the paper prints.
@@ -830,7 +830,7 @@ For each atom ``i``:
   ``rho`` and ``f`` end at 3.5 Angstrom with a last knot value of 0.0, and ``phi``
   ends at 4.5 Angstrom with a last knot value of 0.0.
 
-- The force call writes the Cauchy stress in eV/Angstrom^3 when
+- The force call writes the Cauchy stress in eV/Angstrom\ :sup:`3`\ when
   ``ForceInput::compute_stress`` is set, and so does ``forceBatch`` for each system
   that asks.
   A force-only call leaves ``has_stress`` at 0.

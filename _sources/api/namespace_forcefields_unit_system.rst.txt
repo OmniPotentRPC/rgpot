@@ -26,8 +26,8 @@ Physical constants and unit conversion. :ref:`More...<details-namespaceforcefiel
 	const double :target:`Na_avogadro<doxid-namespaceforcefields_1_1unit__system_1a8692cceaf8e86c91e553b641b8b9aed3>` = 6.0221415e23;
 	const double :target:`calory<doxid-namespaceforcefields_1_1unit__system_1a98ca67724c89677e15a059b6cf61abfe>` = 4.1868;
 	const double :target:`e_charge<doxid-namespaceforcefields_1_1unit__system_1a0d4891b5d9da457ec51356b42909d2db>` = 1.60217653e-19;
-	const double :target:`debye<doxid-namespaceforcefields_1_1unit__system_1a3864e22c85db6cb1e98204f13beb18ca>`                 = 3.33564e-30;
-	const double :ref:`one_over_4_pi_epsilon0<doxid-namespaceforcefields_1_1unit__system_1a942fdd56ff6b1014b3d43de2301a0579>`                                 = 8.98755178495272255e+09;
+	const double :target:`debye<doxid-namespaceforcefields_1_1unit__system_1a3864e22c85db6cb1e98204f13beb18ca>` =     3.33564e-30;
+	const double :ref:`one_over_4_pi_epsilon0<doxid-namespaceforcefields_1_1unit__system_1a942fdd56ff6b1014b3d43de2301a0579>` =     8.98755178495272255e+09;
 	const double :ref:`sqrt_one_over_4_pi_epsilon0<doxid-namespaceforcefields_1_1unit__system_1a71889d7c431221d4ca1a11f4a8c12188>` = 9.48026992492973368e+04;
 	const double :target:`pi<doxid-namespaceforcefields_1_1unit__system_1ac2157e4d1ee735b7765dae36b1a0a34b>` = 3.14159265358979312;
 	const double :target:`MOL<doxid-namespaceforcefields_1_1unit__system_1adf6de2be75537af23df50b6b37d34465>` = Na_avogadro;
@@ -75,7 +75,7 @@ Physical constants and unit conversion. :ref:`More...<details-namespaceforcefiel
 	const double :target:`BOHR<doxid-namespaceforcefields_1_1unit__system_1a950f0ef8b8b26b7a8dc03e91bc21cdc7>` = 5.291772108e-11* METRE;
 	const double :target:`HARTREE<doxid-namespaceforcefields_1_1unit__system_1a149bc12b876481da5e843df9471ecfb6>` = 4.35974417e-18* JOULE;
 	const double :target:`ERGS<doxid-namespaceforcefields_1_1unit__system_1ab6418a5317479f897600b95ea21b7b57>` = 1e-7* JOULE;
-	const double :target:`ONE_OVER_4_PI_EPSILON0<doxid-namespaceforcefields_1_1unit__system_1ad1f22d33892a317f21556b75ff5248c9>`                                 = :ref:`one_over_4_pi_epsilon0<doxid-namespaceforcefields_1_1unit__system_1a942fdd56ff6b1014b3d43de2301a0579>`* METRE* JOULE / COULOMB / COULOMB;
+	const double :target:`ONE_OVER_4_PI_EPSILON0<doxid-namespaceforcefields_1_1unit__system_1ad1f22d33892a317f21556b75ff5248c9>` =     :ref:`one_over_4_pi_epsilon0<doxid-namespaceforcefields_1_1unit__system_1a942fdd56ff6b1014b3d43de2301a0579>`* METRE* JOULE / COULOMB / COULOMB;
 
 	} // namespace unit_system
 .. _details-namespaceforcefields_1_1unit__system:
@@ -94,7 +94,7 @@ Global Variables
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	const double one_over_4_pi_epsilon0                                 = 8.98755178495272255e+09
+	const double one_over_4_pi_epsilon0 =     8.98755178495272255e+09
 
 This is the quantity 1/(4\*pi\*epsilon0) in SI units.
 

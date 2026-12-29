@@ -317,13 +317,6 @@
 
       ``rgpot_engine_set_callbacks``.
 
-   .. rust:type:: rgpot_core::engine::SetPeriodicFn
-      :index: 0
-      :vis: pub
-      :layout: [{"type":"keyword","value":"type"},{"type":"space"},{"type":"name","value":"SetPeriodicFn"}]
-
-      ``rgpot_engine_set_periodic``.
-
    .. rust:type:: rgpot_core::engine::TaylorJetFn
       :index: 0
       :vis: pub
@@ -1428,33 +1421,12 @@
             Batched energy and forces after applying an optional transform to each
             engine-owned scratch geometry.
 
-         .. rust:function:: rgpot_core::engine::EnginePotential::force_batch_with_variance
-            :index: -1
-            :vis: pub
-            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force_batch_with_variance"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"atomic_numbers"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"i32","target":"i32"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"positions"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"boxes"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"transform"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"dyn"},{"type":"space"},{"type":"link","value":"CoordinateTransform","target":"CoordinateTransform"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"EnginePrediction","target":"EnginePrediction"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
-
-            ``Self::force_batch_with_transform`` with the engine's uncertainty
-            estimate of each system, under the rules of
-            ``Self::force_with_variance``.
-
          .. rust:function:: rgpot_core::engine::EnginePotential::force_with_transform
             :index: -1
             :vis: pub
             :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force_with_transform"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"request"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"EngineRequest","target":"EngineRequest"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"transform"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"dyn"},{"type":"space"},{"type":"link","value":"CoordinateTransform","target":"CoordinateTransform"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"EngineEvaluation","target":"EngineEvaluation"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
 
             Energy and forces of one geometry after an optional host transform.
-
-         .. rust:function:: rgpot_core::engine::EnginePotential::force_with_variance
-            :index: -1
-            :vis: pub
-            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force_with_variance"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"request"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"EngineRequest","target":"EngineRequest"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"transform"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"dyn"},{"type":"space"},{"type":"link","value":"CoordinateTransform","target":"CoordinateTransform"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"EnginePrediction","target":"EnginePrediction"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
-
-            Energy, forces and the engine's uncertainty estimate of one geometry,
-            after an optional host transform.
-            
-            The calls that return an ``EngineEvaluation`` pass a null variance, so
-            that an engine need not compute one. A variance that is negative or not
-            finite is ``EngineError::Invalid``.
 
          .. rust:function:: rgpot_core::engine::EnginePotential::from_symbols
             :index: -1
@@ -1537,21 +1509,6 @@
             valid Unicode is refused with ``EngineError::Invalid`` instead of
             being altered on the way.
 
-         .. rust:function:: rgpot_core::engine::EnginePotential::set_periodic
-            :index: -1
-            :vis: pub
-            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"set_periodic"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"["},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":"; "},{"type":"literal","value":"3"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
-
-            Set the rows of the box the system repeats along, for the next calls.
-            
-            A row whose flag is false is open: the engine ignores it and gives the
-            atoms no image along it, which is a slab, a wire or a cluster. Every
-            row is periodic until this is called.
-            
-            An engine that does not export ``rgpot_engine_set_periodic``, or whose
-            potential cannot follow the flags, returns
-            ``EngineError::Unsupported`` and keeps the flags it had.
-
          .. rust:function:: rgpot_core::engine::EnginePotential::symbols
             :index: -1
             :vis: pub
@@ -1626,44 +1583,6 @@
             ``rgpot_engine_create`` is freed by ``rgpot_engine_destroy``). ``Drop`` therefore
             still calls ``rgpot_engine_destroy`` once on a poisoned handle, serialized by
             ``&mut self``. The library stays resident afterwards.
-
-   .. rust:struct:: rgpot_core::engine::EnginePrediction
-      :index: 1
-      :vis: pub
-      :toc: struct EnginePrediction
-      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"EnginePrediction"}]
-
-      Energy, forces and the engine's uncertainty estimate of one geometry.
-      
-      Returned by the calls that ask for a variance, such as
-      ``EnginePotential::force_with_variance``.
-
-      .. rust:variable:: rgpot_core::engine::EnginePrediction::energy
-         :index: 2
-         :vis: pub
-         :toc: energy
-         :layout: [{"type":"name","value":"energy"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
-
-         Total potential energy in eV.
-
-      .. rust:variable:: rgpot_core::engine::EnginePrediction::forces
-         :index: 2
-         :vis: pub
-         :toc: forces
-         :layout: [{"type":"name","value":"forces"},{"type":"punctuation","value":": "},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":">"}]
-
-         Cartesian atomic forces in eV/Angstrom, row-major ``[n_atoms, 3]``.
-
-      .. rust:variable:: rgpot_core::engine::EnginePrediction::variance
-         :index: 2
-         :vis: pub
-         :toc: variance
-         :layout: [{"type":"name","value":"variance"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
-
-         The estimate as the engine wrote it, finite and not negative: the
-         variance of ``energy`` in eV^2 for a fitted model or a sampled energy,
-         and 0 for an engine that has none. An engine that reports another
-         quantity here documents it.
 
    .. rust:struct:: rgpot_core::engine::EngineRequest
       :index: 1
@@ -1772,23 +1691,6 @@
 
             Evaluate a strided-uniform batch in one engine call.
 
-         .. rust:function:: rgpot_core::engine::EngineSession::force_batch_with_variance
-            :index: -1
-            :vis: pub
-            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force_batch_with_variance"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"atomic_numbers"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"i32","target":"i32"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"positions"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"boxes"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"transform"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"dyn"},{"type":"space"},{"type":"link","value":"CoordinateTransform","target":"CoordinateTransform"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"EnginePrediction","target":"EnginePrediction"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
-
-            Evaluate a strided-uniform batch in one engine call and ask for the
-            engine's uncertainty estimate of each system, under the rules of
-            ``EnginePotential::force_with_variance``.
-
-         .. rust:function:: rgpot_core::engine::EngineSession::force_with_variance
-            :index: -1
-            :vis: pub
-            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force_with_variance"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"request"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"EngineRequest","target":"EngineRequest"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"transform"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"dyn"},{"type":"space"},{"type":"link","value":"CoordinateTransform","target":"CoordinateTransform"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"EnginePrediction","target":"EnginePrediction"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
-
-            Evaluate one geometry and ask for the engine's uncertainty estimate,
-            under the rules of ``EnginePotential::force_with_variance``.
-
          .. rust:function:: rgpot_core::engine::EngineSession::hint
             :index: -1
             :vis: pub
@@ -1842,14 +1744,6 @@
             is reported here, since a successful replacement drops them. So is a
             panic in their destructor, which poisons the session like any other
             callback panic.
-
-         .. rust:function:: rgpot_core::engine::EngineSession::set_periodic
-            :index: -1
-            :vis: pub
-            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"set_periodic"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"["},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":"; "},{"type":"literal","value":"3"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
-
-            Set the rows of the box the system repeats along, for the next calls.
-            See ``EnginePotential::set_periodic``.
 
          .. rust:function:: rgpot_core::engine::EngineSession::taylor_jet
             :index: -1
@@ -2009,14 +1903,6 @@
 
          Optional symbol ``rgpot_engine_hint``.
 
-      .. rust:variable:: rgpot_core::engine::EngineSymbols::set_periodic
-         :index: 2
-         :vis: pub
-         :toc: set_periodic
-         :layout: [{"type":"name","value":"set_periodic"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"SetPeriodicFn","target":"SetPeriodicFn"},{"type":"punctuation","value":">"}]
-
-         Optional symbol ``rgpot_engine_set_periodic``.
-
       .. rubric:: Implementations
 
 
@@ -2114,13 +2000,6 @@
             :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_set_callbacks"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"set_callbacks"},{"type":"punctuation","value":": "},{"type":"link","value":"SetCallbacksFn","target":"SetCallbacksFn"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
 
             Provide the optional symbol ``rgpot_engine_set_callbacks``.
-
-         .. rust:function:: rgpot_core::engine::EngineSymbols::with_set_periodic
-            :index: -1
-            :vis: pub
-            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_set_periodic"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"set_periodic"},{"type":"punctuation","value":": "},{"type":"link","value":"SetPeriodicFn","target":"SetPeriodicFn"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
-
-            Provide the optional symbol ``rgpot_engine_set_periodic``.
 
          .. rust:function:: rgpot_core::engine::EngineSymbols::with_taylor_jet
             :index: -1

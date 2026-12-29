@@ -46,7 +46,7 @@ Flexible TIP4P. :ref:`More...<details-classrgpot_1_1_t_i_p4_p_pot>`
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Flexible TIP4P. :ref:`Atoms <doxid-class_atoms>` are ordered H, H, ..., O, O, one molecule per three atoms. A null species pointer names no element, and only the count is checked.
+Flexible TIP4P. :ref:`Atoms <doxid-class_atoms>` are ordered H, H, ..., O, O, one molecule per three atoms.
 
 Methods
 -------

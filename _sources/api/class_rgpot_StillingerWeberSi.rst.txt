@@ -176,7 +176,7 @@ The three body term needs every neighbour of a centre and the full list of each 
 
 	void forceImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const
 
-Forces, energy and the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of :ref:`stress.hpp <doxid-stress_8hpp_source>`. The virial sums each bond vector times the energy gradient with respect to it. A cell with a face spacing of at most twice the cutoff is summed over every image in range, an atom's own images included. An atomic number other than 14 throws std::invalid_argument. A null species pointer names no element, and the atoms count as silicon.
+Forces, energy and the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of :ref:`stress.hpp <doxid-stress_8hpp_source>`. The virial sums each folded bond vector times the energy gradient with respect to it.
 
 .. index:: pair: function; setNeighbourMode
 .. _doxid-classrgpot_1_1_stillinger_weber_si_1acbafe3ba8146d719ed3c210d0d7306c3:
@@ -186,7 +186,7 @@ Forces, energy and the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the 
 
 	void setNeighbourMode(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode)
 
-Auto, Stored and Stream all use the shared neighbour layer. The bonds of an atom are summed in the order of its partners in each.
+Auto, Stored and Stream all use the shared neighbour layer. One thread agrees with the old ordered walk to within 1e-12.
 
 .. index:: pair: function; energyAndGradient
 .. _doxid-classrgpot_1_1_stillinger_weber_si_1a62cde2425330a151a5cdf55713fb4e96:
@@ -213,7 +213,7 @@ Energy and dE/dx for one configuration.
 	*
 		- atomic_numbers
 
-		- Length n_atoms, every entry 14: the 1985 set is silicon, and another element throws std::invalid_argument. Null names no element, and the atoms count as silicon.
+		- Length n_atoms. Unused: the 1985 set is silicon.
 
 	*
 		- box
@@ -272,7 +272,7 @@ A configuration is spread across the thread team when this potential would not o
 	*
 		- atomic_numbers
 
-		- Species shared by every configuration, checked as for energyAndGradient.
+		- Species shared by every configuration.
 
 	*
 		- box

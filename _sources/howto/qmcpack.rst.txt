@@ -1,5 +1,3 @@
-.. Written by meerkat from qmcpack.org
-
 
 
 QMCPACK energies with an error bar
@@ -58,8 +56,7 @@ executable as a child process and needs no QMCPACK to compile.
 
 ``QMCPotTest`` runs the frontend over a stand-in engine.
 ``-Dqmcpackc_main=enabled`` adds ``QMCPotEngineTest``, which builds ``libqmcpackc``
-from the release archive in ``subprojects/qmcpackc.wrap`` and runs the frontend
-over it.
+from the commit of ``subprojects/qmcpackc.wrap`` and runs the frontend over it.
 
 Write the two templates
 ~~~~~~~~~~~~~~~~~~~~~~~
@@ -345,4 +342,4 @@ QMCPACK reports hartree, the default of ``energyUnit``.
 The frontend asks the engine for eV, the engine converts the mean and the
 standard error, and ``potserv`` then converts both to ``ForceInput.energyUnit``.
 The sample count has no unit.
-In process ``ForceOut::variance`` is the squared standard error in eV^2.
+In process ``ForceOut::variance`` is the squared standard error in eV\ :sup:`2`\.

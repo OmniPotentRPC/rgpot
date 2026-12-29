@@ -1,12 +1,10 @@
-.. Written by meerkat from pip-python.org
-
 
 
 Python package (PyPI)
 ---------------------
 
-The ``rgpot`` package on `PyPI <https://pypi.org/project/rgpot/>`__ ships manylinux
-(x86\_64 and aarch64) and macOS wheels with:
+The ``rgpot`` package on `PyPI <https://pypi.org/project/rgpot/>`_ ships manylinux
+(x86\ :sub:`64`\ and aarch64) and macOS wheels with:
 
 - the potentials of ``librgpot`` through a **nanobind** extension
   (``rgpot._core``; ``_core.abi3.so`` with ``Py_LIMITED_API`` 3.12 when built on a GIL
@@ -106,7 +104,7 @@ Pair parameters and the cutoff switch
 ``u0`` is in eV; ``cutoff``, ``psi`` and ``switch_width`` are in Angstrom.
 The defaults are the C++ ones (1, 15, 1 and 0).
 A positive
-``switch_width`` replaces the shifted truncation with the C^2 quintic switch over the last ``switch_width``
+``switch_width`` replaces the shifted truncation with the C\ :sup:`2`\ quintic switch over the last ``switch_width``
 Angstrom below the cutoff, so the energy, the force and the curvature reach zero
 there.
 A negative width or a width above the cutoff raises ``ValueError``.

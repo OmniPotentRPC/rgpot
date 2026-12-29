@@ -46,7 +46,7 @@ The half list of images within a cutoff: every ``j > i`` with each of its images
 
 The rows are candidates. The grid is built for a radius a little wider than the cutoff, so the reader keeps a row by the distance it computes itself. The rows come in ascending ``i``, and for one ``i`` in ascending ``j`` and then ascending ``(h, k, l)`` : the order of a scan over the pairs and over the shifts.
 
-The constructor loads the linkcell library on first use and throws ``std::runtime_error`` when none can be used, and ``std::invalid_argument`` when the geometry is refused for a reason other than binning. A valid cell the grid cannot bin, including one whose open axes are far longer than its periodic face and one visited after the neighbour library has been retired on this thread, is walked as every pair and every lattice shift inside the image window. That window is centred on the pair's nearest lattice shift, so an atom given outside the cell meets the same images. One walk is read by one thread.
+The constructor loads the linkcell library on first use and throws ``std::runtime_error`` when none can be used, and ``std::invalid_argument`` when the geometry is refused. One walk is read by one thread.
 
 Methods
 -------

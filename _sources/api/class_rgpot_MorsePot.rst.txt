@@ -57,13 +57,13 @@ Detailed Documentation
 Pairwise Morse potential, :math:`V(r) = D_e [1 - e^{-a(r - r_e)}]^2 -
 D_e`, shifted so that :math:`V(r_\mathrm{cut}) = 0`.
 
-Pairwise interactions within the cutoff radius. While twice the cutoff is at most every face spacing, each partner contributes its minimum image on an orthogonal or sheared box. A narrower face sums every periodic image inside the cutoff, including translations of an atom onto itself. Pairs on the wide-cell path come from the shared neighbour layer. The pair term runs during the cell walk. A stream does not copy a half-list. A stored list keeps candidates out to the cutoff plus a skin of one fifth of the cutoff, and a later call inside half that skin reuses them. The distance filter uses the positions of this call. The short-cell path updates that list the same way and then sums the images itself. It releases scratch that a wide call retained. A host staged list is still one image.
+Pairwise interactions within the cutoff radius. The minimum image comes from the shared neighbour layer, on an orthogonal or sheared box. The pair term runs during the cell walk. A stream does not copy a half-list. A stored list keeps candidates out to the cutoff plus a skin of one fifth of the cutoff, and a later call inside half that skin reuses them. The distance filter uses the positions of this call.
 
 With ``:ref:`MorseConfig::switch_width <doxid-structrgpot_1_1_morse_config_1a7fe1ac125cf3568298a35231de30561c>``` set, each pair term is the unshifted Morse energy times the C^2 quintic switch of :ref:`PairSwitch.hpp <doxid-_pair_switch_8hpp_source>`; otherwise the energy is shifted to zero at the cutoff and the force jumps there. The pair term is ``simd::exp_fixed``, so a per-pair accumulation and this row return the same bits. Cauchy stress is the derivative of that energy.
 
 .. note::
 
-	Orthogonal and sheared cells are supported: a diagonal box wraps each axis with a positive diagonal entry (``box[0]``, ``box[4]``, ``box[8]``) via ``nlist::Image::Round`` and leaves non-positive axes free, while any non-zero off-diagonal entry switches ``:ref:`nlist::Neighbours <doxid-classrgpot_1_1nlist_1_1_neighbours>``` to ``:ref:`nlist::MinimumImage <doxid-classrgpot_1_1nlist_1_1_minimum_image>``` across the full 3x3 cell (which must be finite and non-singular). Each distinct atom pair on the wide-cell path contributes at most one minimum image, and cell binning divides Cartesian coordinates by the diagonal lengths.
+	Orthogonal and sheared cells are supported: a diagonal box wraps each axis with a positive diagonal entry (``box[0]``, ``box[4]``, ``box[8]``) via ``nlist::Image::Round`` and leaves non-positive axes free, while any non-zero off-diagonal entry switches ``:ref:`nlist::Neighbours <doxid-classrgpot_1_1nlist_1_1_neighbours>``` to ``:ref:`nlist::MinimumImage <doxid-classrgpot_1_1nlist_1_1_minimum_image>``` across the full 3x3 cell (which must be finite and non-singular). Each distinct atom pair contributes at most one minimum image, and cell binning divides Cartesian coordinates by the diagonal lengths.
 
 Fields
 ------

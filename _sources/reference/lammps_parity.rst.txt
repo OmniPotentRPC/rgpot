@@ -1,5 +1,3 @@
-.. Written by meerkat from lammps_parity.org
-
 
 
 LAMMPS pair style equivalents
@@ -7,8 +5,8 @@ LAMMPS pair style equivalents
 
 These are the rgpot potentials that evaluate the same function as a native
 LAMMPS pair style, and the conventions that remain.
-Tag stable\_30Sep2026\_update1 reports package version 2026.9.30.1 from
-get\_lammps\_version in the LAMMPS CMake utilities.
+Tag stable\ :sub:`30Sep2026`\ \ :sub:`update1`\ reports package version 2026.9.30.1 from
+get\ :sub:`lammps`\ \ :sub:`version`\ in the LAMMPS CMake utilities.
 Lengths are Angstrom and energies are eV.
 The stress rgpot returns is the derivative of the energy with respect to strain,
 divided by the volume, stored row major.
@@ -148,13 +146,13 @@ EDIP
 ~~~~
 
 ``EDIPPot`` (``PotType::EDIP``) matches ``pair_style edip`` for one element.
-The Fortran pair term is cap\_a times the exponential times (cap\_b over r) to the
-rh, so the power-law prefactor is cap\_a times cap\_b to the rh.
+The Fortran pair term is cap\ :sub:`a`\ times the exponential times (cap\ :sub:`b`\ over r) to the
+rh, so the power-law prefactor is cap\ :sub:`a`\ times cap\ :sub:`b`\ to the rh.
 The shipped Si entry stores A, B and rho, and the LAMMPS pair term is A times
 the exponential times (B over r) to the rho, so its prefactor is A times B to
 the rho.
-A and B are not cap\_a and cap\_b.
-Shipped A compared with cap\_a times palp, as A minus that product, divided by
+A and B are not cap\ :sub:`a`\ and cap\ :sub:`b`\.
+Shipped A compared with cap\ :sub:`a`\ times palp, as A minus that product, divided by
 that product, differs by -6.2247710856064576e-9.
 The two power-law prefactors, shipped minus Fortran, divided by the Fortran
 value, differ by -3.6865524010676105e-8.
@@ -282,6 +280,5 @@ no LAMMPS pair style.
 (``PotType::Metatomic``), ``UmaPot`` (``PotType::Uma``), ``SkalaPot``
 (``PotType::Skala``), ``NWChemPot`` (``PotType::NWChem``), ``CPMDPot``
 (``PotType::CPMD``), ``CP2KPot`` (``PotType::CP2K``), ``MOPACPot`` (``PotType::MOPAC``),
-``ORCAPot`` (``PotType::ORCA``), ``ORCACPot`` (``PotType::ORCAC``), ``QMCPot``
-(``PotType::QMC``) and ``GPRPot`` (``PotType::GPR``) are quantum or machine-learning
-backends.
+``ORCAPot`` (``PotType::ORCA``), ``ORCACPot`` (``PotType::ORCAC``) and ``QMCPot``
+(``PotType::QMC``) are quantum or machine-learning backends.

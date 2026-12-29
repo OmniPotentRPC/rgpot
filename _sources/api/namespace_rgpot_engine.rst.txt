@@ -7,7 +7,6 @@ namespace rgpot::engine
 .. toctree::
 	:hidden:
 
-	namespace_rgpot_engine_detail.rst
 	struct_rgpot_engine_Backend.rst
 	struct_rgpot_engine_Builtin.rst
 	struct_rgpot_engine_Created.rst
@@ -26,10 +25,6 @@ Overview
 	
 	namespace engine {
 
-	// namespaces
-
-	namespace :ref:`rgpot::engine::detail<doxid-namespacergpot_1_1engine_1_1detail>`;
-
 	// structs
 
 	struct :ref:`Backend<doxid-structrgpot_1_1engine_1_1_backend>`;
@@ -41,16 +36,11 @@ Overview
 
 	class :ref:`Sha256<doxid-classrgpot_1_1engine_1_1_sha256>`;
 
-	// global variables
-
-	double :ref:`kOpenStep<doxid-_open_axes_8hpp_1aec45b1746935b7dc46cfb7d7ee7eeadc>` = 16.0;
-
 	// global functions
 
 	:ref:`Builtin<doxid-structrgpot_1_1engine_1_1_builtin>` :target:`read_builtin<doxid-_builtin_params_8hpp_1a979480922e8a6e48808d00471a76526d>`(const void* config, std::size_t config_len);
 	const char* :ref:`backend_name<doxid-_classical_engine_8cc_1adcd540f80d995853385ec59e0f6bbba9>`();
 	:ref:`Created<doxid-structrgpot_1_1engine_1_1_created>` :ref:`create<doxid-_classical_engine_8cc_1abb82966cfcfc0b1e69d54b0671e14aca>`(const void* config, std::size_t config_len);
-	void :ref:`openAxes<doxid-_open_axes_8hpp_1a5b4da819920f4dd641a9af48917013e9>`(std::size_t n, const double* pos, const std::array<bool, 3>& periodic, double range, bool mirror, double* box);
 	void :ref:`set_torch_threads<doxid-_torch_runtime_8hpp_1a1223ca221483b550cd0d386a0eeaaa4b>`(int intra_op, int inter_op);
 	void :ref:`set_torch_deterministic<doxid-_torch_runtime_8hpp_1ad38f54846cf425493f6c49c5600f64bd>`(bool on);
 
@@ -61,19 +51,6 @@ Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
 
-
-Global Variables
-----------------
-
-.. index:: pair: variable; kOpenStep
-.. _doxid-_open_axes_8hpp_1aec45b1746935b7dc46cfb7d7ee7eeadc:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	double kOpenStep = 16.0
-
-Step of the length of an open axis, in Angstrom.
 
 Global Functions
 ----------------
@@ -97,60 +74,6 @@ Defined by the engine library: short name of the backend ("uma", "lj").
 	:ref:`Created<doxid-structrgpot_1_1engine_1_1_created>` create(const void* config, std::size_t config_len)
 
 Defined by the engine library: builds the backend from the Cap'n Proto flat-array message ``config`` (``config_len`` bytes).
-
-.. index:: pair: function; openAxes
-.. _doxid-_open_axes_8hpp_1a5b4da819920f4dd641a9af48917013e9:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void openAxes(std::size_t n, const double* pos, const std::array<bool, 3>& periodic, double range, bool mirror, double* box)
-
-Replaces the open vectors of *box*, in place.
-
-A periodic vector keeps its value. An open vector is not read. It becomes orthogonal to the periodic ones and long enough that no atom comes within *range* of an image across it, and that the nearest image along it is the atom itself. The atoms are not wrapped along an open axis, so the positions decide the length. It is rounded up to a multiple of ``kOpenStep``, because a cell that follows every move of the atoms makes a kernel rebuild its neighbour list at every call.
-
-
-
-.. rubric:: Parameters:
-
-.. list-table::
-	:widths: 20 80
-
-	*
-		- n
-
-		- Number of atoms.
-
-	*
-		- pos
-
-		- ``3*n`` coordinates.
-
-	*
-		- periodic
-
-		- One flag for each row of *box*.
-
-	*
-		- range
-
-		- Distance beyond which two atoms do not interact, in the length unit of *pos*.
-
-	*
-		- mirror
-
-		- The kernel reflects the atoms in a plane through the origin, so their distance from it counts as well.
-
-	*
-		- box
-
-		- Row-major cell, one lattice vector to a row.
-
-	*
-		- std::invalid_argument
-
-		- for a periodic vector of zero length, for parallel periodic vectors, and for a coordinate that is not finite.
 
 .. index:: pair: function; set_torch_threads
 .. _doxid-_torch_runtime_8hpp_1a1223ca221483b550cd0d386a0eeaaa4b:

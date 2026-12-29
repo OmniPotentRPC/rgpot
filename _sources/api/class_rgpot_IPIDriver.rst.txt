@@ -28,7 +28,7 @@ Client side of the i-PI socket protocol. :ref:`More...<details-classrgpot_1_1_i_
 
 		// methods
 	
-		:ref:`IPIDriver<doxid-classrgpot_1_1_i_p_i_driver_1a93bedec44a0c2437ff2d8748511518c8>`& :target:`operator=<doxid-classrgpot_1_1_i_p_i_driver_1aa9df8885cd551c5e714e7814cad128fc>`(const :ref:`IPIDriver<doxid-classrgpot_1_1_i_p_i_driver_1a93bedec44a0c2437ff2d8748511518c8>`&);
+		IPIDriver& :target:`operator=<doxid-classrgpot_1_1_i_p_i_driver_1aa9df8885cd551c5e714e7814cad128fc>`(const IPIDriver&);
 		void :ref:`connect<doxid-classrgpot_1_1_i_p_i_driver_1a68f281544e4167e57eee50423c298c54>`();
 		bool :ref:`step<doxid-classrgpot_1_1_i_p_i_driver_1a1283b62b282be230ce74910baab4d95c>`();
 		void :ref:`run<doxid-classrgpot_1_1_i_p_i_driver_1a686b516b62f6248762c77ce8989c094e>`();
