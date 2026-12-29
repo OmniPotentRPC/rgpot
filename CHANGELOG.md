@@ -495,6 +495,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer the number of steps.
 - With port zero, `potserv` reports the TCP port it has bound. Concurrent clients can start independent servers without racing to reserve a port.
 
+### Miscellaneous
+
+- Refreshed the weekly public adoption statistics.
+
 ## [4.0.0] - 2026-12-26
 
 [4.0.0]: https://github.com/OmniPotentRPC/rgpot/tree/v4.0.0
