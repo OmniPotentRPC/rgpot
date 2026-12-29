@@ -34,6 +34,7 @@ fn main() {
         build.flag_if_supported("-ffp-contract=off");
     }
     build
+        .define("RGPOT_PAIR_CRATE", None)
         .file(morse.join("cambridge_morse.c"))
         .file(gupta.join("gupta.c"))
         .include(&morse)

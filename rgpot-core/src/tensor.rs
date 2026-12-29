@@ -15,8 +15,8 @@
 use std::os::raw::{c_int, c_void};
 
 use dlpk::sys::{
-    DLDataType, DLDataTypeCode, DLDevice, DLDeviceType, DLManagedTensorVersioned,
-    DLPACK_FLAG_BITMASK_IS_COPIED, DLPackVersion, DLTensor,
+    DLDataType, DLDataTypeCode, DLDevice, DLDeviceType, DLManagedTensorVersioned, DLPackVersion,
+    DLTensor, DLPACK_FLAG_BITMASK_IS_COPIED,
 };
 
 // ---------------------------------------------------------------------------

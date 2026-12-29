@@ -614,7 +614,38 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
                  NO_DEFAULT_PATH REQUIRED)
     list(APPEND RGPOT_SOURCES CppCore/rgpot/CBEPot/CBEPot.cc)
   endif()
+  # EAM and Cambridge Morse use the same pinned headers as Meson. An
+  # offline source directory has to provide exactly the same bytes.
+  set(_scalar_pin "${CMAKE_CURRENT_SOURCE_DIR}/subprojects/rgsafemath.wrap")
+  file(STRINGS "${_scalar_pin}" _scalar_rev REGEX "^revision = ")
+  string(REGEX REPLACE "^.* = " "" _scalar_rev "${_scalar_rev}")
+  include(FetchContent)
+  function(rgpot_math_header key name)
+    file(STRINGS "${_scalar_pin}" digest REGEX "^# ${key}_header_sha256 = ")
+    string(REGEX REPLACE "^.* = " "" digest "${digest}")
+    if(FETCHCONTENT_SOURCE_DIR_RGPOT_SCALAR)
+      set(directory "${FETCHCONTENT_SOURCE_DIR_RGPOT_SCALAR}")
+    else()
+      FetchContent_Declare(
+        rgpot_${key}
+        URL "https://raw.githubusercontent.com/OmniPotentRPC/rgsafemath/${_scalar_rev}/include/${name}"
+        URL_HASH "SHA256=${digest}"
+        DOWNLOAD_NO_EXTRACT TRUE)
+      FetchContent_MakeAvailable(rgpot_${key})
+      set(directory "${rgpot_${key}_SOURCE_DIR}")
+    endif()
+    file(SHA256 "${directory}/${name}" actual)
+    if(NOT actual STREQUAL digest)
+      message(FATAL_ERROR "${name} differs from the rgsafemath pin")
+    endif()
+    set(_${key}_dir "${directory}" PARENT_SCOPE)
+    set(_${key}_header "${directory}/${name}" PARENT_SCOPE)
+  endfunction()
+  rgpot_math_header(scalar rgsafemath_scalar.hpp)
+  rgpot_math_header(exp rgsafemath_exp.h)
   add_library(rgpot ${RGPOT_SOURCES})
+  target_include_directories(rgpot PUBLIC "$<BUILD_INTERFACE:${_scalar_dir}>"
+                                  PRIVATE "${_exp_dir}")
   # A static rgpot passes rgpot_nlist's OpenMP::OpenMP_CXX to its consumers
   # as a link-only dependency, so the installed package has to define it.
   # Link-only drops the imported target's link options, so the prefix
@@ -1084,6 +1115,7 @@ if(RGPOT_IS_TOP_LEVEL)
               LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
               RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     endif()
+    install(FILES "${_scalar_header}" "${_exp_header}" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
     install(FILES CppCore/rgpot/calculator_mpi_abi.h include/rgpot/plugin.h
             DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/rgpot)
     install(

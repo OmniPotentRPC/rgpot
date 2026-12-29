@@ -15,10 +15,10 @@ Upstream
   `EXP_POLY_ORDER=5`, `TOINT_INTRINSICS=0`, `EXP_POLY_WIDE=0`,
   `EXP_USE_TOINT_NARROW=0`
 
-The adapted sources live in `CppCore/rgpot/EAM/arm_exp.hpp`.
-`scripts/vendor/fetch_arm_eam_exp.sh` fetches the pin and reapplies the
-rgpot modifications (symbol rename, domain edges of `simd::exp`, and
-`rgpot::simd::exact_fma` for every `scale + scale * tmp`).
+The adapted sources live in `rgsafemath_scalar.hpp` at the revision in
+`subprojects/rgsafemath.wrap`. The EAM adapter supplies `rgpot::simd::exact_fma`
+for each fused scale step. The script `scripts/vendor/fetch_arm_eam_exp.sh`
+stages the checked header for offline CMake builds.
 
 Licence
 -------

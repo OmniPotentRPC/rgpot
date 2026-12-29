@@ -20,8 +20,8 @@ use std::os::raw::c_void;
 use crate::c_api::hvp::{fail, refuse};
 use crate::eindir::rgpot_potential_t;
 use crate::hessian::{
-    HessianCallback, refuse_overlap, rgpot_derivative_caps_t, rgpot_derivative_counts_t,
-    rgpot_hessian_scheme_t,
+    refuse_overlap, rgpot_derivative_caps_t, rgpot_derivative_counts_t, rgpot_hessian_scheme_t,
+    HessianCallback,
 };
 use crate::status::{catch_unwind, rgpot_status_t};
 use crate::types::rgpot_force_input_t;

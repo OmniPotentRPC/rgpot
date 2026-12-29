@@ -474,6 +474,16 @@ TEST_CASE("potserv refuses a --jobs it cannot use", "[potserv]") {
   CHECK_THAT(server.output(), ContainsSubstring("--jobs"));
 }
 
+TEST_CASE("potserv reports distinct bound ports for live servers", "[potserv]") {
+  const PotservProcess serial("LJ", {"--jobs", "1"});
+  INFO(serial.output());
+  REQUIRE(serial.running());
+  const PotservProcess parallel("LJ", {"--jobs", "2"});
+  INFO(parallel.output());
+  REQUIRE(parallel.running());
+  CHECK(serial.port() != parallel.port());
+}
+
 TEST_CASE("potserv exits when its port is taken", "[potserv]") {
   const std::string jobs = GENERATE("1", "2");
   CAPTURE(jobs);

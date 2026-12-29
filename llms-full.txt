@@ -31676,7 +31676,9 @@ potserv <port> <PotentialType> [--jobs <N>]
 ```
 
 - Inputs :: `port`, the TCP port to listen on, and `PotentialType`, the backend
-  name.
+  name. Use `0` to let the operating system assign a free port. Read the
+  port number from the startup line before connecting. The server owns
+  that port as long as it is listening.
   `LJ`, `LJCluster`, `Morse`, `SWSi`, `ZBL`, `Buckingham`, `Eckart`,
   `MullerBrown`, `ModifiedMullerBrown`, `LEPS-HH2`, `LEPS-HCl2`, `LEPS-FH2`,
   `DoubleWell`, `CoupledProtonWell`, `Composite`, `D2`, `D2Cpmd`,
@@ -32217,7 +32219,13 @@ That moves the last bits.
 
 ### CMake
 
-Pass an option as `-DNAME=ON` or `-DNAME=OFF` to `cmake`.
+Pass a Boolean option as `-DNAME=ON` or `-DNAME=OFF` to `cmake`.
+
+For an offline build, run `scripts/vendor/fetch_arm_eam_exp.sh DIR` on a
+connected machine. Copy the directory and set
+`FETCHCONTENT_SOURCE_DIR_RGPOT_SCALAR` to its path. EAM includes
+`rgsafemath_scalar.hpp` and Cambridge Morse includes `rgsafemath_exp.h`.
+CMake checks both files against the SHA-256 digests in the Meson pin.
 
 | Option | Type | Default | Description |
 |-|-|-|-|
@@ -46078,40 +46086,6 @@ source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
-## Unreleased
-
-The test of the CH5 2008 jets compares them with the compiled surface again. Its stored forces and Hessian products come from a library whose forces have the unit of its energy.
-
-On CPython 3.14 the ThreadSanitizer pytest job suppresses a data race
-whose top frame is `clear_gen_frame`, the interpreter write of a
-generator frame's `previous` pointer read by `PyFrame_GetBack`.
-A race whose top frame is in rgpot is still reported.
-
-The dual annealing test of the LJ7 tutorial skips under ThreadSanitizer, where it needs about as long as the test timeout allows.
-
-The LJ7 ground-state tutorial and `tests/ase_vs_anneal.py` relax the
-disordered start with ASE's `LBFGSLineSearch`.
-Plain `LBFGS` has no line search, and from this start the rounding of the
-machine decided where it ended.
-The minimum at -12.3029 that the tutorial named had lost an atom.
-`LBFGSLineSearch` ends at -15.5331 on every OpenBLAS kernel tried.
-The tests check energies, forces and that the cluster is whole, and no
-longer the number of steps.
-
-The Rust core test job of CI builds the linkcell library that the EAM table tests load.
-On macOS the C ABI stress test links the C++ library, the layout check reads mangled symbol names, and the EDIP test does not fuse the sum that it compares bit by bit.
-
-The macOS wheel job of CI counts the Fortran kernels again. They are private symbols of librgpot now, and the job listed only the public ones.
-
-A release puts the Linux wheels on PyPI as soon as they pass. The macOS wheels and the source package follow when a Mac has built them, so a missing Mac no longer stops the whole upload.
-
-The Rust coverage job installs the OpenMP library of its clang, which the linkcell build needs.
-
-The Tersoff test that compares thread settings runs once in the parallel test jobs, where five repeats took much of the test timeout under ThreadSanitizer.
-
-Three test files read the tutorial, the workflows and the type stub from the checkout, so they also pass in the wheel jobs.
-Each pull request that starts the Python jobs now runs the Python tests once from a copy of the folder that the wheel jobs use.
-
 ---
 
 # Citing rgpot
@@ -46155,9 +46129,9 @@ Machine-readable snapshot (including longitudinal history):
 
 | Channel | Package / Artifact | Latest | Total Downloads | Recent / Notes |
 |---------|--------------------|--------|-----------------|----------------|
-| [crates.io](https://crates.io/crates/rgpot-core) | `rgpot-core` | `3.8.0` | 19,657 | 16,936 (90d), 24 versions |
-| [PyPI](https://pypi.org/project/rgpot/) | `rgpot` | `3.7.1` | 7,036 | 1,560 (30d), 21 releases |
-| [GitHub Releases](https://github.com/OmniPotentRPC/rgpot/releases) | `Release assets & installers` | `v3.7.1` | 0 | 29 tagged releases |
+| [crates.io](https://crates.io/crates/rgpot-core) | `rgpot-core` | `4.0.0` | 23,918 | 21,198 (90d), 25 versions |
+| [PyPI](https://pypi.org/project/rgpot/) | `rgpot` | `3.7.1` | 7,315 | 1,620 (30d), 21 releases |
+| [GitHub Releases](https://github.com/OmniPotentRPC/rgpot/releases) | `Release assets & installers` | `v4.0.0` | 0 | 30 tagged releases |
 
 ## Documentation Traffic
 
@@ -46171,7 +46145,7 @@ View the live read-only public dashboard:
 This page and
 `docs/source/_static/stats.json` are regenerated automatically each week by `.github/workflows/update_stats.yml`
 using `TurtleTech-ehf/meerkat`.
-Last updated: *2026-12-21T14:48:56Z*.
+Last updated: *2026-12-28T16:06:45Z*.
 
 ---
 
@@ -46878,18 +46852,20 @@ Use the `dev` type when library, CLI and crate behaviour stay the same.
 cog check --ignore-merge-commits <baseline>..HEAD
 ```
 
-The baseline is the newest landed commit whose subject has no type separator.
+The baseline is a merge on `develop` that has every landed subject without a
+type separator behind it.
 The workflow names that revision.
-A pull request base range includes it, because the base is an ancestor of the
-head and the commit is not on the base.
-A latest-tag range includes it too, because the latest tag is its ancestor.
+The history has two copies of the older commits, and the merge has both.
+A baseline inside one copy leaves the other copy in the walk.
+When a later merge brings in such subjects again, move the baseline to it.
+A latest-tag range does not work while the tag has only one copy.
 There is no `cog check --from`.
 `--from-latest-tag` is a boolean, and it shares a group with a positional range,
 so a range does not also apply the tag setting.
 `cog.toml` sets `ignore_merge_commits = true`, which skips a commit with more
 than one parent.
 The landed subjects have one parent, so that skip does not drop them.
-The baseline start is exclusive, so those subjects stay out of the walk.
+The walk leaves out the baseline and all that is behind it.
 Commits after the baseline stay in the walk.
 A new subject with no type separator still fails.
 A develop sync whose subject is `merge:` has one parent, so the checker still
