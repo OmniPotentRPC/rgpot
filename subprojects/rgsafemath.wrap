@@ -1,8 +1,9 @@
 # Copyright 2023--present rgpot developers
 # scalar_header_sha256 = 7302198913ab2b961c1afbd35d338692de9486e286e5981ee8641abd4770153a
+# exp_header_sha256 = 2d6c8da57df827f87b10fc1363c67c5a3734935e6ef11fa613c0a6f2041dbcb7
 [wrap-git]
 url = https://github.com/OmniPotentRPC/rgsafemath.git
-revision = 86285201a824c68f0b64cdae4c4486bab2daba12
+revision = ecc03ef67c874330b0f2af02264c5c28b82434c4
 depth = 1
 
 [provide]

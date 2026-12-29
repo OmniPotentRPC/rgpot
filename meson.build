@@ -1289,6 +1289,7 @@ if not get_option('with_rpc_client_only')
     _incdirs += [_scalar.get_variable('rgsafemath_scalar_inc')]
     if not meson.is_subproject()
         install_headers(_scalar.get_variable('rgsafemath_scalar_header'))
+        install_headers(_scalar.get_variable('rgsafemath_exp_header'))
     endif
 endif
 

@@ -229,6 +229,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Cambridge Morse and the Rust pair functions use the rgsafemath exponential. The host math library no longer determines the Morse energy or the number of calls in a quench.
+
 - A stored neighbour list is kept when the box changes but brings no periodic image into reach: a new edge along an open axis, or a periodic edge of an orthogonal cell that stays longer than the spread of the atoms by more than the cutoff plus the skin. A cluster in a box that follows its atoms rebuilt its list on every call and now rebuilds it when an atom has moved by half the skin.
 - A stored neighbour list takes less than half the time to build on one thread. Each pair is read once from the linkcell grid and filed under both atoms in index order, where every row was read in full and sorted, and linkcell's distance decides every pair that is not within rounding of the search radius. A `MorsePot` call that rebuilds the list of 1,000 platinum atoms takes 7.0 ms instead of 14.6 ms. The list, the energies and the forces are the same.
 - The C++ enum `rgpot::nlist::Overlap` and the form of `nlist::sumPairs` that takes it are deprecated and still compile. `Overlap::Skip` and `Overlap::Poison` now do the same: two atoms on one point throw `std::domain_error`, where 4.0.0 left the pair out or returned NaN. Pass a sentence for the error in place of the enum.
