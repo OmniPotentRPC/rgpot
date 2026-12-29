@@ -9,7 +9,7 @@
 //! Results return as `PotentialResult` bytes in the units requested by the
 //! input message.
 
-use std::ffi::{CStr, c_char, c_int, c_void};
+use std::ffi::{c_char, c_int, c_void, CStr};
 use std::fmt;
 use std::mem::ManuallyDrop;
 use std::path::Path;
@@ -18,8 +18,8 @@ use capnp::message::{Builder, ReaderOptions};
 use capnp::serialize;
 use libloading::Library;
 
-use crate::Potentials_capnp::{force_input, potential_result};
 use crate::compat::Expectation;
+use crate::Potentials_capnp::{force_input, potential_result};
 
 /// One atomistic evaluation sent through a profile session.
 #[derive(Debug, Clone, Copy)]
@@ -540,8 +540,8 @@ fn engine_note(engine: &str, message: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::Arc;
 
     struct DropProbe(Arc<AtomicBool>);
 

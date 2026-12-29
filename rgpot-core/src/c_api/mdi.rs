@@ -3,15 +3,15 @@
 
 //! C entry point for the optional MDI engine frontend.
 
+use std::ffi::c_char;
 #[cfg(feature = "mdi")]
 use std::ffi::CStr;
-use std::ffi::c_char;
 #[cfg(feature = "mdi")]
 use std::path::PathBuf;
 
 use crate::eindir::rgpot_potential_t;
 #[cfg(feature = "mdi")]
-use crate::mdi::{MdiEngineConfig, serve_mdi};
+use crate::mdi::{serve_mdi, MdiEngineConfig};
 use crate::status::{catch_unwind, rgpot_status_t, set_last_error};
 
 /// Message stored by a build compiled without the `mdi` feature.

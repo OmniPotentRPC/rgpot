@@ -30,12 +30,12 @@
 //! the requests each scheme answered.
 
 use std::os::raw::c_void;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 
 use crate::eindir::rgpot_potential_t;
 use crate::fused::lock;
-use crate::hvp::{HvpError, checked_step, invalid, read_geometry, run_callback};
+use crate::hvp::{checked_step, invalid, read_geometry, run_callback, HvpError};
 use crate::status::rgpot_status_t;
 use crate::tensor::{checked_f64_data, checked_i32_data};
 use crate::types::rgpot_force_input_t;
