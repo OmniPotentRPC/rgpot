@@ -499,7 +499,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `LBFGSLineSearch` ends at -15.5331 on every OpenBLAS kernel tried.
   The tests check energies, forces and that the cluster is whole, and no
   longer the number of steps.
-- With port zero, `potserv` reports the TCP port it has bound. Concurrent clients can start independent servers without racing to reserve a port.
+- With port zero, `potserv` reports the TCP port it has bound. Concurrent clients can start independent servers without racing to reserve a port. The port is the same on `127.0.0.1` and `[::1]`.
+- `potserv` starts on a machine without IPv6 whose `localhost` also names `::1`. It leaves that address out with a note on standard error; it stopped with "Cannot assign requested address".
 
 ### Miscellaneous
 

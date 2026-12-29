@@ -97,6 +97,7 @@ class MpiPefSession;
 #include "rgpot/rpc/CompositeConfigure.hpp"
 #include "rgpot/rpc/GprConfigure.hpp"
 #include "rgpot/rpc/LJConfigure.hpp"
+#include "rgpot/rpc/ListenOnLocalhost.hpp"
 #include "rgpot/rpc/MorseConfigure.hpp"
 #include "rgpot/rpc/MullerBrownConfigure.hpp"
 #include "rgpot/rpc/OpenAxisPolicy.hpp"
@@ -896,7 +897,7 @@ private:
   std::thread acceptor([&] {
     KJ_IF_MAYBE(error, kj::runCatchingExceptions([&] {
       rgpot::rpc::acceptFor(
-          threads, "localhost", static_cast<unsigned>(port), [&](unsigned bound) {
+          threads, static_cast<unsigned>(port), [&](unsigned bound) {
             std::cout << "Computing at most " << atOnce << " calls at once.\n";
             reportListening(bound, pot_type);
           });
@@ -920,10 +921,8 @@ private:
                               const std::string &pot_type) {
   auto io = kj::setupAsyncIo();
   capnp::TwoPartyServer server(kj::mv(pot));
-  auto listener = io.provider->getNetwork()
-                      .parseAddress("localhost", static_cast<unsigned>(port))
-                      .wait(io.waitScope)
-                      ->listen();
+  auto listener = rgpot::rpc::listenOnLocalhost(
+      io.provider->getNetwork(), io.waitScope, static_cast<unsigned>(port));
   reportListening(listener->getPort(), pot_type);
   server.listen(*listener).wait(io.waitScope);
   KJ_UNREACHABLE;

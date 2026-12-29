@@ -31680,6 +31680,9 @@ potserv <port> <PotentialType> [--jobs <N>]
   Use `0` to let the operating system assign a free port.
   Read the port number from the startup line before connecting.
   The server owns that port as long as it is listening.
+  It listens at that one port on every address of `localhost`.
+  An address that the machine does not have, such as `::1` without IPv6, is left
+  out.
   `LJ`, `LJCluster`, `Morse`, `SWSi`, `ZBL`, `Buckingham`, `Eckart`,
   `MullerBrown`, `ModifiedMullerBrown`, `LEPS-HH2`, `LEPS-HCl2`, `LEPS-FH2`,
   `DoubleWell`, `CoupledProtonWell`, `Composite`, `D2`, `D2Cpmd`,
