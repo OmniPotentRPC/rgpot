@@ -3249,7 +3249,7 @@ if get_option('with_tests')
         if _rt[0] == 'LinkcellLoaderTest' or _rt[0] == 'MinimageLoaderTest'
             _case_depends += _beside_copies
         endif
-        if _rt[0].startswith('Potserv')
+        if _rt[0].startswith('Potserv') or _rt[0] == 'RpcClientBatchTest'
             _case_depends += [server]
             _case_env = _case_kw.get('env', {}) + {
                 'RGPOT_POTSERV': server.full_path(),

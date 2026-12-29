@@ -19,6 +19,7 @@
 #include <chrono>
 #include <clocale>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -125,7 +126,13 @@ if [[ -n ${FAKE_ORCA_FORBIDDEN_FDS:-} ]]; then
   done
 fi
 
-pgid_of() { awk -F') ' '{ split($2, f, " "); print f[3] }' "/proc/$1/stat"; }
+pgid_of() {
+  if [[ -r "/proc/$1/stat" ]]; then
+    awk -F') ' '{ split($2, f, " "); print f[3] }' "/proc/$1/stat"
+  else
+    ps -o pgid= -p "$1" | tr -d ' '
+  fi
+}
 mode=${FAKE_ORCA_MODE:-ok}
 case "$mode" in
   fail)
@@ -256,7 +263,16 @@ bool processGone(pid_t pid) {
 bool isZombie(pid_t pid) {
   std::ifstream in("/proc/" + std::to_string(pid) + "/stat");
   if (!in) {
-    return false;
+    // Without /proc, as on macOS, ps knows the state.
+    const std::string ask =
+        "ps -o stat= -p " + std::to_string(pid) + " 2>/dev/null";
+    std::FILE *ps = ::popen(ask.c_str(), "r");
+    if (ps == nullptr) {
+      return false;
+    }
+    const int state = std::fgetc(ps);
+    ::pclose(ps);
+    return state == 'Z';
   }
   std::string line;
   std::getline(in, line);
