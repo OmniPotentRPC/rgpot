@@ -15,8 +15,8 @@ Both tables list every option the build files declare.
 Pass an option to =meson setup= as =-D<option>=<value>=.
 A =feature= option takes =enabled=, =disabled= or =auto=.
 
-For a source archive, run =bash scripts/vendor/cache_rgsafemath.sh DIR=
-in a connected checkout of the same release.
+For a source archive, run =bash scripts/vendor/cache_rgsafemath.sh DIR= in a
+connected checkout of the same release.
 Copy =DIR= to the build machine.
 Set =MESON_PACKAGE_CACHE_DIR= to its absolute path before
 =meson setup bb --wrap-mode=nodownload=.
