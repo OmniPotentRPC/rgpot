@@ -31676,7 +31676,9 @@ potserv <port> <PotentialType> [--jobs <N>]
 ```
 
 - Inputs :: `port`, the TCP port to listen on, and `PotentialType`, the backend
-  name.
+  name. Use `0` to let the operating system assign a free port. Read the
+  port number from the startup line before connecting. The server owns
+  that port as long as it is listening.
   `LJ`, `LJCluster`, `Morse`, `SWSi`, `ZBL`, `Buckingham`, `Eckart`,
   `MullerBrown`, `ModifiedMullerBrown`, `LEPS-HH2`, `LEPS-HCl2`, `LEPS-FH2`,
   `DoubleWell`, `CoupledProtonWell`, `Composite`, `D2`, `D2Cpmd`,
@@ -46106,6 +46108,8 @@ The Rust core test job of CI builds the linkcell library that the EAM table test
 On macOS the C ABI stress test links the C++ library, the layout check reads mangled symbol names, and the EDIP test does not fuse the sum that it compares bit by bit.
 
 The macOS wheel job of CI counts the Fortran kernels again. They are private symbols of librgpot now, and the job listed only the public ones.
+
+With port zero, `potserv` reports the TCP port it has bound. Concurrent clients can start independent servers without racing to reserve a port.
 
 A release puts the Linux wheels on PyPI as soon as they pass. The macOS wheels and the source package follow when a Mac has built them, so a missing Mac no longer stops the whole upload.
 
