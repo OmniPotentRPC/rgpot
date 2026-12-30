@@ -35,6 +35,15 @@ static void morse_scalar(const double *x, size_t n, double rho, double *energy,
 }
 #undef RGPOT_MORSE_FMA
 
+#ifdef RGPOT_MORSE_SOFT_FMA
+#define RGPOT_MORSE_FMA fma
+static void morse_library_fma(const double *x, size_t n, double rho,
+                              double *energy, double *gradient) {
+#include "cambridge_morse_body.inc"
+}
+#undef RGPOT_MORSE_FMA
+#endif
+
 static void lj_scalar(const double *x, size_t n, double *energy,
                       double *gradient) {
 #include "cluster_lj_body.inc"
@@ -66,6 +75,12 @@ void rgpot_cambridge_morse(const double *x, size_t n, double rho,
     return;
   }
 #endif
+#ifdef RGPOT_MORSE_SOFT_FMA
+  if (__builtin_cpu_supports("fma")) {
+    morse_library_fma(x, n, rho, energy, gradient);
+    return;
+  }
+#endif
   morse_scalar(x, n, rho, energy, gradient);
 }
 
@@ -88,6 +103,16 @@ RGPOT_HIDDEN void rgpot_pair_test_morse_scalar(const double *x, size_t n,
                                                double rho, double *energy,
                                                double *gradient) {
   morse_scalar(x, n, rho, energy, gradient);
+}
+
+RGPOT_HIDDEN void rgpot_pair_test_morse_library_fma(const double *x, size_t n,
+                                                    double rho, double *energy,
+                                                    double *gradient) {
+#ifdef RGPOT_MORSE_SOFT_FMA
+  morse_library_fma(x, n, rho, energy, gradient);
+#else
+  morse_scalar(x, n, rho, energy, gradient);
+#endif
 }
 
 RGPOT_HIDDEN void rgpot_pair_test_morse_avx2(const double *x, size_t n,
