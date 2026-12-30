@@ -1,0 +1,7 @@
+# For s-dftd3 and dftd4. The source package holds a subproject only when its
+# wrap is in this directory, so their own wraps are not enough.
+[wrap-git]
+directory = mstore
+url = https://github.com/grimme-lab/mstore
+revision = v0.3.0
+depth = 1

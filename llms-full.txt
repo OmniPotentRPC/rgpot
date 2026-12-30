@@ -989,12 +989,12 @@ pip install 'rgpot[metatomic]'
 
 Where PyPI has no wheel for a platform, `pip` builds rgpot from the source
 package.
-That needs a C++20 compiler, `gfortran`, `cargo`, `git`, `pkg-config` and
-OpenBLAS with its headers.
+That needs a C++20 compiler, `gfortran`, `cargo`, `pkg-config` and OpenBLAS with
+its headers.
 On Ubuntu 24.04:
 
 ```bash
-sudo apt install g++ gfortran git pkg-config libopenblas-dev python3-venv python3-dev
+sudo apt install g++ gfortran pkg-config libopenblas-dev python3-venv python3-dev
 curl -sSf https://sh.rustup.rs | sh
 pip install --no-binary rgpot rgpot
 ```
@@ -46253,6 +46253,8 @@ Energies and forces were not affected and keep their bits.
 
 `pip install` of the source package no longer stops with `library 'metatensor' not found`.
 The build now looks for the metatensor and metatomic packages where it looks for torch: in every folder on the Python path, and not only in the one of the environment that is installed into.
+The source package now holds the Fortran libraries that s-dftd3 and dftd4 need, with their licences.
+Before, the build downloaded them and stopped where `git` was not installed.
 
 A Linux program that links rgpot statically finds `liblinkcell`, `libminimage` and `librgpot_mpi` in its own directory when a shell starts it by name from `PATH`.
 Before, it looked there only when it was started with a path, so its first neighbour search raised an error that named no library beside the program.
