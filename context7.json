@@ -1,0 +1,5 @@
+{
+  "projectTitle": "rgpot",
+  "description": "Cross-language RPC and C/C++/Rust/Python potential-energy-surface library with Cap'n Proto Potentials schema and UMA AOTI export.",
+  "rules": []
+}
