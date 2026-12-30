@@ -38,7 +38,6 @@ jobs:
       run: potctl ci cog-check --from 5185e13da3a0fa531ed1322ac66b156a8fd122dc
     timeout-minutes: 10
   tools:
-    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,11 +67,6 @@ on:
     - .github/workflows/release-prepare.yml
     - .github/actions/**
     - ci/gha/**
-    types:
-    - opened
-    - synchronize
-    - reopened
-    - closed
   workflow_dispatch:
     inputs:
       bump:

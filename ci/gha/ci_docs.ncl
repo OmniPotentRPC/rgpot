@@ -5,7 +5,7 @@ let P = S.pins in
   name = "Build and Deploy Documentation",
   on = {
     push = { branches = ["main", "develop"], tags = ["*"] },
-    pull_request = { types = S.pr_types },
+    pull_request = {},
     schedule = [{ cron = "0 8 * * 1" }],
   },
   # Workflow stays read-only. The deploy job opts into contents: write.
@@ -16,7 +16,6 @@ let P = S.pins in
       name = "Build documentation",
       "runs-on" = P.ubuntu,
       "timeout-minutes" = 10,
-      "if" = S.unless_closed,
       # One group per pull request or ref, so parallel pull requests do not
       # cancel each other or a pages deploy. A new push to the same ref still
       # cancels its build.
