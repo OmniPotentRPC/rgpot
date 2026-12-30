@@ -27,6 +27,11 @@ features = ["sse3", "ssse3", "sse4_1", "sse4_2", "popcnt", "avx", "avx2", "fma",
 reason = "AVX2/FMA cluster bodies entered only after the cached CPUID and XGETBV probe"
 
 [[allow]]
+symbol = "^rgsm_exp_fma(?:\\.cold)?$"
+features = ["avx", "fma"]
+reason = "target(\"fma\") exponential of rgsafemath_exp.h, called only after rgsm_cpu() reports FMA; GCC keeps that result on the stack, where the dispatch proof does not follow it"
+
+[[allow]]
 symbol = "^rgpot_detect_avx2_fma$"
 features = ["xsave"]
 reason = "xgetbv runs only after CPUID reports OSXSAVE"
