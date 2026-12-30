@@ -67,7 +67,7 @@ from pathlib import Path
 _SCRIPT_DIR = Path(__file__).resolve().parent
 if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
-from aoti_execstack import clear_pt2_execstack  # noqa: E402
+from aoti_execstack import clear_pt2_execstack, load_aoti  # noqa: E402
 from aoti_graph import canonicalize_strided_slices  # noqa: E402
 
 import numpy as np
@@ -1204,17 +1204,6 @@ def aoti_package(exported, path: Path, metadata=None):
             torch.use_deterministic_algorithms(previous, warn_only=warn_only)
     clear_pt2_execstack(path)
     return path
-
-
-def load_aoti(path: Path):
-    fn = _first_import(
-        [
-            "torch._inductor.aoti_load_package",
-            "torch._inductor.package.load_package",
-            "torch.export.load",
-        ]
-    )
-    return fn(str(path))
 
 
 def run_aoti(pkg, args):

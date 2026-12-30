@@ -1,0 +1,16 @@
+[build-system]
+requires = ["uv_build>=0.9,<0.15"]
+build-backend = "uv_build"
+
+[project]
+name = "rgpot-aoti"
+# [[[cog import rgpot_version as v; cog.outl(f'version = "{v.VERSION}"')]]]
+version = "4.1.1"
+# [[[end]]]
+description = "Prepare AOTInductor models with a non-executable stack"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = []
+
+[project.scripts]
+rgpot-aoti = "rgpot_aoti:main"
