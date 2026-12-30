@@ -1303,11 +1303,26 @@ else
     message('highway: scalar kernels only')
 endif
 
+if not get_option('with_rpc_client_only')
+    # The scalar headers of rgsafemath, at the commit third_party/rgsafemath/PIN
+    # names. EAM is also compiled by standalone tests that do not link librgpot.
+    _scalar_inc = include_directories('third_party/rgsafemath')
+    _scalar_dep = declare_dependency(include_directories: _scalar_inc)
+    _incdirs += [_scalar_inc]
+    if not meson.is_subproject()
+        install_headers(
+            'third_party/rgsafemath/rgsafemath_scalar.hpp',
+            'third_party/rgsafemath/rgsafemath_exp.h',
+        )
+    endif
+endif
+
 # --------------------- Projects
 _incdirs += [include_directories('CppCore'), include_directories('include')]
 # One implementation of the generic engine ABI identity. Every engine plugin
 # adds this source through its target's source list.
 engine_abi_stamp_source = files('CppCore/rgpot/engine/EngineAbiStamp.cc')
+engine_abi_header = files('CppCore/rgpot/engine_c_abi.h')
 subdir('CppCore')
 rgpot_has_rpc = _rpc_stack
 if get_option('with_rpc_client_only')

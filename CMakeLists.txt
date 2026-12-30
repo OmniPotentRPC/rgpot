@@ -614,7 +614,11 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
                  NO_DEFAULT_PATH REQUIRED)
     list(APPEND RGPOT_SOURCES CppCore/rgpot/CBEPot/CBEPot.cc)
   endif()
+  # EAM and Cambridge Morse include the scalar headers of rgsafemath, at the
+  # commit third_party/rgsafemath/PIN names.
+  set(_scalar_dir "${CMAKE_CURRENT_SOURCE_DIR}/third_party/rgsafemath")
   add_library(rgpot ${RGPOT_SOURCES})
+  target_include_directories(rgpot PUBLIC "$<BUILD_INTERFACE:${_scalar_dir}>")
   # A static rgpot passes rgpot_nlist's OpenMP::OpenMP_CXX to its consumers
   # as a link-only dependency, so the installed package has to define it.
   # Link-only drops the imported target's link options, so the prefix
@@ -1093,6 +1097,9 @@ if(RGPOT_IS_TOP_LEVEL)
               LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
               RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     endif()
+    install(FILES "${_scalar_dir}/rgsafemath_scalar.hpp"
+                  "${_scalar_dir}/rgsafemath_exp.h"
+            DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
     install(FILES CppCore/rgpot/calculator_mpi_abi.h include/rgpot/plugin.h
             DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/rgpot)
     install(

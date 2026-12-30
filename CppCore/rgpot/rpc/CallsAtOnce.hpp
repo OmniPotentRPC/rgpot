@@ -49,6 +49,7 @@
 #include <kj/debug.h>
 #include <kj/exception.h>
 
+#include "rgpot/rpc/ListenOnLocalhost.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
 
 namespace rgpot::rpc {
@@ -444,17 +445,15 @@ private:
   std::vector<Waiting *> m_waiting;
 };
 
-/// Accepts connections on @p host and @p port for @p threads, and does not
-/// return. @p listening is called once the port is bound. Throws only before
-/// that.
-[[noreturn]] inline void acceptFor(ConnectionThreads &threads, const char *host,
-                                   unsigned port,
-                                   const std::function<void()> &listening) {
+/// Accepts connections on @c localhost and @p port for @p threads, and does not
+/// return. @p listening receives the bound port, including when @p port is
+/// zero. The function throws only before it starts accepting connections.
+[[noreturn]] inline void acceptFor(ConnectionThreads &threads, unsigned port,
+                                   const std::function<void(unsigned)> &listening) {
   auto io = kj::setupAsyncIo();
-  auto address =
-      io.provider->getNetwork().parseAddress(host, port).wait(io.waitScope);
-  auto listener = address->listen();
-  listening();
+  auto listener =
+      listenOnLocalhost(io.provider->getNetwork(), io.waitScope, port);
+  listening(listener->getPort());
   for (;;) {
     try {
       auto connection = listener->accept().wait(io.waitScope);

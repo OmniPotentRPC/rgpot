@@ -31757,6 +31757,12 @@ potserv <port> <PotentialType> [--jobs <N>]
 
 - Inputs :: `port`, the TCP port to listen on, and `PotentialType`, the backend
   name.
+  Use `0` to let the operating system assign a free port.
+  Read the port number from the startup line before connecting.
+  The server owns that port as long as it is listening.
+  It listens at that one port on every address of `localhost`.
+  An address that the machine does not have, such as `::1` without IPv6, is left
+  out.
   `LJ`, `LJCluster`, `Morse`, `SWSi`, `ZBL`, `Buckingham`, `Eckart`,
   `MullerBrown`, `ModifiedMullerBrown`, `LEPS-HH2`, `LEPS-HCl2`, `LEPS-FH2`,
   `DoubleWell`, `CoupledProtonWell`, `Composite`, `D2`, `D2Cpmd`,
@@ -32298,7 +32304,7 @@ That moves the last bits.
 
 ### CMake
 
-Pass an option as `-DNAME=ON` or `-DNAME=OFF` to `cmake`.
+Pass a Boolean option as `-DNAME=ON` or `-DNAME=OFF` to `cmake`.
 
 | Option | Type | Default | Description |
 |-|-|-|-|
@@ -46167,19 +46173,10 @@ towncrier marker.
 
 ## Unreleased
 
-Refreshed the weekly public adoption statistics.
-
-The test of the CH5 2008 jets compares them with the compiled surface again. Its stored forces and Hessian products come from a library whose forces have the unit of its energy.
-
 The Meson and CMake test jobs and the job that runs the tests under `OMP_THREAD_LIMIT` may take 45 minutes instead of 30.
 On a slow machine they were stopped although no test had failed.
 
 The installed CMake package works for a project in C alone with a static `rgpot`, which stopped at a missing OpenMP target. A program links a shared `rgpot` whose Highway was built with it; the package did not say where that library is, and the linker reported undefined `hwy` symbols.
-
-On CPython 3.14 the ThreadSanitizer pytest job suppresses a data race
-whose top frame is `clear_gen_frame`, the interpreter write of a
-generator frame's `previous` pointer read by `PyFrame_GetBack`.
-A race whose top frame is in rgpot is still reported.
 
 `rgpot-core` builds on eindir-core 0.11 or 0.12 and dlpk 0.4.1, where it took eindir-core 0.8.1 and dlpk 0.1.5.
 Rust code that passes `dlpk` or eindir types to rgpot needs the same versions.
@@ -46207,24 +46204,8 @@ The Linux jobs of CI run when GitHub has no Mac.
 They waited for a job that built `potctl` on Linux and on macOS, and were skipped when its macOS half got no machine.
 The macOS jobs now build `potctl` themselves.
 
-The dual annealing test of the LJ7 tutorial skips under ThreadSanitizer, where it needs about as long as the test timeout allows.
-
-The LJ7 ground-state tutorial and `tests/ase_vs_anneal.py` relax the
-disordered start with ASE's `LBFGSLineSearch`.
-Plain `LBFGS` has no line search, and from this start the rounding of the
-machine decided where it ended.
-The minimum at -12.3029 that the tutorial named had lost an atom.
-`LBFGSLineSearch` ends at -15.5331 on every OpenBLAS kernel tried.
-The tests check energies, forces and that the cluster is whole, and no
-longer the number of steps.
-
-The Rust core test job of CI builds the linkcell library that the EAM table tests load.
-On macOS the C ABI stress test links the C++ library, the layout check reads mangled symbol names, and the EDIP test does not fuse the sum that it compares bit by bit.
-
 On macOS, `potctl` gives every Meson program the run path of the pixi libraries.
 `MinImageIsaVariants` and `nlist_rust` no longer fail on a Mac with System Integrity Protection, which drops `DYLD_*` when a test starts through `/bin/sh`.
-
-The macOS wheel job of CI counts the Fortran kernels again. They are private symbols of librgpot now, and the job listed only the public ones.
 
 Calculator pages have individual link descriptions and a preview image.
 The documentation tests cover generated references and pages with their own images.
@@ -46235,17 +46216,11 @@ On eight OpenMP threads, for example, every thread of the mesh wrote the
 phase times and the stress flag, and only the first one does now.
 Energies and forces were not affected and keep their bits.
 
-A release puts the Linux wheels on PyPI as soon as they pass. The macOS wheels and the source package follow when a Mac has built them, so a missing Mac no longer stops the whole upload.
-
-The Rust coverage job installs the OpenMP library of its clang, which the linkcell build needs.
-
 A Linux program that links rgpot statically finds `liblinkcell`, `libminimage` and `librgpot_mpi` in its own directory when a shell starts it by name from `PATH`.
 Before, it looked there only when it was started with a path, so its first neighbour search raised an error that named no library beside the program.
 The same holds for a program that was started with a relative path and changed its directory before the first search.
 macOS did this already.
 Through a symbolic link, macOS looks beside the program and not beside the link.
-
-The Tersoff test that compares thread settings runs once in the parallel test jobs, where five repeats took much of the test timeout under ThreadSanitizer.
 
 The Meson test `RpcClientBatchTest` runs on macOS.
 It looked for `potserv` through `/proc/self/exe`, which only Linux has.
@@ -46253,9 +46228,6 @@ The tests of ORCA and of the dxtb engine no longer need `/proc` either.
 
 The `rgpot-tsan` CI job builds rgpot with OpenMP and loads Archer, so ThreadSanitizer sees the parallel regions.
 It also runs six C++ test programs whose systems are large enough to put those regions on several threads.
-
-Three test files read the tutorial, the workflows and the type stub from the checkout, so they also pass in the wheel jobs.
-Each pull request that starts the Python jobs now runs the Python tests once from a copy of the folder that the wheel jobs use.
 
 ---
 
@@ -47029,18 +47001,20 @@ Use the `dev` type when library, CLI and crate behaviour stay the same.
 cog check --ignore-merge-commits <baseline>..HEAD
 ```
 
-The baseline is the newest landed commit whose subject has no type separator.
+The baseline is a merge on `develop` that has every landed subject without a
+type separator behind it.
 The workflow names that revision.
-A pull request base range includes it, because the base is an ancestor of the
-head and the commit is not on the base.
-A latest-tag range includes it too, because the latest tag is its ancestor.
+The history has two copies of the older commits, and the merge has both.
+A baseline inside one copy leaves the other copy in the walk.
+When a later merge brings in such subjects again, move the baseline to it.
+A latest-tag range does not work while the tag has only one copy.
 There is no `cog check --from`.
 `--from-latest-tag` is a boolean, and it shares a group with a positional range,
 so a range does not also apply the tag setting.
 `cog.toml` sets `ignore_merge_commits = true`, which skips a commit with more
 than one parent.
 The landed subjects have one parent, so that skip does not drop them.
-The baseline start is exclusive, so those subjects stay out of the walk.
+The walk leaves out the baseline and all that is behind it.
 Commits after the baseline stay in the walk.
 A new subject with no type separator still fails.
 A develop sync whose subject is `merge:` has one parent, so the checker still
@@ -47385,6 +47359,9 @@ The ledger is append only.
 when the pinned schema renumbers, retypes or drops a recorded ordinal, when a
 vendored file is not the pinned file, when the two copies differ, and when a
 copy disagrees with the ledger.
+A new line must follow every line of `--base`.
+Only a `local` line may stand among them, if an `upstream` line after all of
+them retires it.
 Without `--fetch` (or `--upstream` naming a local `potential.capnp`) it skips
 the comparison with the pin and checks the rest.
 The `schema_ledger` job of `CI (orchestrator)` runs this check with `--fetch`

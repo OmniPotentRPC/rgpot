@@ -31,6 +31,7 @@
 
 #include "potserv_process.hpp"
 #include "rgpot/rpc/CallsAtOnce.hpp"
+#include "rgpot/rpc/ListenOnLocalhost.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
 
 using Catch::Matchers::ContainsSubstring;
@@ -472,6 +473,66 @@ TEST_CASE("potserv refuses a --jobs it cannot use", "[potserv]") {
   CHECK_FALSE(server.running());
   CHECK(server.exitStatus() == 1);
   CHECK_THAT(server.output(), ContainsSubstring("--jobs"));
+}
+
+TEST_CASE("potserv reports distinct bound ports for live servers", "[potserv]") {
+  const PotservProcess serial("LJ", {"--jobs", "1"});
+  INFO(serial.output());
+  REQUIRE(serial.running());
+  const PotservProcess parallel("LJ", {"--jobs", "2"});
+  INFO(parallel.output());
+  REQUIRE(parallel.running());
+  CHECK(serial.port() != parallel.port());
+}
+
+TEST_CASE("potserv answers on every address of localhost at its port",
+          "[potserv]") {
+  const std::string jobs = GENERATE("1", "2");
+  CAPTURE(jobs);
+  const PotservProcess server("LJ", {"--jobs", jobs});
+  INFO(server.output());
+  REQUIRE(server.running());
+  addrinfo hints{};
+  hints.ai_socktype = SOCK_STREAM;
+  addrinfo *found = nullptr;
+  REQUIRE(::getaddrinfo("localhost", std::to_string(server.port()).c_str(),
+                        &hints, &found) == 0);
+  for (const addrinfo *at = found; at != nullptr; at = at->ai_next) {
+    const int fd = ::socket(at->ai_family, at->ai_socktype, at->ai_protocol);
+    const bool connected =
+        fd >= 0 && ::connect(fd, at->ai_addr, at->ai_addrlen) == 0;
+    const int error = errno;
+    if (fd >= 0) {
+      ::close(fd);
+    }
+    // Without IPv6 the name can still have the address.
+    CAPTURE(at->ai_family, error);
+    CHECK((connected || fd < 0 || error == EADDRNOTAVAIL));
+  }
+  ::freeaddrinfo(found);
+}
+
+TEST_CASE("an address that cannot be bound does not stop the others",
+          "[potserv]") {
+  auto io = kj::setupAsyncIo();
+  kj::Network &network = io.provider->getNetwork();
+  // 192.0.2.1 is reserved for documentation, so no machine has it.
+  auto some = rgpot::rpc::listenOnEvery(network, io.waitScope,
+                                              {"192.0.2.1", "127.0.0.1"}, 0);
+  CHECK(some->getPort() != 0);
+  CHECK_THROWS_WITH(
+      rgpot::rpc::listenOnEvery(network, io.waitScope, {"192.0.2.1"}, 0),
+      ContainsSubstring("no address of this machine"));
+}
+
+TEST_CASE("the search for a common port ends", "[potserv]") {
+  auto io = kj::setupAsyncIo();
+  // The second socket never gets the port that the first one holds.
+  CHECK_THROWS_WITH(
+      rgpot::rpc::listenOnEvery(io.provider->getNetwork(), io.waitScope,
+                                {"127.0.0.1", "127.0.0.1"}, 0),
+      ContainsSubstring("no port is free on every address") &&
+          ContainsSubstring("in use"));
 }
 
 TEST_CASE("potserv exits when its port is taken", "[potserv]") {

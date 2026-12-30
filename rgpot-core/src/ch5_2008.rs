@@ -19,9 +19,9 @@
 
 use std::os::raw::c_void;
 
-use crate::jet::{JetError, TaylorJet, rgpot_interval_t, serve_taylor_jet};
+use crate::jet::{rgpot_interval_t, serve_taylor_jet, JetError, TaylorJet};
 use crate::status::{catch_unwind, rgpot_status_t, set_last_error};
-use crate::taylor::{Interval, Side, Taylor, side};
+use crate::taylor::{side, Interval, Side, Taylor};
 use crate::tensor::copy_i32_tensor;
 use crate::types::rgpot_force_input_t;
 

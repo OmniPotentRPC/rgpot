@@ -172,18 +172,20 @@ Use the =dev= type when library, CLI and crate behaviour stay the same.
 cog check --ignore-merge-commits <baseline>..HEAD
 #+end_src
 
-The baseline is the newest landed commit whose subject has no type separator.
+The baseline is a merge on =develop= that has every landed subject without a
+type separator behind it.
 The workflow names that revision.
-A pull request base range includes it, because the base is an ancestor of the
-head and the commit is not on the base.
-A latest-tag range includes it too, because the latest tag is its ancestor.
+The history has two copies of the older commits, and the merge has both.
+A baseline inside one copy leaves the other copy in the walk.
+When a later merge brings in such subjects again, move the baseline to it.
+A latest-tag range does not work while the tag has only one copy.
 There is no =cog check --from=.
 =--from-latest-tag= is a boolean, and it shares a group with a positional range,
 so a range does not also apply the tag setting.
 =cog.toml= sets =ignore_merge_commits = true=, which skips a commit with more
 than one parent.
 The landed subjects have one parent, so that skip does not drop them.
-The baseline start is exclusive, so those subjects stay out of the walk.
+The walk leaves out the baseline and all that is behind it.
 Commits after the baseline stay in the walk.
 A new subject with no type separator still fails.
 A develop sync whose subject is =merge:= has one parent, so the checker still

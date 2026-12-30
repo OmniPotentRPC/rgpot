@@ -43,6 +43,9 @@ The ledger is append only.
 when the pinned schema renumbers, retypes or drops a recorded ordinal, when a
 vendored file is not the pinned file, when the two copies differ, and when a
 copy disagrees with the ledger.
+A new line must follow every line of =--base=.
+Only a =local= line may stand among them, if an =upstream= line after all of
+them retires it.
 Without =--fetch= (or =--upstream= naming a local =potential.capnp=) it skips
 the comparison with the pin and checks the rest.
 The =schema_ledger= job of =CI (orchestrator)= runs this check with =--fetch=

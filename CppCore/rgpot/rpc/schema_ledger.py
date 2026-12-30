@@ -25,7 +25,9 @@ the next pin.
 
 check fails when
 
-* a ledger line changes or disappears relative to --base (append only),
+* a ledger line changes or disappears relative to --base, or a new one
+  stands before its lines (append only). A new local line may stand there
+  if an upstream line after all of them retires it,
 * a local entry has no later upstream line retiring it,
 * a vendored copy declares an entry the ledger lacks, or differs from the
   ledger in any entry,
@@ -466,7 +468,12 @@ def check_append_only(base: list[Entry], current: list[Entry]) -> list[str]:
             errors.append(f"ledger entry moved: {old.line()}")
         else:
             last = at
+    # A merge can place a branch's local line among base's lines. That is only
+    # history when an upstream line after all of them retires it.
+    adopted = {e.key for e in current[last + 1 :] if e.origin == "upstream"}
     for entry in current[: last + 1]:
+        if entry.origin == "local" and entry.key in adopted:
+            continue
         if ident(entry) not in old_keys:
             errors.append(f"ledger entry inserted before existing ones: {entry.line()} (append at the end)")
     return errors

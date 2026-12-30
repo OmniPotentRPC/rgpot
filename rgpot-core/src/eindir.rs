@@ -25,7 +25,7 @@ use std::sync::{Arc, Mutex};
 use dlpk::sys::DLManagedTensorVersioned;
 
 use crate::fused::{
-    FusedCache, FusedError, FusedSettings, FusedValue, lock, rgpot_fused_error_kind_t,
+    lock, rgpot_fused_error_kind_t, FusedCache, FusedError, FusedSettings, FusedValue,
 };
 use crate::hessian::HessianState;
 use crate::hvp::HvpState;
@@ -52,8 +52,8 @@ use crate::types::{rgpot_force_input_t, rgpot_force_out_t};
 
 pub use eindir_core::ffi::eindir_status_t;
 pub use eindir_core::ffi::{
-    EindirEvalFn, EindirFreeFn, EindirGradFn, eindir_abi_stamp_t, eindir_objective_eval,
-    eindir_objective_grad, eindir_objective_has_grad, eindir_objective_t,
+    eindir_abi_stamp_t, eindir_objective_eval, eindir_objective_grad, eindir_objective_has_grad,
+    eindir_objective_t, EindirEvalFn, EindirFreeFn, EindirGradFn,
 };
 
 /// The eindir ABI stamp of the `eindir_objective_t` base that
@@ -1461,8 +1461,8 @@ mod tests {
     #[cfg(feature = "schema")]
     mod peer {
         use super::*;
-        use crate::Potentials_capnp::capabilities::{Builder as Caps, Operation};
         use crate::c_api::potential::rgpot_potential_calculate;
+        use crate::Potentials_capnp::capabilities::{Builder as Caps, Operation};
         use capnp::message::Builder as Message;
 
         fn caps_bytes(edit: impl FnOnce(&mut Caps<'_>)) -> Vec<u8> {

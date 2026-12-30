@@ -95,7 +95,7 @@ That moves the last bits.
 
 ** CMake
 
-Pass an option as =-DNAME=ON= or =-DNAME=OFF= to =cmake=.
+Pass a Boolean option as =-DNAME=ON= or =-DNAME=OFF= to =cmake=.
 
 | Option | Type | Default | Description |
 |-|-|-|-|

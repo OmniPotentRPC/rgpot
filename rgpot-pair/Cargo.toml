@@ -1,11 +1,11 @@
 [package]
 name = "rgpot-pair"
 version.workspace = true
-edition = "2021"
+edition.workspace = true
 rust-version.workspace = true
 description = "Inlinable unshifted cluster pair kernels for rgpot"
-license = "MIT"
-repository = "https://github.com/OmniPotentRPC/rgpot"
+license.workspace = true
+repository.workspace = true
 readme = "README.md"
 keywords = ["potential-energy", "lennard-jones", "morse", "gupta", "molecular-dynamics"]
 categories = ["science"]
@@ -15,4 +15,5 @@ include = ["build.rs", "src/**/*.rs", "csrc/**/*", "README.md", "Cargo.toml"]
 cc = "1.4.2"
 
 [dependencies]
-rgsafemath-core = "0.10.1"
+# third_party/rgsafemath holds the C headers of the same version.
+rgsafemath-core = "0.18.2"

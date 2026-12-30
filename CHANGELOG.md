@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- towncrier release notes start -->
 
-## [4.1.0] - 2026-12-27
+## [4.1.0] - 2026-12-29
 
 [4.1.0]: https://github.com/OmniPotentRPC/rgpot/tree/v4.1.0
 
@@ -81,6 +81,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - librgpot exports rgpot_minimage_nearest, the nearest periodic image of a batch of difference vectors in any cell shape. It takes minimage's search, or rgpot's own when no minimage library can be loaded.
 
 ### Developer
+
+- The release tests build linkcell and minimage for the Rust EAM tests and check the pair kernels against rgsafemath 0.18.
 
 - A stored neighbour list of a cell that is almost at right angles, with
   off-diagonal entries near 1e-12 of its edges, holds no pair outside the search
@@ -207,7 +209,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The free-threaded test suite looks up SciPy's BLAS and LAPACK routines before its parallel threads start.
 - `PotservLargeTest` asks `potserv` for a Hessian-vector product of one million atoms, which passes only when the server reads each list of the request once.
 
+- A release puts the Linux wheels on PyPI as soon as they pass. The macOS wheels and the source package follow when a Mac has built them, so a missing Mac no longer stops the whole upload.
+- On CPython 3.14 the ThreadSanitizer pytest job suppresses a data race
+  whose top frame is `clear_gen_frame`, the interpreter write of a
+  generator frame's `previous` pointer read by `PyFrame_GetBack`.
+  A race whose top frame is in rgpot is still reported.
+- The EAM kernel uses the scalar exponential in rgsafemath. Both build systems
+  install the header with the EAM interface. The two headers of rgsafemath are in
+  `third_party/rgsafemath`, so a build needs no network for them. A test compares
+  them with their checksums and with the version that `rgpot-pair` asks for.
+- The Rust core test job of CI builds the linkcell library that the EAM table tests load.
+  On macOS the C ABI stress test links the C++ library, the layout check reads mangled symbol names, and the EDIP test does not fuse the sum that it compares bit by bit.
+- The Rust coverage job installs the OpenMP library of its clang, which the linkcell build needs.
+- The Tersoff test that compares thread settings runs once in the parallel test jobs, where five repeats took much of the test timeout under ThreadSanitizer.
+- The dual annealing test of the LJ7 tutorial skips under ThreadSanitizer, where it needs about as long as the test timeout allows.
+- The macOS wheel job of CI counts the Fortran kernels again. They are private symbols of librgpot now, and the job listed only the public ones.
+- The test of the CH5 2008 jets compares them with the compiled surface again. Its stored forces and Hessian products come from a library whose forces have the unit of its energy.
+- Three test files read the tutorial, the workflows and the type stub from the checkout, so they also pass in the wheel jobs.
+  Each pull request that starts the Python jobs now runs the Python tests once from a copy of the folder that the wheel jobs use.
+
+- The `prepare` job checks the commits of a pull request again. It started inside one of the two copies of the older history and reported the subjects of the other.
+- Use the server from the build tree for the RPC batch test and check process state and socket inheritance on systems without a mounted `/proc`.
+
+- The Meson and CMake test jobs and the job that runs the tests under `OMP_THREAD_LIMIT` may take 45 minutes instead of 30. On a slow machine they were stopped although no test had failed.
+- `schema_ledger.py check --base` accepts a `local` line that a merge left between older lines, if an `upstream` line after all of them retires it. The check stopped the merge of `develop` into `main` although no ordinal had changed.
+
 ### Changed
+
+- Cambridge Morse and the Rust pair functions use the rgsafemath exponential. The host math library no longer determines the Morse energy or the number of calls in a quench.
 
 - A stored neighbour list is kept when the box changes but brings no periodic image into reach: a new edge along an open axis, or a periodic edge of an orthogonal cell that stays longer than the spread of the atoms by more than the cutoff plus the skin. A cluster in a box that follows its atoms rebuilt its list on every call and now rebuilds it when an atom has moved by half the skin.
 - A stored neighbour list takes less than half the time to build on one thread. Each pair is read once from the linkcell grid and filed under both atoms in index order, where every row was read in full and sorted, and linkcell's distance decides every pair that is not within rounding of the search radius. A `MorsePot` call that rebuilds the list of 1,000 platinum atoms takes 7.0 ms instead of 14.6 ms. The list, the energies and the forces are the same.
@@ -463,6 +492,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A unit that the server cannot convert now fails the request.
 - macOS builds keep the Fortran kernels' C entry points inside librgpot. Those names stay available to the C++ potentials and are not part of the shared library's export set, matching the Linux library.
 
+- The LJ7 ground-state tutorial and `tests/ase_vs_anneal.py` relax the
+  disordered start with ASE's `LBFGSLineSearch`.
+  Plain `LBFGS` has no line search, and from this start the rounding of the
+  machine decided where it ended.
+  The minimum at -12.3029 that the tutorial named had lost an atom.
+  `LBFGSLineSearch` ends at -15.5331 on every OpenBLAS kernel tried.
+  The tests check energies, forces and that the cluster is whole, and no
+  longer the number of steps.
+- With port zero, `potserv` reports the TCP port it has bound. Concurrent clients can start independent servers without racing to reserve a port. The port is the same on `127.0.0.1` and `[::1]`.
+- `potserv` starts on a machine without IPv6 whose `localhost` also names `::1`. It leaves that address out with a note on standard error; it stopped with "Cannot assign requested address".
+
+### Miscellaneous
+
+- Refreshed the weekly public adoption statistics.
 
 ## [4.0.0] - 2026-12-26
 
