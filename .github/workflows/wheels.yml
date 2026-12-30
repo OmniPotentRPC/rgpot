@@ -516,7 +516,7 @@ jobs:
       # pip keeps the build requirements in another folder than build does.
       # nodownload stops the build when it needs a library that is not packed.
       # A user's machine need not have git, so it is moved away for this step.
-      - name: Install with pip and import, without git
+      - name: Install with pip and get an energy, without git
         run: |
           git_path=$(command -v git)
           sudo mv "$git_path" "$git_path.away"
@@ -526,7 +526,15 @@ jobs:
           TMPDIR="$RUNNER_TEMP" "$RUNNER_TEMP/sdist-use/bin/python" -m pip install \
             --config-settings=setup-args=-Dwrap_mode=nodownload dist/*.tar.gz
           cd "$RUNNER_TEMP"
-          sdist-use/bin/python -c 'import rgpot; print(rgpot.__version__, rgpot.__file__)'
+          sdist-use/bin/python - <<'PY'
+          import numpy as np
+          import rgpot
+          pos = np.array([[0.0, 0.0, 0.0], [1.1, 0.0, 0.0]])
+          types = np.array([1, 1], dtype=np.int32)
+          energy, _, _ = rgpot.evaluate_lj(pos, types, np.eye(3) * 10.0)
+          print(rgpot.__version__, rgpot.__file__, energy)
+          assert np.isfinite(energy) and energy < 0
+          PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sdist
