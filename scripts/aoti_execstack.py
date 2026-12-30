@@ -11,6 +11,7 @@ from rgpot_aoti import (  # noqa: E402
     clear_elf_gnu_stack,
     clear_pt2_execstack,
     elf_needs_gnu_stack_clear,
+    load_aoti,
     main,
     prepared_pt2,
 )
@@ -19,6 +20,7 @@ __all__ = [
     "clear_elf_gnu_stack",
     "clear_pt2_execstack",
     "elf_needs_gnu_stack_clear",
+    "load_aoti",
     "main",
     "prepared_pt2",
 ]

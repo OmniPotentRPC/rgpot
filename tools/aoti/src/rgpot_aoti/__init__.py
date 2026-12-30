@@ -87,6 +87,14 @@ def prepared_pt2(path: Path, *, directory: Path | None = None) -> Iterator[Path]
         yield target if _write_copy(source, target) else source
 
 
+def load_aoti(path: Path, *, directory: Path | None = None):
+    """Load a trusted compiled package with the caller's installed PyTorch."""
+    from torch._inductor import aoti_load_package
+
+    with prepared_pt2(path, directory=directory) as ready:
+        return aoti_load_package(str(ready))
+
+
 def clear_pt2_execstack(path: Path) -> bool:
     """Replace a package atomically if a shared object requests an executable stack."""
     path = Path(path)
