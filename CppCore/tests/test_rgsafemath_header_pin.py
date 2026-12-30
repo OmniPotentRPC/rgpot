@@ -26,6 +26,16 @@ def first(pattern: str, path: Path) -> str:
     return found.group(1)
 
 
+def locked_for_pair(lock: Path) -> str:
+    """The rgsafemath-core that rgpot-pair links; eindir-core may lock another."""
+    pair = first(r'^name = "rgpot-pair"\n((?:.+\n)+)', lock)
+    # Cargo.lock adds the version to a dependency only when it has several.
+    named = re.search(r'^ "rgsafemath-core ([^" ]+)', pair, re.MULTILINE)
+    if named:
+        return named.group(1)
+    return first(r'^name = "rgsafemath-core"\nversion = "([^"]+)"$', lock)
+
+
 def main() -> int:
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.cwd()
     vendored = root / "third_party" / "rgsafemath"
@@ -53,13 +63,11 @@ def main() -> int:
     asked = first(
         r'^rgsafemath-core = "([^"]+)"$', root / "rgpot-pair" / "Cargo.toml"
     )
-    locked = first(
-        r'^name = "rgsafemath-core"\nversion = "([^"]+)"$', root / "Cargo.lock"
-    )
+    locked = locked_for_pair(root / "Cargo.lock")
     require(
         asked == version and locked == version,
         f"the headers are rgsafemath {version}, rgpot-pair asks for {asked} "
-        f"and Cargo.lock has {locked}",
+        f"and Cargo.lock has {locked} for it",
     )
     print(f"ok: the rgsafemath headers match their pin and the crate ({version})")
     return 0
