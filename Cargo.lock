@@ -725,7 +725,7 @@ dependencies = [
 
 [[package]]
 name = "rgpot-core"
-version = "4.1.0"
+version = "4.1.1"
 dependencies = [
  "capnp",
  "capnp-rpc",
@@ -748,10 +748,10 @@ dependencies = [
 
 [[package]]
 name = "rgpot-pair"
-version = "4.1.0"
+version = "4.1.1"
 dependencies = [
  "cc",
- "rgsafemath-core 0.18.2",
+ "rgsafemath-core 0.20.3",
 ]
 
 [[package]]
@@ -762,9 +762,9 @@ checksum = "383f0e8e6700afd28e14858de57c75d8baad032df6379e163468e8bb26e898ba"
 
 [[package]]
 name = "rgsafemath-core"
-version = "0.18.2"
+version = "0.20.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "78d1b83baec942aa26751b60e9dee88860677e95023683d91bf5ef7f8935a2eb"
+checksum = "cbc52c3ebf3e609ac2d39bc1fbeba5b056535dfbdd118d90f778d6e136bd6d15"
 
 [[package]]
 name = "rustix"
