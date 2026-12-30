@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Python helper in `tools/aoti` loads compiled models on systems that refuse an executable stack. It prepares a temporary copy for the loader and leaves the original archive and weights intact.
 - The Rust and C++ Morse potentials use the same rgsafemath 0.20.3 exponential, including for separations that give subnormal values. The C++ build includes the two matching headers for offline use.
+- `pip install` of the source package no longer stops with `library 'metatensor' not found`.
+  The build now looks for the metatensor and metatomic packages in every folder on the Python path, as it does for torch.
+  The source package now holds the Fortran libraries that s-dftd3 and dftd4 need, with their licences.
+  Before, the build downloaded them with `git`. The build now also works where `git` is not installed.
 
 
 ## [4.1.0] - 2026-12-29

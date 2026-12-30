@@ -812,7 +812,10 @@ if get_option('with_metatomic') or get_option('with_uma')
     #   or first torch/version.py on sys.path (PYTHONPATH prefixes).
     # Prefer manual -isystem/-L over cmake Torch: old/CUDA wheels break cmake
     # with missing nvcc; libtorch_cpu.so is enough for the engine plugin.
-    # Metatomic multi-ABI headers always come from the host purelib.
+    # The metatensor and metatomic packages come from the first sys.path entry
+    # that holds metatensor/lib. For the multi-ABI prefixes, which hold torch
+    # alone, that is the host purelib. pip keeps build requirements in a
+    # folder that is on sys.path and is not the purelib.
     _py_probe = run_command(
         find_program('python3'),
         '-c',
@@ -846,6 +849,12 @@ def torch_root() -> Path:
         return host.parent
     raise SystemExit("torch not found (set RGPOT_TORCH_ROOT or install torch)")
 
+def metatensor_site() -> Path:
+    for entry in sys.path:
+        if (Path(entry) / "metatensor" / "lib").is_dir():
+            return Path(entry).resolve()
+    return purelib
+
 troot = torch_root()
 version_file = troot / "version.py"
 if version_file.is_file():
@@ -868,7 +877,7 @@ inc = troot / "include"
 api_inc = troot / "include" / "torch" / "csrc" / "api" / "include"
 if not (libdir / "libtorch_cpu.so").is_file() and not (libdir / "libtorch_cpu.dylib").is_file():
     raise SystemExit(f"libtorch_cpu not under {libdir}")
-print(purelib)
+print(metatensor_site())
 print(version)
 print(libdir)
 print(inc)
@@ -876,7 +885,7 @@ print(api_inc)
 ''',
         check: true,
     ).stdout().strip().split('\n')
-    _py_purelib = _py_probe[0]
+    _mts_site = _py_probe[0]
     _torch_major = _py_probe[1]
     _torch_libdir = _py_probe[2]
     _torch_inc = _py_probe[3]
@@ -925,30 +934,30 @@ endif
 if get_option('with_metatomic')
     # metatensor-torch / metatomic-torch headers live in the
     # python interpreter's site-packages under
-    # <purelib>/metatensor/torch/torch-X.Y/include and
-    # <purelib>/metatomic/torch/torch-X.Y/include. The cmake /
+    # <site>/metatensor/torch/torch-X.Y/include and
+    # <site>/metatomic/torch/torch-X.Y/include. The cmake /
     # pkg-config dependency lookups don't see those, and
-    # find_library() doesn't add include paths. Ask sysconfig for
-    # the right purelib and propagate -isystem includes manually.
+    # find_library() doesn't add include paths. The probe above
+    # gives <site>; the -isystem includes are propagated manually.
     # Layout (current PyPI wheels):
     #   metatensor/lib/libmetatensor.so
     #   metatensor_torch/torch-X.Y/{lib,include}
     #   metatomic/torch/torch-X.Y/{lib,include}
     # A metatomic or UMA wheel may still ship its own vesin. This build
     # does not compile or link it.
-    _mts_torch_root = _py_purelib / 'metatensor_torch' / (
+    _mts_torch_root = _mts_site / 'metatensor_torch' / (
         'torch-' + _torch_major
     )
-    _mta_torch_root = _py_purelib / 'metatomic' / 'torch' / (
+    _mta_torch_root = _mts_site / 'metatomic' / 'torch' / (
         'torch-' + _torch_major
     )
     # Legacy layout fallback
-    _mts_torch_legacy = _py_purelib / 'metatensor' / 'torch' / (
+    _mts_torch_legacy = _mts_site / 'metatensor' / 'torch' / (
         'torch-' + _torch_major
     )
 
     _mts_inc_dirs = [
-        _py_purelib / 'metatensor' / 'include',
+        _mts_site / 'metatensor' / 'include',
         _mts_torch_root / 'include',
         _mts_torch_legacy / 'include',
         _mta_torch_root / 'include',
@@ -958,18 +967,18 @@ if get_option('with_metatomic')
         _mts_inc_args += ['-isystem', d]
     endforeach
 
-    # Always use purelib find_library + -isystem (no pkg-config/cmake): multi-ABI
+    # Always use site-packages find_library + -isystem (no pkg-config/cmake): multi-ABI
     # builds must not pull host Torch cmake includes (dtype symbol conflicts).
     _mts_lib_dirs = [
         _mts_torch_root / 'lib',
         _mts_torch_legacy / 'lib',
-        _py_purelib / 'metatensor' / 'lib',
+        _mts_site / 'metatensor' / 'lib',
     ]
     mts_dep = declare_dependency(
         dependencies: [
             cppc.find_library(
                 'metatensor',
-                dirs: [_py_purelib / 'metatensor' / 'lib'],
+                dirs: [_mts_site / 'metatensor' / 'lib'],
             ),
             cppc.find_library(
                 'metatensor_torch',
@@ -995,7 +1004,7 @@ if get_option('with_metatomic')
             link_args: [
                 '-L' + (_mts_torch_root / 'lib'),
                 '-L' + (_mta_torch_root / 'lib'),
-                '-L' + (_py_purelib / 'metatensor' / 'lib'),
+                '-L' + (_mts_site / 'metatensor' / 'lib'),
             ],
         ),
     ]

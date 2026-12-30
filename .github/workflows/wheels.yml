@@ -485,7 +485,7 @@ jobs:
   sdist:
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -506,6 +506,35 @@ jobs:
       - name: Check
         run: |
           "$RUNNER_TEMP/sdist-env/bin/python" -m twine check dist/*
+      - name: Each packed library has its licence
+        run: |
+          tar tzf dist/*.tar.gz > "$RUNNER_TEMP/sdist-files"
+          for lib in dftd4 s-dftd3 mctc-lib mstore multicharge jonquil toml-f test-drive; do
+            grep -E "^rgpot-[^/]+/subprojects/$lib/(LICENSE|COPYING)" "$RUNNER_TEMP/sdist-files" \
+              || { echo "the source package lacks $lib or its licence" >&2; exit 1; }
+          done
+      # pip keeps the build requirements in another folder than build does.
+      # nodownload stops the build when it needs a library that is not packed.
+      # A user's machine need not have git, so it is moved away for this step.
+      - name: Install with pip and get an energy, without git
+        run: |
+          git_path=$(command -v git)
+          sudo mv "$git_path" "$git_path.away"
+          trap 'sudo mv "$git_path.away" "$git_path"' EXIT
+          if command -v git; then echo "git is still found" >&2; exit 1; fi
+          python3 -m venv "$RUNNER_TEMP/sdist-use"
+          TMPDIR="$RUNNER_TEMP" "$RUNNER_TEMP/sdist-use/bin/python" -m pip install \
+            --config-settings=setup-args=-Dwrap_mode=nodownload dist/*.tar.gz
+          cd "$RUNNER_TEMP"
+          sdist-use/bin/python - <<'PY'
+          import numpy as np
+          import rgpot
+          pos = np.array([[0.0, 0.0, 0.0], [1.1, 0.0, 0.0]])
+          types = np.array([1, 1], dtype=np.int32)
+          energy, _, _ = rgpot.evaluate_lj(pos, types, np.eye(3) * 10.0)
+          print(rgpot.__version__, rgpot.__file__, energy)
+          assert np.isfinite(energy) and energy < 0
+          PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sdist
