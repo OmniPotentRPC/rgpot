@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- towncrier release notes start -->
 
+## [4.1.1] - 2026-12-30
+
+[4.1.1]: https://github.com/OmniPotentRPC/rgpot/tree/v4.1.1
+
+### Fixed
+
+- The Python helper in `tools/aoti` loads compiled models on systems that refuse an executable stack. It prepares a temporary copy for the loader and leaves the original archive and weights intact.
+- The Rust and C++ Morse potentials use the same rgsafemath 0.20.3 exponential, including for separations that give subnormal values. The C++ build includes the two matching headers for offline use.
+
+
 ## [4.1.0] - 2026-12-29
 
 [4.1.0]: https://github.com/OmniPotentRPC/rgpot/tree/v4.1.0
