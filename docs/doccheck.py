@@ -369,6 +369,7 @@ MESON_BUILTIN = {
     "wrap_mode", "python.install_env", "pkg_config_path", "cmake_prefix_path",
     "backend", "strip", "unity", "b_vscrt", "cpp_args", "c_args", "fortran_args",
     "cpp_link_args", "c_link_args", "python.platlibdir", "python.purelibdir",
+    "python.allow_limited_api",
 }
 
 
