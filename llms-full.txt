@@ -46173,8 +46173,9 @@ towncrier marker.
 
 ## Unreleased
 
-The Meson and CMake test jobs and the job that runs the tests under `OMP_THREAD_LIMIT` may take 45 minutes instead of 30.
-On a slow machine they were stopped although no test had failed.
+`AotiPublicationTest` and its stress test no longer fail when their reader starts late.
+On a busy machine the writers could finish before the first read, and the test counted that as a failure.
+Each writer now waits for the first read before it publishes its last file.
 
 The installed CMake package works for a project in C alone with a static `rgpot`, which stopped at a missing OpenMP target. A program links a shared `rgpot` whose Highway was built with it; the package did not say where that library is, and the linker reported undefined `hwy` symbols.
 
@@ -46216,6 +46217,7 @@ On one x86-64 machine, the energy and the forces of 80 atoms took 34 µs in 4.0.
 The rgsafemath exponential of 4.1.0 made that 64 µs from C and 44 µs from Rust.
 In a `librgpot` with the Rust core it was 95 µs from C. They take 40 µs from C in both builds and 25 µs from Rust now.
 C takes a fifth to a third less time than in 4.1.0 on a CPU without FMA.
+A CPU with FMA but without AVX2, such as some older AMD processors, needs more time: 227 µs in place of 94 µs from C.
 
 `rgpot::lr::CoulombPot` with `CoulombMethod::SPME` and `stress = false` has
 no data race on its timing record any more.
