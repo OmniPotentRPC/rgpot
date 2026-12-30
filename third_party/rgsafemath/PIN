@@ -1,5 +1,5 @@
-rgsafemath b40a072cdd70c7b7a49b1e115f525e7f11bb8848
-version 0.18.2
+rgsafemath d3186c9e855d185cd502991061d655cfabb5d44c
+version 0.20.3
 url https://github.com/OmniPotentRPC/rgsafemath
-sha256 include/rgsafemath_scalar.hpp 7302198913ab2b961c1afbd35d338692de9486e286e5981ee8641abd4770153a
-sha256 include/rgsafemath_exp.h 2d6c8da57df827f87b10fc1363c67c5a3734935e6ef11fa613c0a6f2041dbcb7
+sha256 include/rgsafemath_scalar.hpp d59b156549d938a157da93fba17fac4e81587f9aef43417bf3a04b0a02a22022
+sha256 include/rgsafemath_exp.h ff9215355bf05882036c6eee2d441b4b98b8463b7e1e8b251924c910495af001

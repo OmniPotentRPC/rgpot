@@ -118,6 +118,11 @@ static inline double ordered_sum(double a, double b, Rest... rest) noexcept {
         return ordered_sum(s, rest...);
 }
 
+// At -O0 the compiler can emit the inline table and its helpers as weak
+// symbols. Keep them local to each consumer, including the FMA templates.
+#if defined(__GNUC__) && !defined(_WIN32)
+#pragma GCC visibility push(hidden)
+#endif
 namespace table_exp {
 inline constexpr std::uint64_t kInfinityBits = std::uint64_t{0x7ff} << 52;
 
@@ -486,6 +491,10 @@ inline double exp_table(double x, Fma fma) noexcept {
 inline double exp_table(double x) noexcept {
     return exp_table(x, [](double a, double b, double c) { return detail::fused(a, b, c); });
 }
+
+#if defined(__GNUC__) && !defined(_WIN32)
+#pragma GCC visibility pop
+#endif
 
 /// @brief Evaluate x squared divided by weight without losing the square to range.
 /// Keep the ordinary product and division whenever the square is normal.
