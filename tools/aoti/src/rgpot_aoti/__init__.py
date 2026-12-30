@@ -100,7 +100,9 @@ def clear_pt2_execstack(path: Path) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("pt2", nargs="+", type=Path, help="AOTI .pt2 packages to update in place")
+    parser.add_argument(
+        "pt2", nargs="+", type=Path, help="AOTI .pt2 packages to update in place"
+    )
     args = parser.parse_args(argv)
     for path in args.pt2:
         state = "cleared" if clear_pt2_execstack(path) else "clean"
