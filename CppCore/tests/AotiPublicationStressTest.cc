@@ -195,6 +195,7 @@ private:
 void run_round(const fs::path &target, int readers, Failures &failures,
                std::ostream &stats) {
   std::atomic<int> finished{0};
+  std::atomic<bool> attempted{false};
   std::barrier start(kWriters + readers);
   std::vector<int> published(kWriters, 0);
   std::vector<char> stopped(kWriters, 0);
@@ -213,6 +214,11 @@ void run_round(const fs::path &target, int readers, Failures &failures,
     return "at +" + millis(when - begun) + " ms";
   };
 
+  auto signal_attempt = [&] {
+    attempted = true;
+    attempted.notify_all();
+  };
+
   for (int writer = 0; writer < kWriters; ++writer) {
     threads.emplace_back([&, writer] {
       std::vector<uint8_t> payload(kSize);
@@ -220,6 +226,9 @@ void run_round(const fs::path &target, int readers, Failures &failures,
       for (int iteration = 0; iteration < kIterations; ++iteration) {
         std::fill(payload.begin(), payload.end(),
                   static_cast<uint8_t>(1 + writer * kIterations + iteration));
+        // On a busy machine the readers can start after all fast writes.
+        if (iteration == kIterations - 1)
+          attempted.wait(false);
         const auto t0 = Clock::now();
         try {
           rgpot::aoti_execstack::write_all(target.string(), payload);
@@ -256,8 +265,10 @@ void run_round(const fs::path &target, int readers, Failures &failures,
         } catch (const std::exception &ex) {
           failures.add(who + " gave up after " + millis(Clock::now() - t0) +
                        " ms: " + ex.what());
+          signal_attempt();
           continue;
         }
+        signal_attempt();
         ++reads[reader];
         slowest_read[reader] =
             std::max(slowest_read[reader], Clock::now() - t0);

@@ -21,6 +21,7 @@ int main() {
   std::atomic<int> failures{0};
   std::atomic<int> finished{0};
   std::atomic<int> reads{0};
+  std::atomic<bool> attempted{false};
   std::barrier start(writers + 1);
   std::vector<std::string> errors(writers);
   rgpot::aoti_execstack::write_all(target.string(), std::vector<uint8_t>(size, 0));
@@ -30,8 +31,12 @@ int main() {
       const std::vector<uint8_t> payload(size, static_cast<uint8_t>(writer + 1));
       start.arrive_and_wait();
       try {
-        for (int iteration = 0; iteration < iterations; ++iteration)
+        for (int iteration = 0; iteration < iterations; ++iteration) {
+          // On a busy machine the reader can start after eight fast writes.
+          if (iteration == iterations - 1)
+            attempted.wait(false);
           rgpot::aoti_execstack::write_all(target.string(), payload);
+        }
       } catch (const std::exception &error) {
         errors[writer] = error.what();
         ++failures;
@@ -61,6 +66,8 @@ int main() {
       std::cerr << error.what() << '\n';
       ++failures;
     }
+    attempted = true;
+    attempted.notify_all();
     if (pause.count() > 0)
       std::this_thread::sleep_for(pause);
   }
