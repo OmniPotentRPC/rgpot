@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Meson checks the Python bindings used by the OpenMM and LAMMPS pair tests.
+  A source directory on `PYTHONPATH` no longer passes as an installed engine.
+- RPC builds use the C++ schema generator next to the selected Cap'n Proto compiler
+  when a Python environment supplies a different version on `PATH`.
 - The Python helper in `tools/aoti` loads compiled models on systems that refuse an executable stack. It prepares a temporary copy for the loader and leaves the original archive and weights intact.
 - The Rust and C++ Morse potentials use the same rgsafemath 0.20.3 exponential, including for separations that give subnormal values. The C++ build includes the two matching headers for offline use.
 - `pip install` of the source package no longer stops with `library 'metatensor' not found`.
