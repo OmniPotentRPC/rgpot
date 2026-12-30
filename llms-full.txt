@@ -3417,6 +3417,32 @@ RGPOT_UMA_CHECKPOINT=path/to/uma-s-1p1.pt \
     pixi run -e umaexport python -m pytest tests/test_uma_dynamic_export.py -s
 ```
 
+### Read a compiled model from Python
+
+Several jobs can share one read-only model archive. Some older archives
+contain a wrapper that requests an executable stack. The loader in
+`tools/aoti` checks the shared objects before it calls PyTorch. It passes
+a clean archive straight through. Otherwise it copies the archive, clears
+the stack execute bit in the copy of each affected wrapper and removes
+the copy when the loader returns or raises an error.
+
+Install `./tools/aoti` in the environment that supplies the model's
+PyTorch version. Only open packages from a trusted source. The wrapper
+contains native code. Here `scratch` is a writable directory on the node,
+`model_path` names the original package and `inputs` holds one system in
+the order defined by that package.
+
+```python
+from rgpot_aoti import load_aoti
+
+model = load_aoti(model_path, directory=scratch)
+energy, forces = model(*inputs)
+```
+
+The tensors must match the exported model's shapes, strides and data
+types. Hash `model_path` for the run record. Each process can reuse its
+loaded model at every image along a path.
+
 ### Choose where the package is unpacked
 
 `UmaPot` and `libuma_engine` unpack the `.pt2` into a cache directory on the
@@ -46083,6 +46109,10 @@ This org file is a Sphinx/docs entry point only and must not diverge as a second
 source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
+
+## Unreleased
+
+The Python helper in `tools/aoti` loads compiled models on systems that refuse an executable stack. It prepares a temporary copy for the loader and leaves the original archive and weights intact.
 
 ---
 
