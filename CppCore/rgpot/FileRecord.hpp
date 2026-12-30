@@ -24,7 +24,12 @@ struct FileRecord {
   std::uint64_t size = 0;
   std::int64_t modified = 0;
 
-  bool operator==(const FileRecord &) const = default;
+  // Not defaulted: the RPC client includes this header and is built as C++17.
+  bool operator==(const FileRecord &other) const {
+    return path == other.path && size == other.size &&
+           modified == other.modified;
+  }
+  bool operator!=(const FileRecord &other) const { return !(*this == other); }
 
   void addTo(Fnv1a &key) const noexcept {
     key.str(path);
@@ -40,12 +45,14 @@ inline FileRecord fileRecord(const std::filesystem::path &given) {
     const auto utf8 = path.u8string();
     return std::string(utf8.begin(), utf8.end());
   };
+  FileRecord record;
   std::error_code error;
   const fs::path file = fs::canonical(given, error);
   if (error) {
-    return {.path = text(given)};
+    record.path = text(given);
+    return record;
   }
-  FileRecord record{.path = text(file)};
+  record.path = text(file);
   if (const auto size = fs::file_size(file, error); !error) {
     record.size = size;
   }
