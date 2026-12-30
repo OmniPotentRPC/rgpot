@@ -1,3 +1,5 @@
+# MIT License
+# Copyright 2023--present rgpot developers
 """Run capnp compile and rename .c++ output to .cpp for MSVC compatibility.
 
 Usage: python capnp_compile.py <capnp> <outdir> <src_prefix> <input>...
@@ -16,7 +18,14 @@ import sys
 capnp, outdir, src_prefix, *schemas = sys.argv[1:]
 if not schemas:
     raise SystemExit("usage: capnp_compile.py <capnp> <outdir> <src_prefix> <input>...")
-subprocess.check_call([capnp, "compile", f"-oc++:{outdir}", f"--src-prefix={src_prefix}", *schemas])
+# A Python environment can put a different capnpc-c++ first on PATH.
+# Prefer the generator beside the compiler Meson selected.
+compiler = shutil.which(capnp) or capnp
+bindir = os.path.dirname(os.path.abspath(compiler))
+plugin = shutil.which("capnpc-c++", path=bindir) or "c++"
+subprocess.check_call(
+    [capnp, "compile", f"-o{plugin}:{outdir}", f"--src-prefix={src_prefix}", *schemas]
+)
 
 for schema in schemas:
     base = os.path.splitext(os.path.basename(schema))[0]  # e.g. "Potentials"

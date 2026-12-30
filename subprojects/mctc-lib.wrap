@@ -1,0 +1,7 @@
+# For s-dftd3 and dftd4. The source package holds a subproject only when its
+# wrap is in this directory, so their own wraps are not enough.
+[wrap-git]
+directory = mctc-lib
+url = https://github.com/grimme-lab/mctc-lib
+revision = v0.5.2
+depth = 1

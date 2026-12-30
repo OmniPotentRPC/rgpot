@@ -6,6 +6,7 @@
 meson.build
 CMakeLists.txt
 pyproject.toml
+tools/aoti/pyproject.toml
 pixi.toml
 towncrier.toml
 docs/source/conf.py

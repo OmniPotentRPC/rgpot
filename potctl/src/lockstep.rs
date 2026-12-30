@@ -408,6 +408,13 @@ pub fn assert_lockstep(root: &Path, expected: Option<&str>, require_changelog: b
         ("pixi.toml".to_owned(), read_pixi_workspace_version(root)?),
         ("pyproject.toml".to_owned(), read_pyproject_version(root)?),
     ];
+    let aoti = "tools/aoti/pyproject.toml";
+    if root.join(aoti).is_file() {
+        copies.push((
+            aoti.to_owned(),
+            read_toml_section_version(root, aoti, "project")?,
+        ));
+    }
     if let Some(h) = read_header_version(root)? {
         copies.push((HEADER_REL.to_owned(), h));
     }

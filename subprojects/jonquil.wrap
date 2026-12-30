@@ -1,0 +1,7 @@
+# For s-dftd3 and dftd4. The source package holds a subproject only when its
+# wrap is in this directory, so their own wraps are not enough.
+[wrap-git]
+directory = jonquil
+url = https://github.com/toml-f/jonquil
+revision = v0.3.0
+depth = 1

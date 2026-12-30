@@ -1,0 +1,7 @@
+# For s-dftd3 and dftd4. The source package holds a subproject only when its
+# wrap is in this directory, so their own wraps are not enough.
+[wrap-git]
+directory = test-drive
+url = https://github.com/fortran-lang/test-drive
+revision = v0.4.0
+depth = 1
