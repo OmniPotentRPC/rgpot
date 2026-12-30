@@ -5,18 +5,21 @@ _rev_env = run_command(
     'printf %s "$RGPOT_SOURCE_REVISION"',
     check: false,
 ).stdout().strip()
-_rev_git = run_command(
-    'git',
-    '-C',
-    meson.project_source_root(),
-    'rev-parse',
-    '--short=12',
-    'HEAD',
-    check: false,
-)
 _build_revision = _rev_env
-if _build_revision == '' and _rev_git.returncode() == 0
-    _build_revision = _rev_git.stdout().strip()
+_git = find_program('git', required: false)
+if _build_revision == '' and _git.found()
+    _rev_git = run_command(
+        _git,
+        '-C',
+        meson.project_source_root(),
+        'rev-parse',
+        '--short=12',
+        'HEAD',
+        check: false,
+    )
+    if _rev_git.returncode() == 0
+        _build_revision = _rev_git.stdout().strip()
+    endif
 endif
 _build_identity_args = [
     '-DRGPOT_BUILD_VERSION="@0@"'.format(meson.project_version()),
