@@ -515,8 +515,13 @@ jobs:
           done
       # pip keeps the build requirements in another folder than build does.
       # nodownload stops the build when it needs a library that is not packed.
-      - name: Install with pip and import
+      # A user's machine need not have git, so it is moved away for this step.
+      - name: Install with pip and import, without git
         run: |
+          git_path=$(command -v git)
+          sudo mv "$git_path" "$git_path.away"
+          trap 'sudo mv "$git_path.away" "$git_path"' EXIT
+          if command -v git; then echo "git is still found" >&2; exit 1; fi
           python3 -m venv "$RUNNER_TEMP/sdist-use"
           TMPDIR="$RUNNER_TEMP" "$RUNNER_TEMP/sdist-use/bin/python" -m pip install \
             --config-settings=setup-args=-Dwrap_mode=nodownload dist/*.tar.gz
