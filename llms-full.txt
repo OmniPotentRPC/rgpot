@@ -5849,7 +5849,7 @@ Enable the generic loader, not a potlibc-specific feature.
 # [[cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine"))]([cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine")))]
 ```toml
 [dependencies]
-rgpot-core = { version = "4.1.0", features = ["engine"] }
+rgpot-core = { version = "4.1.1", features = ["engine"] }
 ```
 # [[end]([end)]
 
@@ -6050,7 +6050,7 @@ Enable the generic loader, not an engine-specific feature.
 # [[cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine"))]([cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine")))]
 ```toml
 [dependencies]
-rgpot-core = { version = "4.1.0", features = ["engine"] }
+rgpot-core = { version = "4.1.1", features = ["engine"] }
 ```
 # [[end]([end)]
 
@@ -46109,10 +46109,6 @@ This org file is a Sphinx/docs entry point only and must not diverge as a second
 source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
-
-## Unreleased
-
-The Python helper in `tools/aoti` loads compiled models on systems that refuse an executable stack. It prepares a temporary copy for the loader and leaves the original archive and weights intact.
 
 ---
 
