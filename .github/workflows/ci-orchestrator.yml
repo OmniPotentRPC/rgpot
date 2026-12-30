@@ -87,7 +87,10 @@ jobs:
 
   # --- Lint / hygiene (parallel after prepare; no potctl needed) ---
   prek:
-    name: prek
+    # A schedule run skips this job. GitHub counts a skipped check as passed,
+    # so the skipped copy must not carry the name that main requires. The same
+    # holds for towncrier and ci_gate below.
+    name: ${{ github.event_name == 'schedule' && 'prek (not on schedule)' || 'prek' }}
     needs: [prepare]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -209,7 +212,7 @@ jobs:
           fail: true
 
   towncrier:
-    name: towncrier fragments
+    name: ${{ github.event_name == 'pull_request' && 'towncrier fragments' || 'towncrier fragments (pull requests only)' }}
     # needs ci-tools for potctl (thin body); was prepare-only when using pipx towncrier
     needs: [prepare, ci-tools]
     runs-on: ubuntu-latest
@@ -1397,7 +1400,7 @@ jobs:
 
   # --- Single branch-protection target (require this job name in settings) ---
   ci_gate:
-    name: CI gate
+    name: ${{ github.event_name == 'schedule' && 'CI gate (not on schedule)' || 'CI gate' }}
     # With always(), a cancelled run waits for a runner to do this job, and the
     # run of the next push waits for that run. main requires this check, and
     # GitHub counts a skipped check as passed, so there the job always runs.
