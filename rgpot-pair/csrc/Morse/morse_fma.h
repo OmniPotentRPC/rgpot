@@ -6,10 +6,12 @@
 #include <string.h>
 
 /* An x86-64 build without FMA calls the C library for each fma, which on a
- * CPU without the instruction takes hundreds of nanoseconds in glibc. The
- * generic kernel runs on exactly those CPUs. */
+ * CPU without the instruction takes hundreds of nanoseconds in glibc. Those
+ * CPUs run rgpot_morse_fma. Where the CPU has the instruction, the library
+ * uses it and is the faster one. */
 #if defined(__GNUC__) && defined(__x86_64__) && !defined(__FMA__) &&           \
     !defined(_WIN32)
+#define RGPOT_MORSE_SOFT_FMA 1
 
 static inline uint64_t rgpot_morse_bits(double value) {
   uint64_t word;

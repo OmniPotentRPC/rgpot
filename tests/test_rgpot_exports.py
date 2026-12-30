@@ -177,6 +177,7 @@ HIDDEN_ENTRIES = (
     "rgpot_pair_test_lj_avx2",
     "rgpot_pair_test_lj_scalar",
     "rgpot_pair_test_morse_avx2",
+    "rgpot_pair_test_morse_library_fma",
     "rgpot_pair_test_morse_scalar",
     "rgpot_water_h_image",
 )
