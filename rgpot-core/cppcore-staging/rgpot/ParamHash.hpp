@@ -10,7 +10,7 @@
  * sets. Hash field by field — never memcpy a struct (padding bytes).
  */
 
-#include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -30,10 +30,7 @@ struct Fnv1a {
     }
   }
 
-  void f64(double v) noexcept {
-    const auto b = std::bit_cast<uint64_t>(v);
-    bytes(&b, sizeof(b));
-  }
+  void f64(double v) noexcept { bytes(&v, sizeof(v)); }
 
   void i64(int64_t v) noexcept { bytes(&v, sizeof(v)); }
 
