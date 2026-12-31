@@ -8,6 +8,8 @@
 //! per pair. The same tree is in `rgpot_lj_pair`. Gradients are
 //! derivatives of the energy.
 
+#![cfg_attr(not(test), deny(clippy::disallowed_methods))]
+
 mod cluster;
 mod scales;
 pub use cluster::{cambridge_morse, cluster_lj, gupta};
@@ -437,8 +439,8 @@ mod tests {
             let radius = (1.0 - z * z).max(0.0).sqrt();
             let theta = golden * i as f64;
             let shell = 2.5;
-            x[3 * i] = shell * radius * theta.cos();
-            x[3 * i + 1] = shell * radius * theta.sin();
+            x[3 * i] = shell * radius * rgsafemath_core::cos_certified(theta);
+            x[3 * i + 1] = shell * radius * rgsafemath_core::sin_certified(theta);
             x[3 * i + 2] = shell * z;
         }
         x

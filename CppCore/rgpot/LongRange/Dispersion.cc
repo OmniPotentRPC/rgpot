@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <rgsafemath_exp.h>
 #include <stdexcept>
 #include <vector>
 
@@ -199,7 +200,7 @@ TB t_erf(double x, double y, double z, double sigma) {
   const double r = std::sqrt(x * x + y * y + z * z);
   const double r5 = r * r * r * r * r;
   const double zeta = r / sigma;
-  const double theta = 2.0 * zeta / std::sqrt(kPi) * std::exp(-zeta * zeta);
+  const double theta = 2.0 * zeta / std::sqrt(kPi) * rgsafemath_exp_scalar(-zeta * zeta);
   const double erf_theta = std::erf(zeta) - theta;
   const double extra = 2.0 * zeta * zeta * theta;
   const double rvec[3] = {x, y, z};
@@ -213,7 +214,7 @@ TB t_erf(double x, double y, double z, double sigma) {
 }
 
 double fermi(double r, double s_vdw, double a) {
-  return 1.0 / (1.0 + std::exp(-a * (r / s_vdw - 1.0)));
+  return 1.0 / (1.0 + rgsafemath_exp_scalar(-a * (r / s_vdw - 1.0)));
 }
 
 void add_block(Mat *m, int i, int j, double scale, const TB &t) {
@@ -503,12 +504,16 @@ public:
       const double c10 = 245.0 / 8.0 / (gamma * gamma) * c6ij;
       const double p = cfg.qdo_scale * 2.0 * 2.54 * std::pow(aij, 1.0 / 7.0);
       auto u = [](double Rpow, double ppow) { return Rpow + ppow; };
-      const double r6 = std::pow(R, 6.0);
-      const double r8 = std::pow(R, 8.0);
-      const double r10 = std::pow(R, 10.0);
-      const double p6 = std::pow(p, 6.0);
-      const double p8 = std::pow(p, 8.0);
-      const double p10 = std::pow(p, 10.0);
+      const double r2 = R * R;
+      const double r4 = r2 * r2;
+      const double r6 = r4 * r2;
+      const double r8 = r4 * r4;
+      const double r10 = r8 * r2;
+      const double p2 = p * p;
+      const double p4 = p2 * p2;
+      const double p6 = p4 * p2;
+      const double p8 = p4 * p4;
+      const double p10 = p8 * p2;
       double vh = 0.0;
       double dv = 0.0;
       if (cfg.qdo_damped) {
@@ -516,11 +521,11 @@ public:
         const double u8 = u(r8, p8);
         const double u10 = u(r10, p10);
         vh = -c6ij / u6 - c8 / u8 - c10 / u10;
-        dv = c6ij * 6.0 * std::pow(R, 5.0) / (u6 * u6) + c8 * 8.0 * std::pow(R, 7.0) / (u8 * u8) +
-             c10 * 10.0 * std::pow(R, 9.0) / (u10 * u10);
+        dv = c6ij * 6.0 * (r4 * R) / (u6 * u6) + c8 * 8.0 * (r6 * R) / (u8 * u8) +
+             c10 * 10.0 * (r8 * R) / (u10 * u10);
       } else {
         vh = -c6ij / r6 - c8 / r8 - c10 / r10;
-        dv = c6ij * 6.0 / std::pow(R, 7.0) + c8 * 8.0 / std::pow(R, 9.0) + c10 * 10.0 / std::pow(R, 11.0);
+        dv = c6ij * 6.0 / (r6 * R) + c8 * 8.0 / (r8 * R) + c10 * 10.0 / (r10 * R);
       }
       double w = 1.0;
       double dw = 0.0;
@@ -531,8 +536,8 @@ public:
         }
         if (pr.r > on) {
           const double c = (pr.r - on) / cfg.switch_width;
-          auto sig = [](double x) { return x > 0.0 ? std::exp(-1.0 / x) : 0.0; };
-          auto sigp = [](double x) { return x > 0.0 ? std::exp(-1.0 / x) / (x * x) : 0.0; };
+          auto sig = [](double x) { return x > 0.0 ? rgsafemath_exp_scalar(-1.0 / x) : 0.0; };
+          auto sigp = [](double x) { return x > 0.0 ? rgsafemath_exp_scalar(-1.0 / x) / (x * x) : 0.0; };
           const double s1 = sig(1.0 - c);
           const double s2 = sig(c);
           const double den = s1 + s2;

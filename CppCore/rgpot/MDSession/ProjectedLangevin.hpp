@@ -69,6 +69,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <rgsafemath_exp.h>
+#include <rgsafemath_log.hpp>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -108,7 +110,7 @@ public:
     }
     const double u1 = nextUniform();
     const double u2 = nextUniform();
-    const double radius = std::sqrt(-2.0 * std::log(u1));
+    const double radius = std::sqrt(-2.0 * rgsafemath::log_table(u1));
     const double angle = 2.0 * kPi * u2;
     spare_ = radius * std::sin(angle);
     hasSpare_ = true;
@@ -349,7 +351,7 @@ public:
     }
 
     const double half = 0.5 * settings.timeStep;
-    const double decay = std::exp(-settings.friction * settings.timeStep);
+    const double decay = rgsafemath_exp_scalar(-settings.friction * settings.timeStep);
     const double spread = -std::expm1(-2.0 * settings.friction *
                                       settings.timeStep);
     std::vector<double> force(dim_, 0.0);

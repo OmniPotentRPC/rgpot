@@ -34,10 +34,17 @@ const double SpceCcl::charge_ = 0.4238 * unit_system::ECHARGE;
 const double SpceCcl::charge2_ = charge_ * charge_;
 // Definition of A and B are inverted compared to original publication by
 // Berendsen
-const double SpceCcl::A_ =
-    std::pow(0.3428 * unit_system::NM, 12.0) * unit_system::KJ_PER_MOL;
-const double SpceCcl::B_ =
-    std::pow(0.37122 * unit_system::NM, 6.0) * unit_system::KJ_PER_MOL;
+const double SpceCcl::A_ = []() {
+  const double x = 0.3428 * unit_system::NM;
+  const double x3 = x * x * x;
+  const double x6 = x3 * x3;
+  return x6 * x6 * unit_system::KJ_PER_MOL;
+}();
+const double SpceCcl::B_ = []() {
+  const double x = 0.37122 * unit_system::NM;
+  const double x3 = x * x * x;
+  return x3 * x3 * unit_system::KJ_PER_MOL;
+}();
 const double SpceCcl::sigma_ = sigma(A_, B_);
 const double SpceCcl::epsilon_ = epsilon(A_, B_);
 const double SpceCcl::polarisationEnergy_ = 5.22 * unit_system::KJ_PER_MOL;

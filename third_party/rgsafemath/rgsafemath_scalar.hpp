@@ -79,7 +79,9 @@ static inline double round_barrier(double x) noexcept {
 // treat floating-point addition and multiplication as associative. In a
 // strict build this is the plain value, and loops still vectorize.
 static inline double ordered(double x) noexcept {
-#if defined(__has_builtin)
+// The CUDA front end sees the host preprocessor's builtin probes but
+// cannot parse this GCC expression. Use the host register barrier there.
+#if defined(__has_builtin) && !defined(__NVCC__)
 #if __has_builtin(__builtin_assoc_barrier)
 #define RGSAFEMATH_ASSOC_BARRIER
 #endif
@@ -87,7 +89,7 @@ static inline double ordered(double x) noexcept {
 #if defined(RGSAFEMATH_ASSOC_BARRIER)
 #undef RGSAFEMATH_ASSOC_BARRIER
     return __builtin_assoc_barrier(x);
-#elif defined(__FAST_MATH__) || defined(__ASSOCIATIVE_MATH__)
+#elif defined(__NVCC__) || defined(__FAST_MATH__) || defined(__ASSOCIATIVE_MATH__)
     return round_barrier(x);
 #else
     return x;
@@ -104,6 +106,44 @@ static inline double fused(double a, double b, double c) noexcept {
     return library(a, b, c);
 #else
     return std::fma(a, b, c);
+#endif
+}
+
+// IEEE 754 binary64 division immune to -freciprocal-math hoisting (x / b -> x * (1/b)).
+static inline double div_ieee(double a, double b) noexcept {
+#if defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__)) && defined(__AVX__)
+    double dst;
+    __asm__("vdivsd %2, %1, %0" : "=x"(dst) : "x"(a), "x"(b));
+    return dst;
+#elif defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__)) && defined(__SSE2__)
+    double dst = a;
+    __asm__("divsd %1, %0" : "+x"(dst) : "x"(b));
+    return dst;
+#elif defined(__GNUC__) && defined(__aarch64__)
+    double dst;
+    __asm__("fdiv %d0, %d1, %d2" : "=w"(dst) : "w"(a), "w"(b));
+    return dst;
+#else
+    return round_barrier(round_barrier(a) / round_barrier(b));
+#endif
+}
+
+// IEEE 754 binary64 square root immune to -funsafe-math-optimizations reciprocal approximation.
+static inline double sqrt_ieee(double x) noexcept {
+#if defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__)) && defined(__AVX__)
+    double dst;
+    __asm__("vsqrtsd %1, %1, %0" : "=x"(dst) : "x"(x));
+    return dst;
+#elif defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__)) && defined(__SSE2__)
+    double dst;
+    __asm__("sqrtsd %1, %0" : "=x"(dst) : "x"(x));
+    return dst;
+#elif defined(__GNUC__) && defined(__aarch64__)
+    double dst;
+    __asm__("fsqrt %d0, %d1" : "=w"(dst) : "w"(x));
+    return dst;
+#else
+    return round_barrier(std::sqrt(round_barrier(x)));
 #endif
 }
 

@@ -22,6 +22,7 @@
 #include "rgpot/stress.hpp"
 
 #include <cmath>
+#include <rgsafemath_exp.h>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -134,8 +135,8 @@ void radial(const TersoffSiC::Pair &p, double r, Bond &b) {
     b.fc = 0.5 + 0.5 * std::cos(phase);
     b.dfc = -0.5 * kPi / width * std::sin(phase);
   }
-  const double e1 = std::exp(-p.lambda1 * r);
-  const double e2 = std::exp(-p.lambda2 * r);
+  const double e1 = rgsafemath_exp_scalar(-p.lambda1 * r);
+  const double e2 = rgsafemath_exp_scalar(-p.lambda2 * r);
   b.f_r = p.big_a * e1;
   b.df_r = -p.lambda1 * b.f_r;
   b.f_a = -p.big_b * e2;

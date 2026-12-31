@@ -26,7 +26,9 @@ const CELL: [f64; 9] = [20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0];
 /// `BASE` with every coordinate moved by up to 0.1 Angstrom. No two values of
 /// `seed` give the same geometry.
 fn displaced(seed: usize) -> [f64; 9] {
-    std::array::from_fn(|k| BASE[k] + 0.1 * (1.7 * (9 * seed + k) as f64).sin())
+    std::array::from_fn(|k| {
+        BASE[k] + 0.1 * rgsafemath_core::sin_certified(1.7 * (9 * seed + k) as f64)
+    })
 }
 
 /// Three atoms joined by springs: the energy in eV, 2 (r - 1.2)^2 for every

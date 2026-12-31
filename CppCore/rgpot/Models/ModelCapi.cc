@@ -262,8 +262,7 @@ extern "C" int rgpot_builtin_leps_collinear_eval(rgpot_builtin_model *model,
     gradient[0] = got.dEdrAB;
     gradient[1] = got.dEdrBC;
   });
-  // std::exp in the kernel sets errno to ERANGE when a large finite
-  // separation underflows. A successful call still leaves errno at 0.
+  // Guarantee a clean errno on success and EINVAL on failure.
   if (status != 0)
     errno = EINVAL;
   else

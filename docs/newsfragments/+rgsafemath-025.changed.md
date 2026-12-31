@@ -1,0 +1,1 @@
+Upgrade vendored rgsafemath headers and Rust dependencies to 0.25.0. Route C++ and Rust exponential and logarithmic potential kernels through rgsafemath and replace exact integer powers with multiplication. Disallow host f64 transcendentals in rgpot-core and rgpot-pair via clippy.

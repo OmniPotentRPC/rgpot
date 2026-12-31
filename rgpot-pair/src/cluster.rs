@@ -11,6 +11,12 @@ extern "C" fn rgpot_pair_morse_exp(x: f64) -> f64 {
     rgsafemath_core::exp_certified(x)
 }
 
+// SAFETY: only this crate defines the symbol, with the prototype in gupta.c.
+#[unsafe(no_mangle)]
+extern "C" fn rgpot_pair_gupta_exp(x: f64) -> f64 {
+    rgsafemath_core::exp_certified(x)
+}
+
 unsafe extern "C" {
     fn rgpot_cambridge_morse(
         x: *const f64,
@@ -181,7 +187,11 @@ mod tests {
             let positions: Vec<f64> = (0..n)
                 .flat_map(|i| {
                     let i = i as f64;
-                    [1.17 * i, 0.31 * i * i + 0.2, (i * 0.73).sin()]
+                    [
+                        1.17 * i,
+                        0.31 * i * i + 0.2,
+                        rgsafemath_core::sin_certified(i * 0.73),
+                    ]
                 })
                 .collect();
             let mut scalar_gradient = vec![0.0; 3 * n];
