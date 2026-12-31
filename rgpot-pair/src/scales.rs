@@ -28,7 +28,7 @@ pub fn fcc_power_sum(power: i32) -> f64 {
             }
         }
     }
-    sum.finish()
+    sum.finalize()
 }
 
 /// Nearest-neighbor distance `sigma * 2^(1/6)` and well depth `epsilon`.
