@@ -71,10 +71,6 @@ html_theme_options = {
 }
 
 html_baseurl = "https://rgpot.rgoswami.me/"
-meerkat_site_description = (
-    "Compute energies and forces through a common interface to molecular "
-    "potentials. Call an in-process calculator or connect to a remote one."
-)
 meerkat_og_image = "_static/preview.png"
 meerkat_og_image_alt = "rgpot documentation"
 sitemap_url_scheme = "{link}"
