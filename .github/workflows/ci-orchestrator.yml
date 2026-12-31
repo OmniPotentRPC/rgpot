@@ -1,4 +1,4 @@
-# Single PR CI workflow (main and develop) plus pushes to main and develop:
+# Single PR CI workflow (main and develop) plus pushes to main and release tags:
 # prepare (Nickel plan) → ordered stages.
 # Remaining separate workflows (different triggers/secrets/permissions):
 #   release.yml, release-prepare.yml, ci_docs.yml, ci_doc_commenter.yml, cosmo-potctl.yml
@@ -10,7 +10,7 @@ name: CI (orchestrator)
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
     tags:
       - '*'
     paths-ignore:
@@ -297,6 +297,30 @@ jobs:
         sys: [meson, cmake]
         rpc: ["true", "false"]
         cache: ["true", "false"]
+        # Linux covers the full 8-leg Cartesian matrix. macOS keeps three
+        # orthogonal legs: Meson with and without RPC (building rgpot-core to
+        # check the 141 and 133 Mach-O export sets) and CMake with RPC+cache.
+        exclude:
+          - os: macos-latest
+            sys: meson
+            rpc: "true"
+            cache: "true"
+          - os: macos-latest
+            sys: meson
+            rpc: "false"
+            cache: "true"
+          - os: macos-latest
+            sys: cmake
+            rpc: "true"
+            cache: "false"
+          - os: macos-latest
+            sys: cmake
+            rpc: "false"
+            cache: "true"
+          - os: macos-latest
+            sys: cmake
+            rpc: "false"
+            cache: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -12,7 +12,7 @@ on:
       - newsfragments/**
       - LICENSE
   push:
-    branches: [main, develop]
+    branches: [main]
     tags:
       - '*'
     paths-ignore:
