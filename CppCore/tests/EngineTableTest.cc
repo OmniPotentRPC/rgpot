@@ -2900,3 +2900,88 @@ TEST_CASE("metatomic engine reads the length unit and refuses other outputs",
   REQUIRE(pot != nullptr);
   e.destroy(pot);
 }
+
+TEST_CASE("metatomic engine exposes analytic HVP and Hessian",
+          "[engine][metatomic][hvp]") {
+  Engine e;
+  if (!open_engine("METATOMIC", e)) {
+    SKIP("no metatomic engine in this build");
+  }
+  std::string error;
+
+  // 1. Plain harmonic model: E = 0.5 * sum(pos^2) -> exact Hessian I_6.
+  {
+    RgpotEnginePot *pot =
+        create(e, metatomic_params(mta_model("MTA_PLAIN_PT")), &error);
+    INFO(error);
+    REQUIRE(pot != nullptr);
+
+    RgpotEngineCaps caps{};
+    caps.size = sizeof(caps);
+    REQUIRE(e.caps(pot, &caps) == 0);
+    REQUIRE(caps.analytic_hvp == 1);
+
+    const double v[6] = {1.5, -2.25, 0.75, -0.5, 3.0, -1.25};
+    double hv[6] = {0.0};
+    REQUIRE(e.hvp(pot, 2, kPair, kPairZ, v, hv, kNoCell.data()) == 0);
+    for (int k = 0; k < 6; ++k) {
+      REQUIRE(hv[k] == Catch::Approx(v[k]).margin(1e-12));
+    }
+
+    // Overlapping direction and output buffers must be rejected.
+    double overlap[6] = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
+    REQUIRE(e.hvp(pot, 2, kPair, kPairZ, overlap, overlap, kNoCell.data()) ==
+            RGPOT_ENGINE_ERR_INVALID);
+
+    double H[36] = {0.0};
+    REQUIRE(e.hessian(pot, 2, kPair, kPairZ, H, kNoCell.data()) == 0);
+    for (int r = 0; r < 6; ++r) {
+      for (int c = 0; c < 6; ++c) {
+        REQUIRE(H[r * 6 + c] ==
+                Catch::Approx(r == c ? 1.0 : 0.0).margin(1e-12));
+      }
+    }
+    e.destroy(pot);
+  }
+
+  // 2. Lennard-Jones neighbor-list model vs centered FD of engine forces.
+  const std::string lj_path = "CppCore/tests/data/lj38/lennard-jones.pt";
+  if (std::filesystem::is_regular_file(lj_path)) {
+    RgpotEnginePot *pot = create(e, metatomic_params(lj_path), &error);
+    INFO(error);
+    REQUIRE(pot != nullptr);
+
+    const double pos[12] = {0.0, 0.0, 0.0, 1.3, 0.1, -0.1,
+                            0.2, 1.4, 0.3, -0.3, 0.4, 1.5};
+    const int z[4] = {1, 1, 1, 1};
+    const double box[9] = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
+    const double v[12] = {0.3, -0.5, 0.2, -0.4, 0.6, -0.1,
+                          0.2, 0.3, -0.7, -0.1, -0.4, 0.6};
+    double hv[12] = {0.0};
+    REQUIRE(e.hvp(pot, 4, pos, z, v, hv, box) == 0);
+
+    const double h = 1e-6;
+    double vnorm = 0.0;
+    for (double x : v)
+      vnorm += x * x;
+    vnorm = std::sqrt(vnorm);
+    double p_plus[12], p_minus[12], f_plus[12], f_minus[12];
+    double e_plus = 0.0, e_minus = 0.0;
+    for (int i = 0; i < 12; ++i) {
+      p_plus[i] = pos[i] + h * v[i] / vnorm;
+      p_minus[i] = pos[i] - h * v[i] / vnorm;
+    }
+    REQUIRE(e.force(pot, 4, p_plus, z, f_plus, &e_plus, nullptr, box, nullptr,
+                    nullptr) == 0);
+    REQUIRE(e.force(pot, 4, p_minus, z, f_minus, &e_minus, nullptr, box,
+                    nullptr, nullptr) == 0);
+    double scale = 1.0;
+    for (int i = 0; i < 12; ++i)
+      scale = std::max(scale, std::abs(hv[i]));
+    for (int i = 0; i < 12; ++i) {
+      const double fd = (f_minus[i] - f_plus[i]) * (vnorm / (2.0 * h));
+      REQUIRE(hv[i] == Catch::Approx(fd).margin(1e-5 * scale));
+    }
+    e.destroy(pot);
+  }
+}

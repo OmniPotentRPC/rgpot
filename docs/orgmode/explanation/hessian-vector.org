@@ -95,6 +95,11 @@ advertises in =caps()=: =hessianVectorImpl= for =analyticHvp=,
 theory.
 Its product comes from a whole Hessian that it keeps for the last geometry, so
 the first product at a geometry is the expensive one.
+=MetatomicPot= advertises =analyticHvp= and evaluates =hessianVectorImpl= via
+libtorch second-order autograd through a differentiable neighbour-vector graph.
+=UmaPot= advertises =analyticHvp= when an AOTInductor HVP package is embedded in
+the =.pt2= archive, placed beside it as =<stem>.hvp.pt2=, or named in
+=UmaConfig::hvp_model_path=.
 
 ** The scheme that ran
 
