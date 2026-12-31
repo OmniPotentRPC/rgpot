@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <rgsafemath_exp.h>
 #include <exception>
 #include <fstream>
 #include <limits>
@@ -264,12 +265,12 @@ StillingerWeberPot::Screen StillingerWeberPot::evalPair(const PairRow &row, doub
   const Power up = reducedPower(u, row.p);
   const Power uq = reducedPower(u, row.q);
   const double g = row.B * up.value - uq.value;
-  const double es = std::exp(s);
+  const double es = rgsafemath_exp_scalar(s);
   const double f2 = row.A * g * es;
   const double dgdu = row.B * up.d_du - uq.d_du;
   const double dfdu = row.A * es * (dgdu - g * s * s);
   const double dedr = row.epsilon * dfdu / row.sigma;
-  const double gexp = std::exp(row.gamma * s);
+  const double gexp = rgsafemath_exp_scalar(row.gamma * s);
   const double dgdr = gexp * (-row.gamma * s * s) / row.sigma;
   return {true, f2, dedr, gexp, dgdr};
 }

@@ -17,6 +17,8 @@
 #include <utility>
 #include <vector>
 
+#include <rgsafemath_exp.h>
+
 #include "rgpot/Buckingham/BuckinghamPot.hpp"
 #include "rgpot/nlist/MultiImage.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
@@ -108,7 +110,7 @@ void BuckinghamPot::computeAllImages(const ForceInput &in, ForceOut *out,
               std::to_string(in.atmnrs[j]));
         }
         const double r = std::sqrt(r2);
-        const double rexp = std::exp(-r / c.rho);
+        const double rexp = rgsafemath_exp_scalar(-r / c.rho);
         const double inv_r2 = 1.0 / r2;
         const double inv_r6 = inv_r2 * inv_r2 * inv_r2;
         double pair_e = c.A * rexp - c.shift;

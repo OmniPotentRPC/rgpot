@@ -11,6 +11,12 @@ extern "C" fn rgpot_pair_morse_exp(x: f64) -> f64 {
     rgsafemath_core::exp_certified(x)
 }
 
+// SAFETY: only this crate defines the symbol, with the prototype in gupta.c.
+#[unsafe(no_mangle)]
+extern "C" fn rgpot_pair_gupta_exp(x: f64) -> f64 {
+    rgsafemath_core::exp_certified(x)
+}
+
 unsafe extern "C" {
     fn rgpot_cambridge_morse(
         x: *const f64,

@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <rgsafemath_exp.h>
 #include <stdexcept>
 
 namespace rgpot::lr {
@@ -20,11 +21,11 @@ constexpr double kKe = units::HARTREE_TO_EV * units::BOHR_TO_ANGSTROM;
 #include "rgpot/LongRange/NlhTable.inc"
 
 double sigma(double x) {
-  return x > 0.0 ? std::exp(-1.0 / x) : 0.0;
+  return x > 0.0 ? rgsafemath_exp_scalar(-1.0 / x) : 0.0;
 }
 
 double sigma_prime(double x) {
-  return x > 0.0 ? std::exp(-1.0 / x) / (x * x) : 0.0;
+  return x > 0.0 ? rgsafemath_exp_scalar(-1.0 / x) / (x * x) : 0.0;
 }
 
 void switch_w(double r, double off, double *w, double *dw) {
@@ -95,7 +96,7 @@ void NlhPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     for (int k = 0; k < 3; ++k) {
       const double a = kNlhA[base + k];
       const double b = kNlhB[base + k];
-      const double e = a * std::exp(-b * pr.r);
+      const double e = a * rgsafemath_exp_scalar(-b * pr.r);
       y += e;
       yp += -b * e;
     }

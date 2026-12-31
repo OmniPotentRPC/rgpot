@@ -111,7 +111,7 @@ void ewald_host(const CudaCoulombIn &in, double *energy, double *F) {
         const double s2 = C * C + D * D;
         ene += cuda::recip_term(pref, in.alpha, k2, s2);
         if (F != nullptr) {
-          const double f = std::exp(-k2 / (4.0 * in.alpha * in.alpha)) / k2;
+          const double f = rgsafemath_exp_scalar(-k2 / (4.0 * in.alpha * in.alpha)) / k2;
           const double common = pref * f;
           for (std::size_t a = 0; a < in.n; ++a) {
             const double theta = 2.0 * kPi * (ix * s[3 * a] + iy * s[3 * a + 1] + iz * s[3 * a + 2]);
@@ -282,7 +282,7 @@ void pme_host(const CudaCoulombIn &in, double *energy, double *F) {
         }
         real_e -= cuda::recip_term(pref, in.alpha, k2, C * C + D * D);
         if (F != nullptr) {
-          const double f = std::exp(-k2 / (4.0 * in.alpha * in.alpha)) / k2;
+          const double f = rgsafemath_exp_scalar(-k2 / (4.0 * in.alpha * in.alpha)) / k2;
           const double common = pref * f;
           for (std::size_t a = 0; a < in.n; ++a) {
             const double theta = 2.0 * kPi * (ix * s[3 * a] + iy * s[3 * a + 1] + iz * s[3 * a + 2]);
@@ -378,7 +378,7 @@ void pme_host(const CudaCoulombIn &in, double *energy, double *F) {
         if (!(m2 > 0.0) || !(bden > 1e-12)) {
           continue;
         }
-        const double factor = mesh_pref * std::exp(-kPi * kPi * m2 / (in.alpha * in.alpha)) / m2 / bden;
+        const double factor = mesh_pref * rgsafemath_exp_scalar(-kPi * kPi * m2 / (in.alpha * in.alpha)) / m2 / bden;
         const auto qh = grid[index(ix, iy, iz)];
         rec += factor * std::norm(qh);
         phihat[index(ix, iy, iz)] = (2.0 * static_cast<double>(ntot) * factor) * qh;

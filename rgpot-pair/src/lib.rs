@@ -8,6 +8,8 @@
 //! per pair. The same tree is in `rgpot_lj_pair`. Gradients are
 //! derivatives of the energy.
 
+#![cfg_attr(not(test), deny(clippy::disallowed_methods))]
+
 mod cluster;
 mod scales;
 pub use cluster::{cambridge_morse, cluster_lj, gupta};

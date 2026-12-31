@@ -19,6 +19,7 @@
 #include "rgpot/stress.hpp"
 
 #include <cmath>
+#include <rgsafemath_exp.h>
 #include <stdexcept>
 #include <vector>
 
@@ -53,14 +54,14 @@ PairTerm pairTerm(double r) {
   const double u2 = inv_u * inv_u;
   const double u_m4 = u2 * u2;
   const double g = StillingerWeberSi::kB * u_m4 - 1.0;
-  const double es = std::exp(s);
+  const double es = rgsafemath_exp_scalar(s);
   const double f2 = StillingerWeberSi::kA * g * es;
   const double dgdu =
       -StillingerWeberSi::kP * StillingerWeberSi::kB * u_m4 * inv_u;
   const double dfdu = StillingerWeberSi::kA * es * (dgdu - g * s * s);
   const double dedr =
       StillingerWeberSi::kEpsilon * dfdu / StillingerWeberSi::kSigma;
-  const double gexp = std::exp(StillingerWeberSi::kGamma * s);
+  const double gexp = rgsafemath_exp_scalar(StillingerWeberSi::kGamma * s);
   const double dgdr =
       gexp * (-StillingerWeberSi::kGamma * s * s) / StillingerWeberSi::kSigma;
   return {true, f2, dedr, gexp, dgdr};

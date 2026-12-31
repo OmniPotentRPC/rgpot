@@ -12,7 +12,7 @@
 /// even. `r_nn = a / sqrt(2)`. All even or all odd would be bcc.
 pub fn fcc_power_sum(power: i32) -> f64 {
     const LIMIT: i32 = 32;
-    let mut sum = rgsafemath_core::Sum2::new();
+    let mut sum = rgsafemath_core::ReproAcc::new();
     for i in -LIMIT..=LIMIT {
         for j in -LIMIT..=LIMIT {
             for k in -LIMIT..=LIMIT {
@@ -28,13 +28,16 @@ pub fn fcc_power_sum(power: i32) -> f64 {
             }
         }
     }
-    sum.value()
+    sum.finish()
 }
 
 /// Nearest-neighbor distance `sigma * 2^(1/6)` and well depth `epsilon`.
 #[inline]
 pub fn lennard_jones_scales(epsilon: f64, sigma: f64) -> (f64, f64) {
-    (sigma * 2.0_f64.powf(1.0 / 6.0), epsilon)
+    (
+        sigma * rgsafemath_core::pow_certified(2.0, 1.0 / 6.0),
+        epsilon,
+    )
 }
 
 /// Morse minimum sits at `re` with depth `epsilon`. `rho` does not move it.
@@ -89,7 +92,7 @@ pub fn sutton_chen_fcc_energy(epsilon: f64, c: f64, a: f64, n: i32, m: i32, radi
     let s_m = fcc_power_sum(m);
     let a_over_r = a / radius;
     let repulsive = 0.5 * a_over_r.powi(n) * s_n;
-    let density = a_over_r.powf(0.5 * f64::from(m)) * s_m.sqrt();
+    let density = rgsafemath_core::pow_certified(a_over_r, 0.5 * f64::from(m)) * s_m.sqrt();
     epsilon * (repulsive - c * density)
 }
 
@@ -99,7 +102,7 @@ pub fn sutton_chen_scales(epsilon: f64, c: f64, a: f64, n: i32, m: i32) -> (f64,
     let s_m = fcc_power_sum(m);
     let exponent = f64::from(n) - 0.5 * f64::from(m);
     let rhs = (c * f64::from(m) * s_m.sqrt()) / (f64::from(n) * s_n);
-    let radius = a / rhs.powf(1.0 / exponent);
+    let radius = a / rgsafemath_core::pow_certified(rhs, 1.0 / exponent);
     let energy = sutton_chen_fcc_energy(epsilon, c, a, n, m, radius);
     (radius, -energy)
 }
