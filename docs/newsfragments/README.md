@@ -14,16 +14,17 @@ for Sphinx) and removes the fragment files.
   in the PR body or `dev` type only when relevant to contributors).
 - **Required on any pull request that runs the orchestrator workflow.** The
   `CI (orchestrator)` workflow (`.github/workflows/ci-orchestrator.yml`) lists
-  `docs/**`, `**/*.md`, `newsfragments/**` and `LICENSE` under
-  `pull_request` `paths-ignore`. When every file a pull request changes
-  matches one of these patterns, the workflow does not run, so neither the
-  `towncrier` job nor the fragment check runs. A pull request that changes
-  any other file (code, build files, or CI files such as the workflows) runs
-  the `towncrier` job, which runs `towncrier check` against the pull request
-  base and fails when the pull request adds no fragment. `towncrier check`
-  passes without a fragment when the pull request changes `CHANGELOG.md`. Use
-  the `dev` type when the change does not alter library, CLI or crate
-  behaviour.
+  `**/*.md`, `newsfragments/**` and `LICENSE` under `pull_request`
+  `paths-ignore` (changes under `docs/**` trigger the orchestrator so required
+  `main` status checks attach to documentation pull requests). When every file
+  a pull request changes matches one of those ignored patterns, the workflow
+  does not run, so neither the `towncrier` job nor the fragment check runs. A
+  pull request that changes any other file (code, docs, build files, or CI
+  files such as the workflows) runs the `towncrier` job, which runs
+  `towncrier check` against the pull request base and fails when the pull
+  request adds no fragment. `towncrier check` passes without a fragment when
+  the pull request changes `CHANGELOG.md`. Use the `dev` type when the change
+  does not alter library, CLI or crate behaviour.
 
 ## Fragment text
 
