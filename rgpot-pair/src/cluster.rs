@@ -187,7 +187,11 @@ mod tests {
             let positions: Vec<f64> = (0..n)
                 .flat_map(|i| {
                     let i = i as f64;
-                    [1.17 * i, 0.31 * i * i + 0.2, (i * 0.73).sin()]
+                    [
+                        1.17 * i,
+                        0.31 * i * i + 0.2,
+                        rgsafemath_core::sin_certified(i * 0.73),
+                    ]
                 })
                 .collect();
             let mut scalar_gradient = vec![0.0; 3 * n];
