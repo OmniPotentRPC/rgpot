@@ -27,6 +27,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <numbers>
+#include <rgsafemath_exp.h>
 #include <stdexcept>
 #include <vector>
 
@@ -298,7 +299,7 @@ double erfc_over_r(double alpha, double r) {
 
 double derfc_over_r(double alpha, double r) {
   const double ar = alpha * r;
-  const double e = std::exp(-ar * ar);
+  const double e = rgsafemath_exp_scalar(-ar * ar);
   return -std::erfc(ar) / (r * r) - (2.0 * alpha / std::sqrt(kPi)) * e / r;
 }
 
@@ -665,7 +666,7 @@ void ewald_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doub
       if (!(k2 > 0.0)) {
         continue;
       }
-      const double f = std::exp(-k2 / (4.0 * alpha * alpha)) / k2;
+      const double f = rgsafemath_exp_scalar(-k2 / (4.0 * alpha * alpha)) / k2;
       double C = 0.0;
       double D = 0.0;
       for (std::size_t i = 0; i < n; ++i) {
@@ -1104,7 +1105,7 @@ double float_reciprocal(std::vector<std::complex<double>> &charged,
           if (!(m2 > 0.0) || !(bden > 1e-12)) {
             continue;
           }
-          const double gauss = std::exp(-kPi * kPi * m2 / (alpha * alpha));
+          const double gauss = rgsafemath_exp_scalar(-kPi * kPi * m2 / (alpha * alpha));
           const double factor = pref * gauss / m2 / bden;
           const double weight = (ix == 0 || ix == nx / 2) ? 1.0 : 2.0;
           saved.scale[at] = static_cast<float>(two_n * factor);
@@ -1663,7 +1664,7 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
         if (!(m2 > 0.0) || !(bden > 1e-12)) {
           continue;
         }
-        const double gauss = std::exp(-kPi * kPi * m2 / (alpha * alpha));
+        const double gauss = rgsafemath_exp_scalar(-kPi * kPi * m2 / (alpha * alpha));
         const double factor = pref * gauss / m2 / bden;
         const auto qh = grid[index(ix, iy, iz)];
         rec.add(factor * std::norm(qh));
@@ -1885,7 +1886,7 @@ void so3lr_erf_pair(double qi, double qj, double r, double sigma, double cuton, 
   auto pot = [sigma](double x) { return std::erf(x / sigma) / x; };
   auto dpot = [sigma](double x) {
     const double a = x / sigma;
-    return (2.0 * x * std::exp(-a * a) / (std::sqrt(kPi) * sigma) - std::erf(a)) / (x * x);
+    return (2.0 * x * rgsafemath_exp_scalar(-a * a) / (std::sqrt(kPi) * sigma) - std::erf(a)) / (x * x);
   };
   const double span = cutoff - cuton;
   double f = 0.0;
@@ -1896,8 +1897,8 @@ void so3lr_erf_pair(double qi, double qj, double r, double sigma, double cuton, 
     f = 1.0;
   } else {
     const double c = (r - cuton) / span;
-    auto sig = [](double x) { return x > 0.0 ? std::exp(-1.0 / x) : 0.0; };
-    auto sigp = [](double x) { return x > 0.0 ? std::exp(-1.0 / x) / (x * x) : 0.0; };
+    auto sig = [](double x) { return x > 0.0 ? rgsafemath_exp_scalar(-1.0 / x) : 0.0; };
+    auto sigp = [](double x) { return x > 0.0 ? rgsafemath_exp_scalar(-1.0 / x) / (x * x) : 0.0; };
     const double s1 = sig(1.0 - c);
     const double s2 = sig(c);
     const double den = s1 + s2;

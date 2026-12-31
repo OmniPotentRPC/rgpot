@@ -16,4 +16,4 @@ cc = "1.4.2"
 
 [dependencies]
 # third_party/rgsafemath holds the C headers of the same version.
-rgsafemath-core = "0.20.3"
+rgsafemath-core = "0.25.0"

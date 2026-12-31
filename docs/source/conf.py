@@ -71,6 +71,8 @@ html_theme_options = {
 }
 
 html_baseurl = "https://rgpot.rgoswami.me/"
+meerkat_og_image = "_static/preview.png"
+meerkat_og_image_alt = "rgpot documentation"
 sitemap_url_scheme = "{link}"
 
 html_extra_path = [
@@ -122,7 +124,7 @@ def _manual_preview(app, pagename, templatename, context, doctree):
 
 
 def setup(app):
-    app.connect("html-page-context", _manual_preview, priority=620)
+    app.connect("html-page-context", _manual_preview, priority=500)
     from pygments.lexers.special import TextLexer
 
     # Pygments has no LAMMPS input lexer.

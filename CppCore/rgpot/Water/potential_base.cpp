@@ -447,7 +447,10 @@ double PotentialBase::smithKongEpsilon(double sigma1, double epsilon1,
   n = 8192.0 * epsilon1 * sa6 * epsilon2 * sb6; // 2^13 = 8192
   d = std::pow(epsilon1 * sa6 * sa6, 1.0 / 13.0) +
       std::pow(epsilon2 * sb6 * sb6, 1.0 / 13.0);
-  d = std::pow(d, 13);
+  const double d2 = d * d;
+  const double d4 = d2 * d2;
+  const double d8 = d4 * d4;
+  d = d8 * d4 * d;
   return n / d;
 }
 
@@ -470,7 +473,10 @@ double PotentialBase::smithKongSigma(double sigma1, double epsilon1,
   double n, d;
   n = std::pow(epsilon1 * sa6 * sa6, 1.0 / 13.0) +
       std::pow(epsilon2 * sb6 * sb6, 1.0 / 13.0);
-  n = std::pow(n, 13.0);
+  const double n2 = n * n;
+  const double n4 = n2 * n2;
+  const double n8 = n4 * n4;
+  n = n8 * n4 * n;
   d = 8192.0 * std::sqrt(epsilon1 * sa6 * epsilon2 * sb6); // 2^13 = 8192
   return std::pow(n / d, 1.0 / 6.0);
 }

@@ -1289,16 +1289,20 @@ else
     message('highway: scalar kernels only')
 endif
 
+# The scalar and exact headers of rgsafemath, at the commit third_party/rgsafemath/PIN
+# names. EAM, Morse, Gupta and the header-only Langevin stream include them
+# directly, including in client-only test builds.
+_scalar_inc = include_directories('third_party/rgsafemath')
+_scalar_dep = declare_dependency(include_directories: _scalar_inc)
+_incdirs += [_scalar_inc]
+_deps += [_scalar_dep]
 if not get_option('with_rpc_client_only')
-    # The scalar headers of rgsafemath, at the commit third_party/rgsafemath/PIN
-    # names. EAM is also compiled by standalone tests that do not link librgpot.
-    _scalar_inc = include_directories('third_party/rgsafemath')
-    _scalar_dep = declare_dependency(include_directories: _scalar_inc)
-    _incdirs += [_scalar_inc]
     if not meson.is_subproject()
         install_headers(
             'third_party/rgsafemath/rgsafemath_scalar.hpp',
             'third_party/rgsafemath/rgsafemath_exp.h',
+            'third_party/rgsafemath/rgsafemath_log.hpp',
+            'third_party/rgsafemath/rgsafemath_exact.hpp',
         )
     endif
 endif

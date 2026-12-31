@@ -16,6 +16,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <rgsafemath_exp.h>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -65,7 +66,9 @@ constexpr std::array<double, 86> kC6 = {
 // They differ from CODATA 2018 in the eighth digit; the tables are only
 // defined together with them.
 constexpr double kD3AuToAng = 0.52917726;
-const double kC6Conv = 1.0e-3 / 2625.4999 / std::pow(0.052917726, 6);
+constexpr double kD3Nm = 0.052917726;
+constexpr double kD3Nm2 = kD3Nm * kD3Nm;
+constexpr double kC6Conv = 1.0e-3 / 2625.4999 / (kD3Nm2 * kD3Nm2 * kD3Nm2);
 
 // Pairs pulled from the neighbour walk per call.
 constexpr std::size_t kWalkChunk = 4096;
@@ -168,7 +171,7 @@ void D2Pot::forceImpl(const ForceInput &given, ForceOut *out) const {
     const double c6 = std::sqrt(kC6[za] * kC6[zb]) * kC6Conv * cfg_.s6;
     const double r = std::sqrt(r2);
     const double r7 = r2 * r2 * r2 * r;
-    const double damp6 = std::exp(-cfg_.d * (r / r0 - 1.0));
+    const double damp6 = rgsafemath_exp_scalar(-cfg_.d * (r / r0 - 1.0));
     const double damp1 = 1.0 + damp6;
     const double tmp1 = damp6 / (damp1 * damp1 * r7 * r0);
     const double tmp2 = 6.0 / (damp1 * r * r7);

@@ -20,6 +20,8 @@
 #include <vector>
 // clang-format on
 
+#include <rgsafemath_exp.h>
+
 #include "rgpot/ZBL/ZBLPot.hpp"
 #include "rgpot/nlist/MultiImage.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
@@ -52,18 +54,20 @@ constexpr double kQQR2E = 14.399645;
 /// Unswitched screened Coulomb energy.
 double e_zbl(const ZblPairCoeffs &p, double r) {
   const double r_inv = 1.0 / r;
-  const double sum = kC4 * std::exp(-p.d1 * r) + kC3 * std::exp(-p.d2 * r) +
-                     kC2 * std::exp(-p.d3 * r) + kC1 * std::exp(-p.d4 * r);
+  const double sum = kC4 * rgsafemath_exp_scalar(-p.d1 * r) +
+                     kC3 * rgsafemath_exp_scalar(-p.d2 * r) +
+                     kC2 * rgsafemath_exp_scalar(-p.d3 * r) +
+                     kC1 * rgsafemath_exp_scalar(-p.d4 * r);
   return p.zze * sum * r_inv;
 }
 
 /// First derivative of the unswitched energy with respect to r.
 double dzbldr(const ZblPairCoeffs &p, double r) {
   const double r_inv = 1.0 / r;
-  const double e1 = std::exp(-p.d1 * r);
-  const double e2 = std::exp(-p.d2 * r);
-  const double e3 = std::exp(-p.d3 * r);
-  const double e4 = std::exp(-p.d4 * r);
+  const double e1 = rgsafemath_exp_scalar(-p.d1 * r);
+  const double e2 = rgsafemath_exp_scalar(-p.d2 * r);
+  const double e3 = rgsafemath_exp_scalar(-p.d3 * r);
+  const double e4 = rgsafemath_exp_scalar(-p.d4 * r);
 
   const double sum = kC4 * e1 + kC3 * e2 + kC2 * e3 + kC1 * e4;
   const double sum_p =
@@ -75,10 +79,10 @@ double dzbldr(const ZblPairCoeffs &p, double r) {
 /// Second derivative of the unswitched energy with respect to r.
 double d2zbldr2(const ZblPairCoeffs &p, double r) {
   const double r_inv = 1.0 / r;
-  const double e1 = std::exp(-p.d1 * r);
-  const double e2 = std::exp(-p.d2 * r);
-  const double e3 = std::exp(-p.d3 * r);
-  const double e4 = std::exp(-p.d4 * r);
+  const double e1 = rgsafemath_exp_scalar(-p.d1 * r);
+  const double e2 = rgsafemath_exp_scalar(-p.d2 * r);
+  const double e3 = rgsafemath_exp_scalar(-p.d3 * r);
+  const double e4 = rgsafemath_exp_scalar(-p.d4 * r);
 
   const double sum = kC4 * e1 + kC3 * e2 + kC2 * e3 + kC1 * e4;
   const double sum_p =

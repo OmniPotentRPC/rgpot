@@ -285,7 +285,7 @@ mod tests {
     #[test]
     fn the_minor_counts_the_rpc_batch_exports() {
         assert_eq!(RGPOT_ABI_VERSION_MAJOR, 1);
-        assert!(RGPOT_ABI_VERSION_MINOR >= 12);
+        const { assert!(RGPOT_ABI_VERSION_MINOR >= 12) };
         assert_eq!(rgpot_abi_stamp().abi_minor, RGPOT_ABI_VERSION_MINOR);
         assert_eq!(RGPOT_ABI_LAYOUT_REVISION, 2);
         for earlier in 0..RGPOT_ABI_VERSION_MINOR {
@@ -311,7 +311,7 @@ mod tests {
     #[test]
     fn the_minor_counts_the_neutral_declaration() {
         assert_eq!(RGPOT_ABI_VERSION_MAJOR, 1);
-        assert!(RGPOT_ABI_VERSION_MINOR >= 13);
+        const { assert!(RGPOT_ABI_VERSION_MINOR >= 13) };
         assert_eq!(rgpot_abi_stamp().abi_minor, RGPOT_ABI_VERSION_MINOR);
         assert_eq!(RGPOT_ABI_LAYOUT_REVISION, 2);
         for earlier in 0..RGPOT_ABI_VERSION_MINOR {

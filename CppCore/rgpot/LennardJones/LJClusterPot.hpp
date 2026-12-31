@@ -61,7 +61,9 @@ public:
       : Potential(PotType::LJCluster), u0{c.u0}, cuttOffR{c.cutoff}, psi{c.psi},
         m_config{c} {
     // Shift so U(cuttOffR) = 0 (standard shifted 12-6 LJ).
-    const double a = std::pow(psi / cuttOffR, 6.0);
+    const double sr = psi / cuttOffR;
+    const double sr2 = sr * sr;
+    const double a = sr2 * sr2 * sr2;
     cuttOffU = 4.0 * u0 * a * (a - 1.0);
     if (c.switch_width != 0.0) {
       m_switch = QuinticSwitch::endingAt(c.cutoff, c.switch_width);
