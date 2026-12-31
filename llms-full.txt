@@ -46144,6 +46144,9 @@ towncrier marker.
 Keep `AotiPublicationTest` writers active until a concurrent read completes.
 Apply the same synchronization to `AotiPublicationStressTest`.
 
+Run the CI orchestrator workflow on changes under `docs/**` so documentation pull requests satisfy the required `main` status checks directly.
+Configure the documentation social preview image and explicit index description before page context evaluation.
+
 ---
 
 # Citing rgpot
@@ -46883,9 +46886,9 @@ The `pull_request` trigger in `.github/workflows/ci-orchestrator.yml` reads:
 
 ```yaml
 pull_request:
+  types: [opened, synchronize, reopened, closed]
   branches: [main, develop]
   paths-ignore:
-    - docs/**
     - '**/*.md'
     - newsfragments/**
     - LICENSE
@@ -46895,7 +46898,7 @@ The workflow skips a pull request whose files all match these patterns.
 Such a pull request runs neither the `towncrier` job nor the `prek` job.
 The `prek` job runs the fragment checker.
 Any other pull request runs the `towncrier` job, so it needs a fragment.
-This covers code, build files and CI files such as the workflows.
+This covers code, `docs/`, build files and CI files such as the workflows.
 The job runs `potctl ci towncrier-check --compare-with <base sha>`.
 That command runs `towncrier check`, which fails without a new fragment.
 `towncrier check` passes without one when the pull request changes
