@@ -46139,6 +46139,11 @@ source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
+## Unreleased
+
+Keep `AotiPublicationTest` writers active until a concurrent read completes.
+Apply the same synchronization to `AotiPublicationStressTest`.
+
 ---
 
 # Citing rgpot
