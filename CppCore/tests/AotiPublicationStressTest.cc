@@ -195,6 +195,8 @@ private:
 void run_round(const fs::path &target, int readers, Failures &failures,
                std::ostream &stats) {
   std::atomic<int> finished{0};
+  std::atomic<int> completed_reads{0};
+  std::atomic<int> aborted{0};
   std::barrier start(kWriters + readers);
   std::vector<int> published(kWriters, 0);
   std::vector<char> stopped(kWriters, 0);
@@ -218,6 +220,15 @@ void run_round(const fs::path &target, int readers, Failures &failures,
       std::vector<uint8_t> payload(kSize);
       start.arrive_and_wait();
       for (int iteration = 0; iteration < kIterations; ++iteration) {
+        if (readers > 0 && iteration + 1 == kIterations) {
+          // Keep writers active until a reader completes at least one
+          // concurrent read so scheduling delays cannot drain all writers
+          // before readers enter their loop.
+          while (completed_reads.load(std::memory_order_acquire) == 0 &&
+                 aborted.load(std::memory_order_acquire) == 0) {
+            std::this_thread::yield();
+          }
+        }
         std::fill(payload.begin(), payload.end(),
                   static_cast<uint8_t>(1 + writer * kIterations + iteration));
         const auto t0 = Clock::now();
@@ -229,13 +240,14 @@ void run_round(const fs::path &target, int readers, Failures &failures,
                        " and gave up after " + millis(Clock::now() - t0) +
                        " ms: " + ex.what());
           stopped[writer] = 1;
+          aborted.fetch_add(1, std::memory_order_release);
           break;
         }
         slowest_write[writer] =
             std::max(slowest_write[writer], Clock::now() - t0);
         ++published[writer];
       }
-      ++finished;
+      finished.fetch_add(1, std::memory_order_release);
     });
   }
 
@@ -245,7 +257,9 @@ void run_round(const fs::path &target, int readers, Failures &failures,
       newest.fill(-1);
       bool saw_publication = false;
       start.arrive_and_wait();
-      for (int attempt = 0; finished.load() < kWriters; ++attempt) {
+      for (int attempt = 0;
+           attempt == 0 || finished.load(std::memory_order_acquire) < kWriters;
+           ++attempt) {
         const auto t0 = Clock::now();
         const std::string who = "reader " + std::to_string(reader) +
                                 " read " + std::to_string(attempt) + " " +
@@ -256,9 +270,11 @@ void run_round(const fs::path &target, int readers, Failures &failures,
         } catch (const std::exception &ex) {
           failures.add(who + " gave up after " + millis(Clock::now() - t0) +
                        " ms: " + ex.what());
+          aborted.fetch_add(1, std::memory_order_release);
           continue;
         }
         ++reads[reader];
+        completed_reads.fetch_add(1, std::memory_order_release);
         slowest_read[reader] =
             std::max(slowest_read[reader], Clock::now() - t0);
         if (const auto what = torn(data); !what.empty()) {
