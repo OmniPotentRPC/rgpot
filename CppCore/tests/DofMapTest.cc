@@ -243,7 +243,7 @@ TEST_CASE("FrozenAtomsMap zeroes frozen directions and preserves energy",
 
 TEST_CASE("RigidBodiesMap triatomic force and torque match central differences",
           "[dof][rigid]") {
-  rgpot::LJConfig cfg;
+  rgpot::LJClusterConfig cfg;
   cfg.u0 = 0.5;
   cfg.cutoff = 8.0;
   cfg.psi = 1.3;
