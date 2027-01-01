@@ -236,10 +236,11 @@ impl SplitMix64 {
         }
         let u1 = self.next_uniform();
         let u2 = self.next_uniform();
-        let radius = (-2.0 * u1.ln()).sqrt();
+        let radius = (-2.0 * rgsafemath_core::ln_certified(u1)).sqrt();
         let angle = 2.0 * std::f64::consts::PI * u2;
-        self.spare = Some(radius * angle.sin());
-        radius * angle.cos()
+        let (sin_a, cos_a) = rgsafemath_core::sincos_certified(angle);
+        self.spare = Some(radius * sin_a);
+        radius * cos_a
     }
 }
 

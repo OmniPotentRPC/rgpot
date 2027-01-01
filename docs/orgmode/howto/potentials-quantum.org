@@ -656,11 +656,16 @@ Every row is a field of =UmaConfig= in =CppCore/rgpot/UmaPot/UmaConfig.hpp=.
 | =cutoff=         | 6.0    | Angstrom | =UmaConfig::cutoff=         |
 | =max_neighbors=  | 300    | none     | =UmaConfig::max_neighbors=  |
 | =cache_dir=      | empty  | path     | =UmaConfig::cache_dir=      |
+| =hvp_model_path= | empty  | path     | =UmaConfig::hvp_model_path= |
 
 The weights are in the checkpoint, and the package records which checkpoint it
 came from (=UmaPot::checkpointProvenance=). rgpot holds no copy of them.
 An empty =cache_dir= means =$RGPOT_CACHE_DIR=, then =$XDG_CACHE_HOME/rgpot=,
 then =.rgpot-cache= in the working directory.
+When an HVP AOTInductor package is supplied via =hvp_model_path=, an embedded
+=hvp= entry in =model_path=, or a sibling =<stem>.hvp.pt2= file, =UmaPot=
+advertises =caps().analyticHvp = true= and evaluates =hessianVectorImpl=
+through that compiled graph.
 
 *** Example
 

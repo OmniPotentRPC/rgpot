@@ -1822,8 +1822,8 @@ mod tests {
         out.energy = 0.0;
         for (i, (&x, f)) in pos.iter().zip(forces.iter_mut()).enumerate() {
             let k = std::f64::consts::TAU / cell[(i % 3) * 4];
-            out.energy += 0.5 * x * x + (k * x).sin() / k;
-            *f = -(x + (k * x).cos());
+            out.energy += 0.5 * x * x + rgsafemath_core::sin_certified(k * x) / k;
+            *f = -(x + rgsafemath_core::cos_certified(k * x));
         }
         out.variance = 0.0;
         out.forces = create_owned_f64_tensor(forces, vec![n as i64, 3]);

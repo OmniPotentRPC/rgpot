@@ -67,7 +67,7 @@ TB t_erfc_dip(double x, double y, double z, double alpha) {
   const double r3 = r2 * r;
   const double r5 = r3 * r2;
   const double ar = alpha * r;
-  const double expa = std::exp(-ar * ar);
+  const double expa = rgsafemath_exp_scalar(-ar * ar);
   const double span = 2.0 * ar / std::sqrt(kPi);
   const double B = (std::erfc(ar) + span * expa) / r3;
   const double C =
@@ -212,7 +212,7 @@ void accumulate_dipole(DipoleWork *d, const double *pos, const std::vector<doubl
           continue;
         }
         const double scale =
-            4.0 * kPi / volume * std::exp(-k2 / (4.0 * ewald_alpha * ewald_alpha)) / k2;
+            4.0 * kPi / volume * rgsafemath_exp_scalar(-k2 / (4.0 * ewald_alpha * ewald_alpha)) / k2;
         for (int i = 0; i < n; ++i) {
           for (int j = 0; j < n; ++j) {
             const double rx = pos[3 * i] - pos[3 * j];
@@ -246,7 +246,7 @@ void accumulate_dipole(DipoleWork *d, const double *pos, const std::vector<doubl
   }
   if (std::sqrt(ksq) > 1e-15 && kpt != nullptr) {
     const double scale =
-        4.0 * kPi / volume * std::exp(-ksq / (4.0 * ewald_alpha * ewald_alpha)) / ksq;
+        4.0 * kPi / volume * rgsafemath_exp_scalar(-ksq / (4.0 * ewald_alpha * ewald_alpha)) / ksq;
     for (int i = 0; i < n; ++i) {
       for (int j = 0; j < n; ++j) {
         for (int a = 0; a < 3; ++a) {

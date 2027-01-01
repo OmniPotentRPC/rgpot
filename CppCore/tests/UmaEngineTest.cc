@@ -41,6 +41,10 @@ struct Engine {
   int (*force)(RgpotEnginePot *, long, const double *, const int *, double *,
                double *, double *, const double *,
                rgpot_engine_coord_transform, void *) = nullptr;
+  int (*hvp)(RgpotEnginePot *, long, const double *, const int *,
+             const double *, double *, const double *) = nullptr;
+  int (*hessian)(RgpotEnginePot *, long, const double *, const int *, double *,
+                 const double *) = nullptr;
   int (*force_batch)(RgpotEnginePot *, long, long, const double *, const int *,
                      double *, double *, double *, const double *,
                      rgpot_engine_coord_transform, void *) = nullptr;
@@ -68,6 +72,9 @@ Engine &engine() {
     out.create = sym<decltype(out.create)>(out.handle, "rgpot_engine_create");
     out.destroy = sym<decltype(out.destroy)>(out.handle, "rgpot_engine_destroy");
     out.force = sym<decltype(out.force)>(out.handle, "rgpot_engine_force");
+    out.hvp = sym<decltype(out.hvp)>(out.handle, "rgpot_engine_hvp");
+    out.hessian =
+        sym<decltype(out.hessian)>(out.handle, "rgpot_engine_hessian");
     out.force_batch =
         sym<decltype(out.force_batch)>(out.handle, "rgpot_engine_force_batch");
     out.stamp = sym<decltype(out.stamp)>(out.handle, "rgpot_engine_abi_stamp");
@@ -143,6 +150,8 @@ TEST_CASE("the engine exports the required and the optional symbols",
   REQUIRE(e.create != nullptr);
   REQUIRE(e.destroy != nullptr);
   REQUIRE(e.force != nullptr);
+  REQUIRE(e.hvp != nullptr);
+  REQUIRE(e.hessian != nullptr);
   REQUIRE(e.force_batch != nullptr);
   REQUIRE(e.stamp != nullptr);
   REQUIRE(e.compatible != nullptr);
@@ -563,4 +572,110 @@ TEST_CASE("UmaParams.checkpointSha256 has to be the digest of the package",
   INFO(error);
   REQUIRE(pot != nullptr);
   e.destroy(pot);
+}
+
+TEST_CASE("UMA engine advertises and evaluates analytic HVP and Hessian",
+          "[uma][engine][hvp]") {
+  const Engine &e = engine();
+
+  // Force-only package reports analytic_hvp == 0 and refuses rgpot_engine_hvp.
+  {
+    const std::string plain = fixture("UMA_FLOAT64_PT2");
+    if (!plain.empty()) {
+      auto params = uma_params(plain);
+      auto bytes = params.asBytes();
+      char err[512] = {0};
+      RgpotEnginePot *pot =
+          e.create(bytes.begin(), bytes.size(), err, sizeof(err));
+      INFO(err);
+      REQUIRE(pot != nullptr);
+      RgpotEngineCaps caps{};
+      caps.size = sizeof(caps);
+      REQUIRE(e.caps(pot, &caps) == 0);
+      REQUIRE(caps.analytic_hvp == 0);
+      const std::vector<double> pos = {12.5, 12.5, 12.5, 12.5, 12.5,
+                                       13.5, 12.5, 12.5, 11.5};
+      const std::vector<int> z = {6, 7, 1};
+      const std::vector<double> v(9, 0.1);
+      std::vector<double> hv(9, 0.0);
+      REQUIRE(e.hvp(pot, 3, pos.data(), z.data(), v.data(), hv.data(),
+                    kBox.data()) == RGPOT_ENGINE_ERR_UNSUPPORTED);
+      e.destroy(pot);
+    }
+  }
+
+  for (const char *env : {"UMA_PAIR_HVP_PT2", "UMA_PAIR_HVP_EMBEDDED_PT2"}) {
+    const std::string model = fixture(env);
+    if (model.empty()) {
+      continue;
+    }
+    CAPTURE(env);
+    auto params = uma_params(model);
+    auto bytes = params.asBytes();
+    char err[512] = {0};
+    RgpotEnginePot *pot =
+        e.create(bytes.begin(), bytes.size(), err, sizeof(err));
+    INFO(err);
+    REQUIRE(pot != nullptr);
+
+    RgpotEngineCaps caps{};
+    caps.size = sizeof(caps);
+    REQUIRE(e.caps(pot, &caps) == 0);
+    REQUIRE(caps.analytic_hvp == 1);
+
+    const std::vector<double> pos = {0.1, 0.2, 0.0, 1.5, -0.1, 0.3,
+                                     0.4, 1.6, -0.2};
+    const std::vector<int> z = {6, 7, 1};
+    const double box[9] = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
+    const std::vector<double> v = {0.3, -0.4, 0.2, -0.5, 0.1,
+                                   0.6, 0.2,  0.5, -0.3};
+    std::vector<double> hv(9, 0.0), hv2(9, 0.0);
+    REQUIRE(e.hvp(pot, 3, pos.data(), z.data(), v.data(), hv.data(), box) == 0);
+    REQUIRE(e.hvp(pot, 3, pos.data(), z.data(), v.data(), hv2.data(), box) ==
+            0);
+    for (size_t i = 0; i < 9; ++i) {
+      REQUIRE(hv[i] == hv2[i]);
+    }
+
+    // Overlap rejection at C ABI boundary
+    std::vector<double> overlap = v;
+    REQUIRE(e.hvp(pot, 3, pos.data(), z.data(), overlap.data(), overlap.data(),
+                  box) == RGPOT_ENGINE_ERR_INVALID);
+
+    // Centered FD check of forces
+    const double h = 1e-6;
+    double vnorm = 0.0;
+    for (double x : v)
+      vnorm += x * x;
+    vnorm = std::sqrt(vnorm);
+    std::vector<double> p_plus(pos), p_minus(pos), f_plus(9), f_minus(9);
+    double e_plus = 0.0, e_minus = 0.0;
+    for (size_t i = 0; i < 9; ++i) {
+      p_plus[i] += h * v[i] / vnorm;
+      p_minus[i] -= h * v[i] / vnorm;
+    }
+    REQUIRE(e.force(pot, 3, p_plus.data(), z.data(), f_plus.data(), &e_plus,
+                    nullptr, box, nullptr, nullptr) == 0);
+    REQUIRE(e.force(pot, 3, p_minus.data(), z.data(), f_minus.data(), &e_minus,
+                    nullptr, box, nullptr, nullptr) == 0);
+    for (size_t i = 0; i < 9; ++i) {
+      const double fd = (f_minus[i] - f_plus[i]) * (vnorm / (2.0 * h));
+      REQUIRE_THAT(hv[i], Catch::Matchers::WithinAbs(fd, 1e-7));
+    }
+
+    // Dense Hessian via engine matches H v and is symmetric
+    std::vector<double> H(81, 0.0);
+    REQUIRE(e.hessian(pot, 3, pos.data(), z.data(), H.data(), box) == 0);
+    for (size_t r = 0; r < 9; ++r) {
+      double acc = 0.0;
+      for (size_t c = 0; c < 9; ++c) {
+        REQUIRE_THAT(H[r * 9 + c],
+                     Catch::Matchers::WithinAbs(H[c * 9 + r], 1e-11));
+        acc += H[r * 9 + c] * v[c];
+      }
+      REQUIRE_THAT(acc, Catch::Matchers::WithinAbs(hv[r], 1e-11));
+    }
+
+    e.destroy(pot);
+  }
 }

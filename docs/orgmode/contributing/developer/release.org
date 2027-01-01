@@ -143,9 +143,9 @@ The =pull_request= trigger in =.github/workflows/ci-orchestrator.yml= reads:
 #+attr_rgpot: syntax excerpt of the orchestrator workflow trigger
 #+begin_src yaml
 pull_request:
+  types: [opened, synchronize, reopened, closed]
   branches: [main, develop]
   paths-ignore:
-    - docs/**
     - '**/*.md'
     - newsfragments/**
     - LICENSE
@@ -155,7 +155,7 @@ The workflow skips a pull request whose files all match these patterns.
 Such a pull request runs neither the =towncrier= job nor the =prek= job.
 The =prek= job runs the fragment checker.
 Any other pull request runs the =towncrier= job, so it needs a fragment.
-This covers code, build files and CI files such as the workflows.
+This covers code, =docs/=, build files and CI files such as the workflows.
 The job runs =potctl ci towncrier-check --compare-with <base sha>=.
 That command runs =towncrier check=, which fails without a new fragment.
 =towncrier check= passes without one when the pull request changes

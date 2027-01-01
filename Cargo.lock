@@ -723,7 +723,7 @@ dependencies = [
 
 [[package]]
 name = "rgpot-core"
-version = "4.1.1"
+version = "4.3.1"
 dependencies = [
  "capnp",
  "capnp-rpc",
@@ -738,6 +738,7 @@ dependencies = [
  "linkcell",
  "maryada",
  "ndarray",
+ "rgsafemath-core",
  "socket2",
  "tempfile",
  "tokio",
@@ -746,7 +747,7 @@ dependencies = [
 
 [[package]]
 name = "rgpot-pair"
-version = "4.1.1"
+version = "4.3.1"
 dependencies = [
  "cc",
  "rgsafemath-core",
@@ -754,9 +755,9 @@ dependencies = [
 
 [[package]]
 name = "rgsafemath-core"
-version = "0.20.3"
+version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cbc52c3ebf3e609ac2d39bc1fbeba5b056535dfbdd118d90f778d6e136bd6d15"
+checksum = "43ec77f7911ad9d06700d6acd963b703a9636a9fc014779504ad89495042a2ef"
 
 [[package]]
 name = "rustix"
