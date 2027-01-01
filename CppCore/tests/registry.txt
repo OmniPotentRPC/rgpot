@@ -131,6 +131,8 @@ linkcell_threads | tests python linux | py ci/gha/test_linkcell_threads.py timeo
 linkcell_sanitize | tests python linux | py ci/gha/test_linkcell_sanitize.py timeout=30 |
 # Host script. Stand-ins replace git and sleep.
 fetch_pinned | tests python linux | py ci/gha/test_fetch_pinned.py timeout=30 |
+# Host script. Reads the workflow files.
+stop_closed_pr | tests python linux | py ci/gha/test_stop_closed_pr.py |
 
 # Runnable examples.
 CallCuH2Pot | tests core examples fortran | custom workdir=. | @examples

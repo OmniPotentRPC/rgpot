@@ -33,13 +33,13 @@ in
         },
       },
     },
-    pull_request = { types = S.pr_types, paths = release_paths },
+    pull_request = { paths = release_paths },
   },
   concurrency = S.concurrency_cancel,
   permissions = { contents = "read" },
   env = { CI_TOOLS_ARTIFACT = "ci-tools-${{ github.sha }}-Linux" },
   jobs = {
-    tools = S.job_tools_linux "true" "Stage portable potctl + cog (Linux musl + upload)" & { "if" = S.unless_closed },
+    tools = S.job_tools_linux "true" "Stage portable potctl + cog (Linux musl + upload)",
     prepare = {
       needs = ["tools"],
       "runs-on" = P.ubuntu,

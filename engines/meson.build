@@ -3,10 +3,14 @@
 
 fs = import('fs')
 engines_inc = include_directories('.')
+# The MD session headers include the scalar headers of rgsafemath. A target
+# that links neither rgpot_dep nor engines_rgpot, such as the OpenMM session
+# library or the nblib engine, gets their directory from here.
 rgpot_inc = include_directories(
     '../CppCore',
     '../include',
     '../rgpot-core/include',
+    '../third_party/rgsafemath',
 )
 # include_directories() rejects an absolute path that sits inside the
 # source tree. A pixi prefix and a LAMMPS checkout under the workspace

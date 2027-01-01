@@ -29,7 +29,6 @@ on:
       - "bind/**"
       - "ci/python-template/**"
   pull_request:
-    types: [opened, synchronize, reopened, closed]
     paths:
       - ".github/workflows/py-*.yml"
       - ".github/workflows/wheels.yml"
@@ -53,8 +52,6 @@ on:
       - "ci/python-template/**"
   workflow_dispatch:
 
-# Closing or merging a pull request starts a run that skips every job. It only
-# takes the place of the unfinished run in the group.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')) }}
@@ -64,7 +61,6 @@ permissions:
 
 jobs:
   rgpot-freethreading:
-    if: github.event.action != 'closed'
     uses: ./.github/workflows/py-freethreading.yml
     with:
       package-dir: .
@@ -79,11 +75,10 @@ jobs:
 
   rgpot-tsan:
     if: >-
-      github.event.action != 'closed'
-      && (github.event_name == 'workflow_dispatch'
-        || github.ref == 'refs/heads/main'
-        || startsWith(github.ref, 'refs/tags/')
-        || contains(github.event.pull_request.labels.*.name, 'ci:full'))
+      github.event_name == 'workflow_dispatch'
+      || github.ref == 'refs/heads/main'
+      || startsWith(github.ref, 'refs/tags/')
+      || contains(github.event.pull_request.labels.*.name, 'ci:full')
     uses: ./.github/workflows/py-tsan.yml
     with:
       package-dir: .
@@ -98,7 +93,6 @@ jobs:
       images: '[{"name":"3.13t","image":"ubuntu:24.04@sha256:f610ab94648195aa356059f5b41d6085c9d4d903c072430cdd1af7bdb646106b","build_numpy":"true","bootstrap":"3.13.12"},{"name":"3.14t","image":"ghcr.io/nascheme/numpy-tsan:3.14t@sha256:f6dd658f1a155be35e27b182cac97c2a77c4b2d62bacb81753beaba725978149","build_numpy":"false","bootstrap":""}]'
 
   rgpot-typing:
-    if: github.event.action != 'closed'
     uses: ./.github/workflows/py-typing.yml
     with:
       package-dir: .
@@ -111,7 +105,6 @@ jobs:
       typecheck-requires: "ase>=3.23 mpi4py>=4"
 
   rgpot-pytest:
-    if: github.event.action != 'closed'
     name: rgpot python (meson)
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -203,11 +196,10 @@ jobs:
 
   wheels:
     if: >-
-      github.event.action != 'closed'
-      && (github.event_name == 'workflow_dispatch'
-        || github.ref == 'refs/heads/main'
-        || startsWith(github.ref, 'refs/tags/')
-        || contains(github.event.pull_request.labels.*.name, 'ci:full'))
+      github.event_name == 'workflow_dispatch'
+      || github.ref == 'refs/heads/main'
+      || startsWith(github.ref, 'refs/tags/')
+      || contains(github.event.pull_request.labels.*.name, 'ci:full')
     uses: ./.github/workflows/py-wheels.yml
     with:
       package-dir: bind
@@ -217,11 +209,10 @@ jobs:
 
   wheels-template:
     if: >-
-      github.event.action != 'closed'
-      && (github.event_name == 'workflow_dispatch'
-        || github.ref == 'refs/heads/main'
-        || startsWith(github.ref, 'refs/tags/')
-        || contains(github.event.pull_request.labels.*.name, 'ci:full'))
+      github.event_name == 'workflow_dispatch'
+      || github.ref == 'refs/heads/main'
+      || startsWith(github.ref, 'refs/tags/')
+      || contains(github.event.pull_request.labels.*.name, 'ci:full')
     uses: ./.github/workflows/py-wheels.yml
     with:
       package-dir: ci/python-template/rust-core
@@ -230,7 +221,6 @@ jobs:
       extras: test
 
   freethreading:
-    if: github.event.action != 'closed'
     uses: ./.github/workflows/py-freethreading.yml
     with:
       package-dir: bind
@@ -240,7 +230,6 @@ jobs:
       iterations: "50"
 
   freethreading-template:
-    if: github.event.action != 'closed'
     uses: ./.github/workflows/py-freethreading.yml
     with:
       package-dir: ci/python-template/rust-core
@@ -252,11 +241,10 @@ jobs:
 
   tsan:
     if: >-
-      github.event.action != 'closed'
-      && (github.event_name == 'workflow_dispatch'
-        || github.ref == 'refs/heads/main'
-        || startsWith(github.ref, 'refs/tags/')
-        || contains(github.event.pull_request.labels.*.name, 'ci:full'))
+      github.event_name == 'workflow_dispatch'
+      || github.ref == 'refs/heads/main'
+      || startsWith(github.ref, 'refs/tags/')
+      || contains(github.event.pull_request.labels.*.name, 'ci:full')
     uses: ./.github/workflows/py-tsan.yml
     with:
       package-dir: bind
@@ -267,11 +255,10 @@ jobs:
 
   tsan-template:
     if: >-
-      github.event.action != 'closed'
-      && (github.event_name == 'workflow_dispatch'
-        || github.ref == 'refs/heads/main'
-        || startsWith(github.ref, 'refs/tags/')
-        || contains(github.event.pull_request.labels.*.name, 'ci:full'))
+      github.event_name == 'workflow_dispatch'
+      || github.ref == 'refs/heads/main'
+      || startsWith(github.ref, 'refs/tags/')
+      || contains(github.event.pull_request.labels.*.name, 'ci:full')
     uses: ./.github/workflows/py-tsan.yml
     with:
       package-dir: ci/python-template/rust-core
@@ -284,7 +271,6 @@ jobs:
       rust-archive: librust_core_demo.a
 
   typing:
-    if: github.event.action != 'closed'
     uses: ./.github/workflows/py-typing.yml
     with:
       package-dir: bind
@@ -294,7 +280,6 @@ jobs:
       extras: test
 
   typing-template:
-    if: github.event.action != 'closed'
     uses: ./.github/workflows/py-typing.yml
     with:
       package-dir: ci/python-template/rust-core
@@ -305,7 +290,6 @@ jobs:
       rust-crate-dir: examples/rust-core-demo
 
   schedule-cpp:
-    if: github.event.action != 'closed'
     name: schedule unit (no interpreter)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -322,11 +306,10 @@ jobs:
 
   rust-demo:
     if: >-
-      github.event.action != 'closed'
-      && (github.event_name == 'workflow_dispatch'
-        || github.ref == 'refs/heads/main'
-        || startsWith(github.ref, 'refs/tags/')
-        || contains(github.event.pull_request.labels.*.name, 'ci:full'))
+      github.event_name == 'workflow_dispatch'
+      || github.ref == 'refs/heads/main'
+      || startsWith(github.ref, 'refs/tags/')
+      || contains(github.event.pull_request.labels.*.name, 'ci:full')
     name: rust-core demo wheel
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -376,7 +359,6 @@ jobs:
           path: wheelhouse/*.whl
 
   rgbind-sync:
-    if: github.event.action != 'closed'
     uses: ./.github/workflows/py-rgbind-sync.yml
     with:
       vendored-path: ci/python-template/rust-core/include/rgbind/rgbind.hpp

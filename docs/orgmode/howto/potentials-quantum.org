@@ -664,8 +664,8 @@ An empty =cache_dir= means =$RGPOT_CACHE_DIR=, then =$XDG_CACHE_HOME/rgpot=,
 then =.rgpot-cache= in the working directory.
 When an HVP AOTInductor package is supplied via =hvp_model_path=, an embedded
 =hvp= entry in =model_path=, or a sibling =<stem>.hvp.pt2= file, =UmaPot=
-advertises =caps().analyticHvp = true= and evaluates =hessianVectorImpl=
-through that compiled graph.
+advertises =caps().analyticHvp = true= and evaluates =hessianVectorImpl= through
+that compiled graph.
 
 *** Example
 

@@ -1,0 +1,46 @@
+# Stops the unfinished runs of a pull request when it is merged or closed.
+# No push follows to replace them, so they would stay in the queue. Each job
+# joins the concurrency group of one workflow below, which cancels the run
+# that holds it.
+#
+# Only this workflow may start on `closed`. If the others did and skipped their
+# jobs, the skipped copies would carry the names of the checks that main
+# requires, and GitHub counts a skipped check as passed. A second pull request
+# with the same head commit could then be merged before its tests have run.
+#
+# ci/gha/test_stop_closed_pr.py compares the list with the workflow files.
+name: Stop closed pull request
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  stop:
+    name: stop ${{ matrix.workflow }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        workflow:
+          - Build and Deploy Documentation
+          - C++ layout stamp
+          - CI (orchestrator)
+          - Coverage
+          - ISA audit self-test
+          - potctl Cosmopolitan APE
+          - Python binding CI
+          - Release prepare (cog dry-run)
+          - Wheels
+          - XTB
+    concurrency:
+      group: ${{ matrix.workflow }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Report
+        env:
+          WORKFLOW: ${{ matrix.workflow }}
+        run: echo "No run of ${WORKFLOW} is left for this pull request."

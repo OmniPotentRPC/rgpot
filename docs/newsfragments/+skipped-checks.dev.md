@@ -1,0 +1,1 @@
+Merging or closing a pull request no longer adds skipped copies of the required checks to its head commit, which let another pull request with the same head be merged before its tests had run. A workflow of its own, `stop-closed-pr.yml`, now stops the unfinished runs, and push and scheduled runs report a check that they skip under another name.

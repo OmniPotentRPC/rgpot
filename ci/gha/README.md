@@ -108,6 +108,7 @@ Until `orchestrator.ncl` exists, edit the orchestrator directly but **prefer add
 | `gpu-sim.yml` | Nickel `gpu_sim.ncl` | `workflow_dispatch` and weekly `schedule` (optional, CUDA long-range test on a simulated GPU) |
 | `ci_doc_commenter.yml` | Nickel `ci_doc_commenter.ncl` | `workflow_run` after docs |
 | `cosmo-potctl.yml` | Nickel `cosmo_potctl.ncl` | path-filtered cosmo potctl |
+| `stop-closed-pr.yml` | Hand-maintained | merged or closed PR; stops its unfinished runs through their concurrency groups. The only workflow that may start on `closed` |
 | `isa-audit.yml` | Hand-maintained reusable workflow | `workflow_call` from a build job |
 | `isa-audit-selftest.yml` | Hand-maintained | push to main and ci/** when the audit files change, and pull request; calls `isa-audit.yml` |
 | `xtb.yml` | Hand-maintained | Linux `-Dwith_xtb=true`, `meson test --suite xtb` and the SCC rescue pytest cases on every PR, with the locked xtb and with xtb 6.7; a second job adds `-Dwith_cache=true` and runs the `[cache-db]` cases |

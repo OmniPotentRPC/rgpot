@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.metadata
 import math
 import os
 import shutil
@@ -183,6 +184,52 @@ def test_import_with_empty_ld_library_path():
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "RGPOT_FORCE_OK" in proc.stdout
+
+
+def _installed_program(name: str) -> str:
+    """Path of a program that the installed wheel brought along."""
+    try:
+        files = importlib.metadata.files("rgpot") or []
+    except importlib.metadata.PackageNotFoundError:
+        files = []
+    for file in files:
+        if file.name == name and "rgpot.scripts" not in file.parts:
+            return str(file.locate())
+    pytest.skip(f"rgpot is not installed from a wheel with {name}")
+
+
+def _run_program(name: str, *args: str, stdin: str = "") -> str:
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH")
+    }
+    proc = subprocess.run(
+        [_installed_program(name), *args],
+        env=env,
+        input=stdin,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    return proc.stdout
+
+
+def test_rgpot_lj_program_prints_the_energy_of_ljpot():
+    out = _run_program(
+        "rgpot-lj", stdin="1.0 15.0 1.0\n2\n20 0 0 0 20 0 0 0 20\n1 0 0 0\n1 1.5 0 0\n"
+    )
+    energy, _, _ = rgpot.LJPot(u0=1.0, cutoff=15.0, psi=1.0)(
+        np.array([[0.0, 0.0, 0.0], [1.5, 0.0, 0.0]]),
+        np.array([1, 1], dtype=np.int32),
+        np.eye(3) * 20.0,
+    )
+    assert float(out.split()[1]) == energy, out
+
+
+def test_rgpot_ipi_driver_program_lists_its_potentials():
+    assert "LJ" in _run_program("rgpot-ipi-driver", "--list").split()
 
 
 def test_core_is_abi3_or_free_threaded():

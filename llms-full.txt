@@ -13346,8 +13346,8 @@ An empty `cache_dir` means `$RGPOT_CACHE_DIR`, then `$XDG_CACHE_HOME/rgpot`,
 then `.rgpot-cache` in the working directory.
 When an HVP AOTInductor package is supplied via `hvp_model_path`, an embedded
 `hvp` entry in `model_path`, or a sibling `<stem>.hvp.pt2` file, `UmaPot`
-advertises `caps().analyticHvp = true` and evaluates `hessianVectorImpl`
-through that compiled graph.
+advertises `caps().analyticHvp = true` and evaluates `hessianVectorImpl` through
+that compiled graph.
 
 #### Example
 
@@ -28390,10 +28390,10 @@ explicit UmaPot(const UmaConfig &config);
 
 The build option is
 `-Dwith_metatomic=true`; the class is not linked into `librgpot` when `-Dwith_python=true`.
-When `model_path` carries an embedded `hvp` model, a sibling `<stem>.hvp.pt2`
-archive exists beside `model_path`, or `UmaConfig::hvp_model_path` is set,
-`caps()` advertises `analyticHvp = true` and `hessianVectorImpl` evaluates the
-compiled AOTInductor HVP graph.
+When
+`model_path` carries an embedded `hvp` model, a sibling `<stem>.hvp.pt2` archive exists beside `model_path`,
+or `UmaConfig::hvp_model_path` is set, `caps()` advertises `analyticHvp = true`
+and `hessianVectorImpl` evaluates the compiled AOTInductor HVP graph.
 Otherwise `caps().analyticHvp` is false and `hessianVectorImpl` throws
 `std::logic_error`.
 
@@ -46180,6 +46180,25 @@ This org file is a Sphinx/docs entry point only and must not diverge as a second
 source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
+
+## Unreleased
+
+A pull request that changes the C++ code or its bundled headers now builds one x86-64 wheel and audits its instruction sets.
+Until now the audit first ran on `main` or a tag, where it stopped the PyPI releases of 4.1.1, 4.2.0 and 4.3.0.
+
+Break the lines on analytic Hessian-vector products in two manual pages as the prose formatter does, so the `snapper` check passes again.
+
+Build the OpenMM session library and the nblib engine with Meson again.
+In 4.2.0, 4.3.0 and 4.3.1 a build from source that found OpenMM or the GROMACS nblib libraries stopped at the missing header `rgsafemath_exp.h`, also when neither engine was asked for.
+With these versions, pass `-Dwith_openmm=disabled -Dwith_nblib=disabled` to Meson.
+`pip install` from the source package hides OpenMM from the build and works, except with `--no-build-isolation` or when the first `python3` on `PATH` belongs to another environment that has OpenMM.
+There, use `pip install rgpot --no-binary rgpot --config-settings=setup-args=-Dwith_openmm=disabled`.
+The wheels, the CMake build and the crates are not affected.
+
+Merging or closing a pull request no longer adds skipped copies of the required checks to its head commit, which let another pull request with the same head be merged before its tests had run. A workflow of its own, `stop-closed-pr.yml`, now stops the unfinished runs, and push and scheduled runs report a check that they skip under another name.
+
+The commands `rgpot-lj` and `rgpot-ipi-driver` start after `pip install rgpot`.
+On Linux they ended with "Permission denied" and had no path to `librgpot`, and on macOS they did not find `librgpot`.
 
 ---
 
