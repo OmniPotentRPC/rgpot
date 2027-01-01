@@ -132,6 +132,13 @@
     "year": 2012,
     "container": "Journal of Molecular Modeling"
   },
+  "10.1007/s11837-011-0102-6": {
+    "registry": "crossref",
+    "title": "The potential of atomistic simulations and the knowledgebase of interatomic models",
+    "first_author": "Tadmor",
+    "year": 2011,
+    "container": "JOM"
+  },
   "10.1016/0022-2852(76)90328-3": {
     "registry": "crossref",
     "title": "Improved potential functions for bent AB2 molecules: Water and ozone",
