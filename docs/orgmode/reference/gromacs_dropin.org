@@ -160,7 +160,7 @@ A call that fails stops =mdrun= as described under Errors.
 - Units :: none.
 - Outputs :: =cp2k_create_force_env= returns handles 1 to 16, one per live force
   environment of the process.
-- Errors :: a handle that names no live force environment stops =mdrun= with
+- Errors :: a handle without a live force environment stops =mdrun= with
   =<function>: no force environment <handle>=.
 
 *** =cp2k_get_version=

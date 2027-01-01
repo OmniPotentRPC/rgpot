@@ -22,7 +22,7 @@ The =match= column records the result.
 
 Build with meson and make the =rgpot= package importable.
 One way is =meson install= with =--destdir=.
-The harness reads the compiler and the build options from the build.
+The script reads the compiler and the build options from the build.
 It finds them in the =meson-info= directory.
 
 #+attr_rgpot: syntax
@@ -80,7 +80,7 @@ That is the throughput ratio.
   The strong batch is 8 times the largest thread count.
   So the widest strong row and the widest weak row run the same cells.
 - The thread counts are the powers of two up to the core count.
-  The core count itself is added when it is not a power of two.
+  Any non-power-of-two core count is appended as well.
 - Seven timed calls per row is the smallest odd count of at least six.
   So the median is one of the samples.
   One more untimed round runs first, as the asv warm-up does.
@@ -111,7 +111,7 @@ Every row matched the 1-thread call.
 
 ** Other devices
 
-The harness looks up its evaluator in the =DEVICES= mapping.
+The script looks up its evaluator in the =DEVICES= mapping.
 The key is the =--device= name, and only =cpu= is there today.
 A GPU backend adds an entry with the same signature.
 The tables, the header and the 1-thread comparison stay the same.

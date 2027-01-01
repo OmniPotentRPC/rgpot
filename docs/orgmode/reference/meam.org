@@ -171,11 +171,11 @@ every image itself.
 =meam_stress_bench= (=meson test --benchmark meam_stress_bench=) runs
 =CppCore/tests/data/meam/library.meam=, =CppCore/tests/data/meam/Ni.meam=, the
 element Ni, =CppCore/tests/data/meam/ni_cubic.ref= and 2 repeats.
-It builds one =MEAMPot= with the stress off and one with the stress on.
+It constructs one =MEAMPot= with the stress off and one with the stress on.
 Each is kept for one untimed call and then for those 2 timed calls.
 The command prints both energies and both wall times.
-A missing reference file, a repeat count that is not an integer, or a repeat
-count below 1 returns 2 and prints the reason.
+A missing reference file, a non-integer repeat count, or a repeat count below 1
+returns 2 and prints the reason.
 Any other argument count returns 2.
 Pin the process, as with =taskset -c 0=.
 
@@ -183,7 +183,7 @@ Pin the process, as with =taskset -c 0=.
 
 =rgpot_meam_energy_forces= is declared in =rgpot/MEAM/rgpot_meam.h=, which a C
 file can include.
-It builds a fresh potential for the call.
+It constructs a fresh potential for the call.
 The block is not the class default when it is zeroed: =library= is required, and
 a zero =periodic= or =stress= means off.
 A caller who wants the class default sets =periodic= and leaves =stress= clear.
@@ -194,7 +194,7 @@ A caller who wants the class default sets =periodic= and leaves =stress= clear.
   pointer is an empty file name), =elements= and =nelements= (library entry
   names; =nelements= zero loads every library entry and validates each one,
   including a later row that repeats a name), =element_numbers= (one atomic
-  number per loaded entry; a Z override of that whole file, not a subset
+  number per loaded entry; a Z override of that whole file rather than a subset
   selector; a zero entry uses the ielement column, and an empty list uses that
   column when the name has none), =periodic= and =stress=.
   The call reads the fields in the order written above.

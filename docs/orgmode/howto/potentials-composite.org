@@ -73,8 +73,8 @@ stress and does not share an instance between threads.
 
 *** Functional form
 
-The library holds the kernel, so the form below is read from the in-tree
-neighbour-list D3(BJ) kernel in =CppCore/rgpot/LongRange/FastD3.cc=.
+The linked library implements the kernel, so the form here is read from the
+in-tree neighbour-list D3(BJ) kernel in =CppCore/rgpot/LongRange/FastD3.cc=.
 That kernel reproduces the library energy for the water molecule below to the
 printed digits, with the same parameters as the table.
 Distances are in bohr and the dispersion energy is negative.
@@ -120,9 +120,9 @@ water molecule below.
 | =a2=         | 4.4407     | bohr      | =D3BjParam::a2=, =FastD3.hpp=      |
 | =alp=        | 14.0       | none      | =D3BjParam::alp=, =FastD3.hpp=     |
 
-The reference coefficients (=C6ref=, =CN_a=, the radii) are not copied here.
-They are in =CppCore/rgpot/LongRange/D3Tables.inc=, copied from simple-dftd3,
-and in the library the class links.
+The reference coefficients (=C6ref=, =CN_a=, and the radii) live in
+=CppCore/rgpot/LongRange/D3Tables.inc=, copied from simple-dftd3, and in the
+library the class links.
 The constructor throws
 =std::invalid_argument= for an empty =functional= and =std::runtime_error= when
 the library has no damping parameters for it.
@@ -389,7 +389,7 @@ those names.
 
 Two argon-like pair terms, a Lennard-Jones and a Morse potential, combined as
 =lj + 0.5*morse^2=.
-The expression is a demonstration of the chain rule, not a model.
+The expression demonstrates the chain rule rather than a physical model.
 The program checks the force against =F_lj + E_morse F_morse=, which is the
 chain rule written out.
 
@@ -933,9 +933,8 @@ energies through the same class and the same pair list.
 The C++ class is =rgpot::lr::DispersionPot= with =rgpot::lr::DispersionConfig=
 in =CppCore/rgpot/LongRange/Dispersion.hpp=, built with
 =-Dwith_long_range=true=.
-=D3BJ= additionally needs
-=-Dwith_dftd3=true= and =D4= needs =-Dwith_dftd4=true=, and the call throws
-=std::runtime_error= ("not linked") without them.
+=D3BJ= also needs =-Dwith_dftd3=true= and =D4= needs =-Dwith_dftd4=true=, and
+the call throws =std::runtime_error= ("not linked") without them.
 Python has no class for it, and there is no =potserv= type and no =rgpot-eval=
 name.
 [[file:../reference/cpp_potentials.org][C++ potentials]] lists the fields and
@@ -1062,7 +1061,7 @@ The alpha and C6 values are in atomic units, and R_vdw is in bohr.
 The tables are
 =CppCore/rgpot/LongRange/QdoTable.inc= (86 elements, or 102 with =qdo_legacy=) and =CppCore/rgpot/LongRange/TsTable.inc=
 (102 elements, "the neutral rows of the CC0 compilation shipped with libmbd").
-=CppCore/rgpot/LongRange/FastD3.cc= holds the =blyp= and =b3lyp= sets and =CppCore/rgpot/LongRange/FastD4.cc=
+=CppCore/rgpot/LongRange/FastD3.cc= contains the =blyp= and =b3lyp= sets and =CppCore/rgpot/LongRange/FastD4.cc=
 the =pbe= check.
 The anchor values above are read from those files.
 The remaining entries are in the files, and the 16 frequencies and weights of
@@ -1274,8 +1273,7 @@ The constructor throws =std::invalid_argument= unless =cutoff > switch_off > 0=.
 The coefficients are in =CppCore/rgpot/LongRange/NlhTable.inc=: 92 x 92 pairs
 with three =(a_k, b_k)= each, "from SO3LR nlh_ref.npz (MIT)", indexed by the
 smaller atomic number first.
-The file is not copied here.
-These anchor values are read from it, as
+These anchor values are read from that table, as
 =(a_1, a_2, a_3)= and =(b_1, b_2, b_3)=.
 
 | Pair | =a_1=    | =a_2=   | =a_3= | =b_1=    | =b_2=   | =b_3= |

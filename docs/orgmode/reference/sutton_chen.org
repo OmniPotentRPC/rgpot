@@ -62,11 +62,11 @@ One thread walks each pair once, in the order of those rows.
 On a stored neighbour list, that team runs one three-phase OpenMP region over an
 upper-pair index when the candidate upper pairs are at least 4096
 (=kMinParallelHalfPairs=), =total_up <= term_limit= and
-=pairScratchFits(total_up, atoms, scratch_avail)= holds: phase 0 evaluates each
-upper pair once across work-balanced atom slices rounded to 8-atom boundaries,
-phase 1 accumulates per-atom densities and embedding weights in pair-index
-order, and phase 2 sums forces, stress, and per-atom virials from the stored
-pair terms.
+=pairScratchFits(total_up, atoms, scratch_avail)= returns true: phase 0
+evaluates each upper pair once across work-balanced atom slices rounded to
+8-atom boundaries, phase 1 accumulates per-atom densities and embedding weights
+in pair-index order, and phase 2 sums forces, stress, and per-atom virials from
+the stored pair terms.
 =pairScratchFits= checks that the per-slot vectors fit within half of
 =nlist::availableBytes()= (or allows the path when =availableBytes()= returns
 0): 69 bytes per candidate upper pair (=active= 1 byte +
@@ -87,8 +87,8 @@ evaluate each atom's row on its owning slice when the team opens.
 The energy, the forces, the stress and the per-atom terms therefore keep the
 bits of one thread on any thread count, also when the runtime starts fewer
 threads.
-On the two-pass walks, one pass builds the densities and a second pass writes
-the forces.
+On the two-pass walks, the density pass computes the densities and the force
+pass writes the forces.
 The density pass keeps the powers and =1/r^2= that the force of each pair takes
 in =PairTerms<3>= (24 bytes per pair), and the force pass reads them back
 instead of raising the distance to =n= and =m= in the second pass.

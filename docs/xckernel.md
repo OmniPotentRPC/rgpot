@@ -24,7 +24,7 @@ It is **not** a geometry PES.
 
 ## What it is not
 
-- Not a `Potential` subclass and not a `PotType`.
+- Separate from `Potential` subclasses and `PotType`.
 - No `PotentialConfig.xckernel` arm (rgpot-qf6b). The wire schema still
   carries `ForceInput` / `PotentialResult` / `PotentialConfig` for energy
   surfaces. Kernel operands are not those carriers, and no DFT host sends
@@ -110,7 +110,7 @@ pixi run -e xckerneltest -- python scripts/regen_xckernel_goldens.py
 ```
 
 That script refuses to run unless `RGPOT_REGEN_HOSTS` lists the host or
-`XCKERNEL_ALLOW_REGEN=1` is set. Each bound below is a maximum: a
+`XCKERNEL_ALLOW_REGEN=1` is set. Each bound listed here is a maximum: a
 relative error equal to it passes. Fock vs PySCF must not exceed
 `1e-15`, fxc vs PySCF `1e-13`, TDA/RPA sigma vs PySCF `1e-17`.
 The C-versus-NumPy and random-grid Fock pins are not a fixed `1e-16`.
@@ -133,8 +133,8 @@ committed `tda_*_j.npy` / `rpa_*_j.npy` pins, writes `st_o2_p`
 operands, and exits when live `gen_vind` / `gen_tdhf_operation`
 drifted past `1e-17`. Multi-thread `gen_vind` jitters 1-2 ulp on this case, which is
 already past that bar. A fresh RKS kernel on the same mol/xc is past
-that bar (MO/energy noise ~1e-15); the `1e-17` gate is MO-replay
-`gen_vind`, not a new SCF. Same-SCF extras and `MANIFEST.json` are
+that bar (MO/energy noise ~1e-15); the `1e-17` gate checks MO-replay
+`gen_vind` on committed orbitals rather than a fresh SCF. Same-SCF extras and `MANIFEST.json` are
 written before that exit. Do not invent looser values.
 
 `scripts/compare_xckernel_tda_nwchemc.py` (same `RGPOT_REGEN_HOSTS` /

@@ -11,7 +11,7 @@ CI builds once on Linux, then smokes the **same** artifact on Linux and macOS wi
 Normal `potctl` (musl Linux + fat macOS via `setup-ci-tools` / `ensure-potctl`)
 remains the default install for `ci-orchestrator.yml` (build/potentials stages) and `release*.yml`
 jobs. Cosmo is an additional **gating** check that the APE binary works for
-release-relevant commands on both OSes—not a full replacement of every potctl
+release-relevant commands on both OSes, rather than replacing every potctl
 consumer in one step.
 
 ## What is *not* involved
@@ -19,7 +19,7 @@ consumer in one step.
 - **`cargo-c`**: C-ABI libraries; irrelevant to APE.
 - Stock `cargo build -p potctl --release` on `gnu`/`darwin` targets (local default).
 - True multi-arch fat APE (dual `x86_64`+`aarch64` rustc objects); CI uses `x86_64`
-  rustc with aarch64 companion stubs for cosmocc’s multi-arch fat pass only.
+  rustc with aarch64 companion stubs for cosmocc's multi-arch fat pass only.
 
 ## Prerequisites (local)
 
@@ -57,7 +57,7 @@ Env knobs:
 | `POTCTL_COSMO_SKIP_APELINK` | unset | If `1`, keep `.com.dbg` only |
 | `POTCTL_COSMO_LINKER_TRACE` | `0` | If `1`, print cosmo linker shim trace |
 
-**Libc gaps:** `potctl-cosmo-ld` compiles and links a small `cosmo-libc-compat.o` (currently a
+**Libc gaps:** `potctl-cosmo-ld` compiles and links a small `cosmo-libc-compat.o` (a
 `waitid` stub returning `ENOSYS`) because rustc nightly `std` process/unix/pidfd references
 `waitid`, which Cosmopolitan does not provide. Extend that C snippet if future nightlies add
 more missing symbols.
@@ -70,7 +70,7 @@ more missing symbols.
 
 1. Prefer **cosmocc** for the final link (supplies APE CRT/specs).
 2. Extract `.o` members from `.rlib` archives so rustc rlibs participate in the cosmo link.
-3. For cosmocc’s aarch64 fat pass, plant real aarch64 ELF companions under
+3. For cosmocc's aarch64 fat pass, plant real aarch64 ELF companions under
    `dirname(input)/.aarch64/` (never copy x86_64 objects there).
 4. One freestanding aarch64 stub defining **`main`** (first companion only).
 5. **Static** pad stubs for all other companions (avoids multidef of pad/`main`).
@@ -84,12 +84,12 @@ Workflow: `.github/workflows/cosmo-potctl.yml` (`potctl Cosmopolitan APE`)
 
 - **Gating** on PR/push (no `continue-on-error` on build or smoke).
 - Caches Cosmopolitan tree (`.cosmo-build`) and cargo cosmo target (`target/cosmo-x86_64`).
-- Build job on `ubuntu-latest`: host `cargo build -p potctl --bins` → `potctl cosmo build`
-  → `potctl.com` → `ci preflight` + `release assert`.
+- Build job on `ubuntu-latest`: runs host `cargo build -p potctl --bins`, builds
+  `potctl.com` via `potctl cosmo build`, and verifies `ci preflight` and `release assert`.
 - Upload artifact `potctl-cosmo-ape`.
 - Smoke jobs on `ubuntu-latest` and `macos-latest` download the **same** binary;
   run `--version`/`--help`, `ci preflight`, `release assert` (no cosmo rebuild on macOS).
-- Warm-cache steady state is on the order of minutes (not a full uncached `make toolchain`
+- Warm-cache steady state takes about a few minutes (not a full uncached `make toolchain`
   every run). Cold cache/first run is intentionally expensive once per cache key.
 
 The old `cosmo-potctl-spike.yml` alias was removed; use `cosmo-potctl.yml` only.
@@ -98,8 +98,8 @@ only) so old links/path filters do not 404; do not add jobs there.
 ## Known limits
 
 - Rust `std` errno/constants are often **Linux-shaped** even inside an APE;
-  macOS may hit subtle wrong-errno issues even when the loader starts—smoke must
-  stay strict (`ci preflight` / `release assert` exit 0), not weakened to “starts only”.
+  macOS may hit subtle wrong-errno issues even when the loader starts, so smoke must
+  stay strict (`ci preflight` / `release assert` exit 0), not weakened to "starts only".
 - Nightly + custom target + Cosmo version skew can break; pin via cache keys / `COSMO_REF`.
 - First Cosmo toolchain build is slow; not suitable as the only potctl on every matrix leg.
 - Full replacement of musl/fat `setup-ci-tools` across all workflows is optional follow-up

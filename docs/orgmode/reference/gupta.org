@@ -47,13 +47,13 @@ For =n < 2= the pair loop does not run, so the energy is 0 and the gradient is
 zero.
 The call keeps thread local scratch and never shrinks it.
 The density buffer is grown first.
-It holds one double per atom (8 bytes) and is grown only when its capacity is
+It stores one double per atom (8 bytes) and is grown only when its capacity is
 below =n=.
 =realloc= asks for =n= doubles, and a successful return stores the new pointer
 and that capacity before the pair buffer is considered.
 A null return leaves the density buffer and its capacity unchanged and does not
 allocate the pair buffer.
-The pair buffer holds 6 doubles per pair (48 bytes).
+The pair buffer stores 6 doubles per pair (48 bytes).
 The pair count is =n (n - 1) / 2= when ~n >= 2~, and 0 otherwise, so ~n < 2~
 does not grow the pair buffer.
 It is grown only when its capacity is below 6 doubles for each pair.

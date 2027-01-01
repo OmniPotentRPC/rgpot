@@ -90,7 +90,7 @@ It returns =None= when it finds nothing.
 
 | Torch major | Bundled engine (typical wheel) |
 |-------------+--------------------------------|
-| 2.7 and newer | Supported (wheels ship 2.7–2.13) |
+| 2.7 and newer | Supported (wheels ship 2.7 to 2.13) |
 | 2.6 and older | Not supported for Metatomic dlopen |
 
 Optional dependency pins match the floor (=torch>=2.7=).
@@ -194,5 +194,5 @@ passes the bundled path explicitly.
 - In-tree C++ ``MetatomicPot`` (Meson ``-Dwith_metatomic=true``):
   :doc:`embedding` and :doc:`../reference/architecture`
 - RPC server path remains ``potserv``; this page is the pip product only
-- :doc:`../reference/mpi` — ``with_mpi`` values ``auto``, ``enabled``, and ``disabled``
+- :doc:`../reference/mpi`: ``with_mpi`` values ``auto``, ``enabled``, and ``disabled``
 #+end_export

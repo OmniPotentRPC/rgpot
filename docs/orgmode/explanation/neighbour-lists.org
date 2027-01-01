@@ -28,7 +28,7 @@ It measures the others from the coordinates as given: a pair within a few units
 in the last place of the radius, and every pair of a shorter cell. linkcell
 takes a cell that is almost at right angles as exactly so, and there the margin
 at the radius also covers the entries it leaves out.
-The list holds the same pairs either way.
+The list contains the same pairs either way.
 
 What a potential computes stays in rgpot.
 A row is reduced to its distinct partners and put in index order.
@@ -41,7 +41,7 @@ along an open axis, and, in an orthogonal cell, a periodic edge longer than the
 spread of the atoms along it by more than the search radius.
 A cluster in a box padded around its atoms therefore keeps its list while the
 box follows the atoms.
-A stream keeps the grid, which holds the bins and no pair, and reads rows from
+A stream keeps the grid, which stores the bins and no pair, and reads rows from
 it a few thousand partners at a time.
 Both walk a row the same way, so a stream and a stored list give a potential the
 same pairs in the same order.
@@ -52,7 +52,7 @@ edge lengths; and a geometry linkcell cannot bin, a periodic cell far longer
 than its other widths or atoms too far apart for a bin index.
 The walks then take the pairs straight from the coordinates. linkcell reports
 the last case by status code, =LC_STATUS_TOO_MANY_CELLS= or
-=LC_STATUS_OVERFLOW=, and rgpot reads the code, not the message.
+=LC_STATUS_OVERFLOW=, and rgpot dispatches on the status code.
 
 The search is declared to linkcell as a serialized =NeighborRequest= of the
 shared potential schema (=CppCore/rgpot/rpc/Potentials.capnp=): the radius as a
@@ -174,8 +174,8 @@ The header is
 names, so compiling =librgpot= downloads nothing for it.
 
 An installed rgpot carries the library.
-Meson and CMake install =liblinkcell= and =libminimage= in the directory that
-holds =librgpot=, and the wheel holds both.
+Meson and CMake install =liblinkcell= and =libminimage= beside =librgpot=, and
+the wheel ships both.
 The file is the one =RGPOT_LINKCELL_LIBRARY= or =RGPOT_MINIMAGE_LIBRARY= names
 while the build is configured.
 With no variable set, the build downloads the commit in =PIN= while it is
@@ -191,10 +191,10 @@ The loader tries, in order:
 
 1. the path given to =rgpot::nlist::setLinkcellLibrary=,
 2. the path in the environment variable =RGPOT_LINKCELL_LIBRARY=,
-3. =liblinkcell= in the directory that holds =librgpot=,
+3. =liblinkcell= in the same directory as =librgpot=,
 4. =liblinkcell= in the library directory of the prefix rgpot was built for.
 
-A program that links the static library holds the loader itself, as =potserv=
+A program that links the static library embeds the loader itself, as =potserv=
 does.
 It sits in another directory, and the last entry is the one that serves it.
 

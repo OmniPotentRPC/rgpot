@@ -6,7 +6,7 @@
 =bind/include/rgbind/rgbind.hpp= is a header-only C++17 policy layer for
 nanobind modules.
 It depends only on nanobind (>= 3.1).
-The version macro is =RGBIND_VERSION= (currently 1).
+The version macro is =RGBIND_VERSION= (1 in this release).
 
 rgpot installs the header with one =install_headers= line in the root
 =meson.build=.
@@ -21,7 +21,7 @@ Immutable values may be shared.
 A mutable session carries an =rgbind::Busy= flag.
 Every method that mutates the session starts with =rgbind::Claim=.
 The claim is a compare-exchange on =std::atomic<bool>=.
-If another thread already holds it, the call throws =rgbind::InUse=.
+If another thread has already claimed it, the call throws =rgbind::InUse=.
 =install_policy= maps that type to
 =RuntimeError("Session is in use by another thread")=, with the session's
 type name in place of =Session=.

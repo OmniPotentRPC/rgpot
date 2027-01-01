@@ -17,7 +17,7 @@ The =rgpot.has_*= entries below name the flag for each one.
 |-------------------------+-------------------------------------------|
 | =rgpot.ase.RgpotCalculator= | In-process ASE calculator            |
 | =rgpot.ase.RgpotRpcCalculator= | Cap'n Proto ASE calculator      |
-| =rgpot.ase.AnnealRunner= | Portfolio relaxation, not an ASE optimizer |
+| =rgpot.ase.AnnealRunner= | Global portfolio relaxation driver |
 | =rgpot.ase.AnnealOptimizer= | Deprecated alias of =AnnealRunner=   |
 | =rgpot.ase.available_kinds()= | Kind strings =RgpotCalculator= accepts in this build |
 | =rgpot.lammps.FixExternal= | LAMMPS =fix external= frontend |
@@ -49,7 +49,7 @@ way.
   in Angstrom.
 - =box= is a =(3, 3)= float64 C-contiguous array in Angstrom, row-major, one
   cell vector per row.
-- =atom_types= holds one atomic number per atom.
+- =atom_types= lists one atomic number per atom.
   It is a list or tuple of Python integers, or a one-dimensional C-contiguous
   int32 or int64 array.
   Values are copied into int32.
@@ -61,15 +61,16 @@ way.
 
 The checks run in this order and raise these exceptions:
 
-- =positions= or =box= that is not a float64 C-contiguous NumPy array (a list,
-  float32, a strided view) raises =TypeError= from the argument conversion.
-- =positions= that is not two-dimensional with 3 columns raises =ValueError=,
-  for example =positions: expected shape (N, 3), got (2, 2)=.
-- =box= that is not =(3, 3)= raises =ValueError=
+- Non-contiguous or non-float64 =positions= or =box= inputs (such as a list,
+  float32, or a strided view) raise =TypeError= during argument conversion.
+- Any =positions= shape other than =(N, 3)= raises =ValueError=, for example
+  =positions: expected shape (N, 3), got (2, 2)=.
+- Any =box= shape other than =(3, 3)= raises =ValueError=
   =box: expected shape (3, 3), got ...=.
-- =atom_types= whose length is not =N= raises =ValueError= =atom_types: expected shape (N,), got (M,)=.
-- =atom_types= that is not a sequence of integers (floats, booleans) or an
-  int32/int64 array raises =TypeError=.
+- Any
+  =atom_types= length other than =N= raises =ValueError= =atom_types: expected shape (N,), got (M,)=.
+- Any =atom_types= value other than a sequence of integers or an int32/int64
+  array (such as floats or booleans) raises =TypeError=.
 - An atomic number outside the int32 range raises =ValueError=.
 - A kernel that rejects its input with
   =std::invalid_argument= raises =ValueError=; a kernel that fails with =std::runtime_error=
@@ -236,8 +237,8 @@ LJPot force is undefined for coincident atoms (0 and 1)
   =PotentialCache= or =None=.
 - Errors :: raises =RuntimeError= with the database path and RocksDB status
   message when the database cannot be opened (for example when another live
-  writer holds the RocksDB lock, or when =create_if_missing=False= is passed for
-  a missing path).
+  writer locks the RocksDB database, or when =create_if_missing=False= is passed
+  for a missing path).
   An existing writer on that path and its counters are unaffected.
 
 *** =rgpot.SccNotConverged=
@@ -354,8 +355,8 @@ neighbor_list(positions, cell, cutoff, quantities='ijd', full=False, offsets=Fal
   The row pointer is int32 of length =natoms + 1=.
   A cutoff longer than the cell lists periodic images, including an atom with
   its own image.
-- Errors :: =positions= or =cell= that is not a float64 C-contiguous array
-  raises =TypeError=.
+- Errors :: Non-contiguous or non-float64 =positions= or =cell= arrays raise
+  =TypeError=.
   A wrong shape, a letter outside =ijdDS=, a negative or non-finite cutoff, or a
   cell with zero volume raises =ValueError=.
 
@@ -409,12 +410,11 @@ evaluate_metatomic_dlopen(positions, atom_types, box, model_path, engine_path=''
 
 - Inputs :: =positions=, =atom_types= and =box= as in the conventions.
   =model_path= is the exported model.
-  The frontend tries
-  =engine_path= when it is not empty, then =RGPOT_METATOMIC_ENGINE=, =METATOMIC_ENGINE=,
+  The frontend tries a non-empty
+  =engine_path= first, then =RGPOT_METATOMIC_ENGINE=, =METATOMIC_ENGINE=,
   =libmetatomic_engine.so= on the loader path, and =libmetatomic_engine.so= in
   each directory of =EON_POTENTIALS_PATH= and =RGPOT_ENGINE_PATH=.
-  It does not search the engines bundled with the package;
-  =rgpot.evaluate_metatomic= does.
+  Bundled package engines are searched only by =rgpot.evaluate_metatomic=.
   An empty =device= means ="cpu"=.
 - Units :: positions and box in Angstrom; energy eV; forces eV/Angstrom;
   variance eV^2 from the model uncertainty, else eV^2 per Angstrom squared.
@@ -457,7 +457,7 @@ available_metatomic_engine_abis()
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a list of torch =X.Y= strings, one per =rgpot/lib/torch-X.Y/=
-  directory that holds an engine library, in sorted order.
+  directory containing an engine library, in sorted order.
   The list is empty when the package has no =lib= directory.
 - Errors :: none.
 
@@ -511,9 +511,9 @@ rgpot_gromacs_potential(u0=1.0, cutoff=8.0, psi=1.0, engine_path='')
   The object stores them once in kJ/mol and nanometres;
   =native_u0=, =native_cutoff= and =native_psi= read the stored values.
 - Outputs :: a =rgpot.GromacsPot=.
-- Errors :: =u0=, =cutoff= or =psi= that is not positive and finite raises
+- Errors :: Non-positive or non-finite =u0=, =cutoff=, or =psi= values raise
   =ValueError=.
-  A library that does not open or lacks =rgpot_md_native_force= raises
+  Unreadable libraries or libraries lacking =rgpot_md_native_force= raise
   =RuntimeError=.
 
 *** =rgpot.rgpot_openmm_potential=
@@ -860,7 +860,7 @@ rgpot.SWPot()
 - Inputs :: none.
   Every entry of =atom_types= has to be 14, silicon.
 - Units :: energy eV, lengths Angstrom.
-  Epsilon is eOn's 2.3149945 eV, not the published 2.16723920 eV of
+  Epsilon uses eOn's 2.3149945 eV rather than the published 2.16723920 eV of
   =rgpot.StillingerWeberSi=.
 - Outputs :: the Fortran Stillinger-Weber silicon kernel.
   =evaluate= returns the stress only when =compute_stress= is true.
@@ -868,8 +868,8 @@ rgpot.SWPot()
   and that call returns no stress.
 - Errors :: a kernel failure raises =RuntimeError=
   =SW potential failed (status K): ...= with the kernel's message.
-  A box that is not finite or has zero volume is such a failure.
-  An atom that is not silicon raises =ValueError=.
+  Non-finite or zero-volume boxes trigger this failure.
+  Any atomic number other than 14 raises =ValueError=.
 
 *** =rgpot.EDIPPot=
 
@@ -1007,7 +1007,7 @@ rgpot.WaterHPot()
   The atoms must be whole water molecules (atomic numbers 8 and 1) plus one
   extra hydrogen, and that hydrogen must be the last atom.
   A zero cell means an isolated cluster.
-- Units :: energy eV, lengths Angstrom; the kernel holds its parameters in
+- Units :: energy eV, lengths Angstrom; the kernel stores its parameters in
   kJ/mol and converts the result.
 - Outputs :: the Fortran potential of one H atom in the field of water
   molecules.
@@ -1033,9 +1033,9 @@ rgpot.StillingerWeberSi()
   is true) and =energy_gradient=, and no =evaluate_batch= or =hvp=.
   See the [[file:sw_si.org][Stillinger-Weber reference]].
 - Errors :: as the conventions list.
-  An atom that is not silicon raises =ValueError=.
-  With two or more atoms a coordinate that is not finite raises =ValueError=.
-  A lone atom has no pair to check, so such a coordinate can return energy 0.0.
+  Any atomic number other than 14 raises =ValueError=.
+  With two or more atoms, any non-finite coordinate raises =ValueError=.
+  A lone atom skips pair checks and can return energy 0.0.
 
 *** =rgpot.TersoffSiC=
 
@@ -1129,7 +1129,7 @@ rgpot.ExprPot(expression, terms)
   ="d3"= and ="d4"= are available only when =has_dftd3= and =has_dftd4= are
   true.
   =evaluate= returns =stress= =None=.
-- Errors :: =ValueError= for an empty expression, no terms, a term that is not a
+- Errors :: =ValueError= for an empty expression, no terms, a term other than a
   string or a dict with ="kind"=, an unknown kind, a parse failure, an
   identifier with no term, a term the expression does not use, or a duplicate
   name.
@@ -1171,8 +1171,8 @@ rgpot.SumPot(terms)
   none are enabled.
   =evaluate= returns =stress= when at least one term ran and every evaluated
   term reports one.
-- Errors :: =ValueError= for a term that is not a string or a dict with
-  ="kind"=, an unknown kind on an enabled term, or a weight that is not finite.
+- Errors :: =ValueError= for a term other than a string or a dict with ="kind"=,
+  an unknown kind on an enabled term, or a weight that is not finite.
   A term that raises during a call stops the call with its own error.
 
 #+attr_rgpot: run
@@ -1266,7 +1266,7 @@ rgpot.IPIPot(address, timeout_s=30.0)
   A native engine raises =RuntimeError= =rgpot_md_native_force failed= for that
   cell.
   An orthorhombic cell of edge 1e8 still returns a finite energy equal to an
-  ordinary cell that holds the same pair.
+  ordinary cell containing the same pair.
   In process the call returns a stress.
   A native engine returns that energy and =stress= =None=.
   In process, when more than one atom is passed and the atoms do not coincide, a
@@ -1287,8 +1287,7 @@ rgpot.IPIPot(address, timeout_s=30.0)
   engine is called.
   One decision is the determinant after each row is scaled to unit length.
   An infinite stored determinant is not singular when that determinant is finite
-  and larger than the bound, and neither is a stored determinant that is not a
-  number.
+  and larger than the bound, and neither is a NaN stored determinant.
   A uniform scale does not change the row-normalized determinant.
   The gate accepts the cell while every row's absolute sum is finite.
   That covers the scales 1e103, 1e106, 1e120 and 1e200, including a scale that
@@ -1305,7 +1304,7 @@ rgpot.IPIPot(address, timeout_s=30.0)
   In process the call raises =ValueError= =periodic cell must be nonsingular=.
   A native engine raises =RuntimeError= =rgpot_md_native_force failed=.
   With cutoff 8 and skin 1, a scale such as 1e20 returns a finite energy equal
-  to an ordinary cell that holds the same pair. linkcell returns
+  to an ordinary cell containing the same pair. linkcell returns
   =linked-cell mesh is too fine= and the energy is the all-pairs walk.
   With atoms at 0 and 2.7, the unit triangle still bins at 470 and the mesh is
   too fine at 471, through 1e20.
@@ -1327,8 +1326,8 @@ rgpot.IPIPot(address, timeout_s=30.0)
   A rank-1 cell built from one row times scalars, a rank-2 cell whose third row
   is a rounded combination of the other two, and equal rows are this case.
   The rank-2 cell has stored determinant 2.220446049250313e-16.
-  Equal rows of size 1e200 have a stored determinant that is not a number and a
-  row-normalized determinant of zero, so the comparison rejects them.
+  Equal rows of size 1e200 have a NaN stored determinant and a row-normalized
+  determinant of zero, so the comparison rejects them.
   Without that comparison the cell raises
   =linkcell: singular or non-positive cell= and LJPot, GromacsPot and OpenMMPot
   return no energy.
@@ -1381,7 +1380,7 @@ rgpot.IPIPot(address, timeout_s=30.0)
   A native engine raises =RuntimeError= =rgpot_md_native_force failed= for that
   cell.
   An orthorhombic cell of edge 1e8 still returns a finite energy equal to an
-  ordinary cell that holds the same pair.
+  ordinary cell containing the same pair.
   In process the call returns a stress.
   A native engine returns that energy and =stress= =None=.
   In process, coincident atoms raise =rgpot.NumericalError=
@@ -1626,8 +1625,7 @@ evaluate_batch(positions, atom_types, box, n_threads=0)
   Empty lists return an empty list.
 - Errors :: lists of different lengths raise =ValueError=
   =evaluate_batch: positions, atom_types, and box lengths differ=.
-  A positions or box entry that is not a float64 C-contiguous array raises
-  =TypeError=
+  Any non-contiguous or non-float64 positions or box entry raises =TypeError=
   =evaluate_batch: positions[I] must be a C-contiguous float64 array= (=box[I]=
   for a box).
   Shape and =atom_types= errors are those of the conventions; a non-finite
@@ -2084,7 +2082,7 @@ d_energy_d_term(name)
   evaluated at the child energies of this thread's last force call (all zero
   before the first call).
   A call through =evaluate_batch= does not update it.
-- Errors :: a name that is not a term raises =ValueError=
+- Errors :: an unknown term name raises =ValueError=
   =ExprPot name 'NAME' is not a term=.
 
 *** =rgpot.SumPot.cutoff=
@@ -2156,9 +2154,9 @@ rgpot.XcKernel(name)
 - Inputs :: =name=, a contraction kernel from =XcKernel.catalog()=, for example
   ="xck_lda_r_o1"=.
 - Units :: none.
-- Outputs :: an exchange-correlation contraction kernel.
-  It is not a geometry potential: it takes basis-function values on a grid and
-  Libxc derivative arrays that the host evaluates, and returns an AO matrix.
+- Outputs :: an exchange-correlation contraction kernel operating on
+  basis-function values on a grid and host-evaluated Libxc derivative arrays to
+  produce an AO matrix.
   =None= when =rgpot.has_xckernel= is false.
 - Errors :: an unknown name raises =ValueError= =unknown XcKernel: NAME=.
 
@@ -2574,7 +2572,7 @@ calculate(atoms=None, properties=None, system_changes=all_changes)
 
 - Inputs :: the =Atoms=, the requested properties and the ASE change flags.
 - Units :: eV, eV/Angstrom, eV/Angstrom^3.
-- Outputs :: nothing; =self.results= holds =energy=, =free_energy= and =forces=
+- Outputs :: nothing; =self.results= stores =energy=, =free_energy= and =forces=
   and, when reported, =stress=, =energies= and =stresses=.
 - Errors :: a request through
   =get_property= for =stress= on a kernel without one, with =numerical_stress=
@@ -2800,9 +2798,10 @@ calculate(atoms=None, properties=("energy",), system_changes=all_changes)
 
 - Inputs :: the =Atoms=, properties and change flags, as ASE passes them.
 - Units :: Angstrom in, eV and eV/Angstrom out.
-- Outputs :: nothing; =self.results= holds =energy=, =free_energy= and =forces=.
+- Outputs :: nothing; =self.results= stores =energy=, =free_energy= and
+  =forces=.
   A request that includes =stress= on a server potential that reports it calls
-  =calculateStress=, and =self.results= also holds =stress= in ASE Voigt order,
+  =calculateStress=, and =self.results= also stores =stress= in ASE Voigt order,
   in eV/Angstrom^3.
   The one reply fills energy, forces and stress together.
 - Errors :: =RuntimeError= when another thread is inside the calculator or an
@@ -2870,10 +2869,9 @@ rgpot.ase.AnnealRunner(atoms, *, budget=20000, seed=0, pad=3.0, use_forces=True)
   =use_forces=, which passes the calculator forces to the optimizer as the
   analytic gradient.
 - Units :: =pad= in Angstrom; energies in eV.
-- Outputs :: a runner that relaxes the =Atoms= with the global optimizer of the
-  =anneal= package.
-  It is not an =ase.optimize.Optimizer=.
-  =result= holds the optimizer's result dict after =run=, and is =None= before.
+- Outputs :: a standalone runner (separate from =ase.optimize.Optimizer=) that
+  relaxes the =Atoms= with the global optimizer of the =anneal= package.
+  =result= stores the optimizer's result dict after =run=, and is =None= before.
 - Errors :: atoms without a calculator raise =ValueError=.
 
 *** =rgpot.ase.AnnealRunner.run=

@@ -28,7 +28,7 @@ for Sphinx) and removes the fragment files.
 
 ## Fragment text
 
-A fragment holds only the text of the entry. The template
+A fragment contains only the text of the entry. The template
 `ci/release-notes.md` writes the bullet and the heading, so:
 
 - Do not start a fragment with a list marker. Continuation lines need no
@@ -41,7 +41,7 @@ fails on a fragment whose text, after leading whitespace, starts with `- ` or
 `* `, on a fragment with a line that starts with `copyright `, `(c) `, `©`,
 `spdx-` (ignoring case), `[//]:` or `<!--`, and on a fragment with no text. The
 `prek` job in the same workflow runs it. Add `--fix` to strip these from the
-files. The template strips the same lines and a leading marker when it builds
+files. The template strips the same lines and a leading marker while rendering
 the notes.
 
 Preview: `uvx towncrier build --draft` or `pixi r towncrier-draft` if defined.

@@ -14,8 +14,8 @@ The energy of a geometry is cumulative: a call for the geometry of the call
 before it adds sampling to the engine's pool, so the error bar shrinks.
 
 No forces are returned: every entry of `ForceOut::F` is a NaN, and over RPC
-the reply has `forcesValid = false`. The caller owns the mapping from a
-geometry to its orbital file and names it with an orbital key.
+the reply has `forcesValid = false`. The caller maps each geometry to its
+orbital file and names it with an orbital key.
 
 A failed run throws `QMCError` with the engine's message, which ends with the
 tail of what QMCPACK wrote. A configuration the engine refuses throws

@@ -103,7 +103,7 @@ potential gets the box cell there.
 
 =allow_periodic_on_free_box=True= turns the classification off.
 Every potential, including a cell-optional one, is then evaluated on the box
-extents, which is only meaningful when that cell is the intended periodic cell.
+extents, which applies only when that cell is the intended periodic cell.
 
 ** Periodic boxes and image-free potentials
 

@@ -314,7 +314,7 @@ socket; construct a new calculator with the same address.
 
 =calc.set(u0=...)= rebuilds the potential with the new parameter and resets the
 results.
-=calc.todict()= holds the class name under =potential= and the parameters.
+=calc.todict()= stores the class name under =potential= and the parameters.
 =ase.db= stores the calculator name =rgpot=, the name passed to
 =register_calculator=.
 
@@ -381,7 +381,7 @@ The socket-backed =IPIPot= case uses ASE's =SocketClient= and an ASE
 
 =RgpotRpcCalculator= is the Cap'n Proto calculator.
 One connection belongs to one calculator.
-A second thread that enters =calculate= while the first still holds the
+A second thread that enters =calculate= while the first still uses the
 connection gets =RuntimeError=.
 The old import =ase_calculator.RgpotCalculator= warns and re-exports this class.
 

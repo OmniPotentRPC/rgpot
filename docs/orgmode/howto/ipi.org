@@ -123,7 +123,8 @@ RGPOT_POTLIBC_ENGINE=/path/to/libpotlibc_engine.so rgpot-ipi-driver \
   --pot "potlibc id h3lsth" --species H,H,H -u -a h3
 #+end_src
 
-=potlibc= is a =pot_spec= name, not a potential compiled into =librgpot=.
+=potlibc= is a =pot_spec= name resolved through an external plugin rather than a
+potential compiled into =librgpot=.
 =id= is a potlibc catalog id.
 =atoms= is optional and defaults to 0 for a fixed-size surface.
 The plugin file is =libpotlibc_engine.so=.
@@ -134,7 +135,8 @@ The host uses that directory for the engine only when the engine path is unset,
 and only when the directory also contains the engine.
 A bare engine path is refused before it is opened.
 A missing plugin or an unknown id is an error.
-Positions reach the plugin in Angstrom and come back as eV and eV/Angstrom.
+Positions reach the plugin in Angstrom, and energies and forces return in eV and
+eV/Angstrom.
 The plugin does the Bohr and Hartree conversion.
 It requires a cell pointer.
 The plugin does not use the cell vectors and does not fold coordinates.

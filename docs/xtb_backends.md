@@ -28,7 +28,7 @@ product.
 
 ## ISO_C_BINDING C API (libxtb)
 
-libxtb is implemented in Fortran but the public surface used here is the
+libxtb is implemented in Fortran, and the public API used here is the
 **ISO_C_BINDING** C API (`xtb.h`): interoperable types, `bind(c)` procedures,
 and opaque C pointers. Hosts (linked `XTBPot` and `libxtb_engine.so`) only call
 that C contract.
@@ -43,8 +43,8 @@ Contract tests care about:
 | Destroy | `xtb_del*` in reverse order |
 | Units | host Å/eV; API Bohr/Hartree (converted in pot) |
 
-Catch tags: `[xtb][capi]` — multi-handle lifecycle, warm update, method switch,
-linked↔dlopen parity through the same ISO C semantics.
+Catch tags: `[xtb][capi]` (multi-handle lifecycle, warm update, method switch,
+and linked/dlopen parity through the same ISO C semantics).
 
 ## Engine selection (`XTBDlopen`)
 
@@ -79,7 +79,7 @@ full build links it into `librgpot`. A client-only build links it into
 the Meson subproject dependency only; an installed client-only tree does
 not contain it (`docs/eon_pkgconfig.org`).
 
-eOn’s in-tree `client/potentials/XTBPot` with `-Dwith_xtb=true` remains the
+eOn's in-tree `client/potentials/XTBPot` with `-Dwith_xtb=true` remains the
 **linked ship** comparison target (same xtb C API + GFN2).
 
 ## Tests
@@ -161,8 +161,8 @@ rescue as well. It is refused as an SCC failure unless every start that
 converges confirms it. A result with more than two extra electrons on one
 atom goes through it at any gap, with starts from the wavefunction of the
 slightly stretched molecule, and is refused when no start leads elsewhere.
-`TBLitePot` replaces its result object after a failed SCF for the same
-reason.
+`TBLitePot` replaces its result object after a failed SCF to avoid seeding the
+next step from a diverged density.
 
 The C engine ABI (`CppCore/rgpot/XTBPot/xtb_c_abi.h`, each declared with
 `RGPOT_XTB_API`) has the same controls:

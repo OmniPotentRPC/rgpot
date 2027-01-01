@@ -99,7 +99,7 @@ the generic engine environment-variable lookup before its default library name.
 | =rgpot_md_session_initialize= | evaluate the first forces |
 | =rgpot_md_session_get_state=, =get_positions=, =get_velocities=, =get_forces=, =get_energy= | state out |
 | =rgpot_md_session_step_nve= | plain NVE steps, nblib's leap-frog |
-| =rgpot_md_session_run_langevin= | Langevin steps on a hyperplane, reflecting or rejecting walls, and the constraint force of every step |
+| =rgpot_md_session_run_langevin= | Langevin steps on a hyperplane, wall reflection or rejection, and the constraint force of every step |
 | =rgpot_md_session_reseed_velocities= | Maxwell-Boltzmann velocities, drawn in rgpot from the masses |
 | =rgpot_md_session_get_source_indices= | 0-based source index of each packed site |
 
@@ -126,13 +126,13 @@ state replays.
 *** Neighbour lists and walls
 
 The OpenMM session serves =rgpot_md_session_get_neighbors= from the rgpot
-neighbour builder. nblib has no neighbour callbacks: it builds its own pair list
-inside the force calculator and does not expose it, and it has no wall map, so a
-caller cannot pass the same neighbour list or wall set to both engines through a
-callback.
+neighbour builder. nblib has no neighbour callbacks: it constructs its own pair
+list inside the force calculator and does not expose it, and it has no wall map,
+so a caller cannot pass the same neighbour list or wall set to both engines
+through a callback.
 The session therefore reports =RGPOT_MD_NLIST_UNSUPPORTED= for =get_neighbors=
-and =set_neighbors=, with a message that names the slot; =nblib_session= asserts
-that status.
+and =set_neighbors=, with a message identifying the slot; =nblib_session=
+asserts that status.
 The planar walls of =run_langevin= are the shared mechanism and are the same on
 both engines, because they travel in the request and not in a callback.
 

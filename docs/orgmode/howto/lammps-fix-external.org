@@ -46,8 +46,8 @@ In both modes, =close()= removes the external fix and its callback; the context
 manager therefore owns teardown even when the input created the fix.
 
 The default =virial="auto"= uses the potential's analytic stress.
-A periodic box whose potential reports no stress raises an error that names the
-potential and says it lacks analytic stress, so =fix npt=, =fix nph= and
+A periodic box whose potential reports no stress raises an error identifying the
+potential and stating that it lacks analytic stress, so =fix npt=, =fix nph= and
 =fix box/relax= are not driven by a guessed pressure.
 A non-periodic box (=boundary f f f=) is not a periodic cell, so what the
 potential receives depends on what its =caps()= dictionary says.

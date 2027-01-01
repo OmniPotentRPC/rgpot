@@ -147,7 +147,7 @@ void getParams(::CP2KParams::Builder out) const;
 
 - Inputs :: =out=, a builder to fill.
 - Units :: as the message fields.
-- Outputs :: =out= holds every field of the stored params, including
+- Outputs :: =out= receives every field of the stored params, including
   =enginePath=.
 - Errors :: none.
 
@@ -185,7 +185,7 @@ std::string runDirectory() const;
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: the directory that holds the live session's input and CP2K output;
+- Outputs :: the directory containing the live session's input and CP2K output;
   empty before the first force.
 - Errors :: none.
 
@@ -200,8 +200,9 @@ Rev. Lett. 55, 2471 (1985), doi:10.1103/PhysRevLett.55.2471.
 =CPMDPot= loads =libcpmdc= and does not carry a plane-wave energy of its own.
 Positions are Angstrom and the energy is eV.
 The parameters are the =CPMDParams= arm.
-The tutorial's 0.77 eV is the stand-in engine on a 20 Angstrom cell (0.75 plus
-0.001 times the cell's z length), not a published water energy.
+The tutorial's 0.77 eV comes from the stand-in engine on a 20 Angstrom cell
+(0.75 plus 0.001 times the cell's z length) rather than a published water
+energy.
 
 *** =rgpot::CPMDPot=
 
@@ -268,7 +269,7 @@ void getParams(::CPMDParams::Builder out) const;
 
 - Inputs :: =out=, a builder to fill.
 - Units :: as the message fields.
-- Outputs :: =out= holds the stored params, including =enginePath= and
+- Outputs :: =out= receives the stored params, including =enginePath= and
   =cpmdRoot=.
 - Errors :: none.
 
@@ -447,7 +448,7 @@ void getParams(::NWChemParams::Builder out) const;
 
 - Inputs :: =out=, a builder to fill.
 - Units :: as the message fields.
-- Outputs :: =out= holds the stored params, including =enginePath= and
+- Outputs :: =out= receives the stored params, including =enginePath= and
   =nwchemRoot=.
 - Errors :: none.
 
@@ -461,7 +462,7 @@ void getParams(::NWChemParams::Builder out) const;
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the stored =NWChemParams= message, which
-  holds every field and the engine path.
+  includes every field and the engine path.
   =setParams= changes it.
   Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
@@ -563,7 +564,7 @@ They do not pin an ORCA energy.
 - Errors :: =rgpot::ORCAPot= throws =std::invalid_argument= for an empty method.
   It does so too for a =multiplicity= or =nprocs= below 1, a negative
   =maxcore_mb=, a =timeout_s= that is negative or not finite, and a =method=,
-  =basis= or =keywords= that holds a line break.
+  =basis= or =keywords= containing a line break.
 
 *** =rgpot::ORCAPot=
 
@@ -630,8 +631,8 @@ explicit ORCAPot(const ORCAConfig &config);
   that did not converge, ORCA exits with a non-zero status, no =.engrad=
   appears, the =.engrad= is malformed or lists other atoms, or the energy or a
   gradient component is not finite.
-  The message holds the last 2048 bytes of the standard error and of the output
-  file.
+  The message includes the last 2048 bytes of the standard error and of the
+  output file.
 
 *** =rgpot::ORCAPot::reset=
 
@@ -670,7 +671,7 @@ void reset();
 - Outputs :: the absolute path of the executable as named or found.
   A name with a directory part is made absolute; a bare name is the first
   executable of that name in the directories of =PATH=.
-  Symlinks are not resolved here; see =resolvedExecutablePath=.
+  Symlinks remain unresolved; see =resolvedExecutablePath=.
 - Errors :: none.
 
 *** =rgpot::ORCAPot::resolvedExecutablePath=
@@ -703,7 +704,7 @@ void reset();
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: the directory that holds the input, the output files and the =.gbw=
+- Outputs :: the directory containing the input, the output files and the =.gbw=
   files of the instance.
   Two instances never share one.
 - Errors :: none.
@@ -784,7 +785,8 @@ void reset();
   ORCA's own guess.
 - Errors :: none on the struct.
   =renderInput= throws =std::invalid_argument= when =method=, =basis=,
-  =keywords= or =moinp= holds a line break, or an atomic number is outside 1 to 118.
+  =keywords= or =moinp= contains a line break, or an atomic number is outside 1
+  to 118.
 
 ** QMCPACK
 
@@ -899,7 +901,7 @@ void selectOrbitals(std::optional<std::int64_t> key);
   pool.
   =potserv= sets it from =ForceInput.orbitalKey= for every request and clears it
   for a request without one.
-  The caller owns the mapping from a geometry to a prepared orbital file;
+  The caller maintains the mapping from a geometry to a prepared orbital file;
   nothing checks that the file exists or belongs to the geometry.
 - Errors :: none.
 
@@ -996,7 +998,7 @@ void selectOrbitals(std::optional<std::int64_t> key);
   =equilibration_blocks=, =energy_unit=, =orbital_file_template=,
   =blocks_per_section=, =steps_per_block= and a kernel version.
   =work_dir= is left out, because it does not change the energy.
-  The templates enter by path: the engine reads them, not the frontend.
+  The templates enter by path because the engine reads them directly.
 - Errors :: none.
 
 *** =rgpot::QMCError=
@@ -1027,7 +1029,7 @@ It is in every =librgpot= and needs neither ORCA nor =liborcac= to build.
 =ORCACPot= loads the released =liborcac= session interface.
 Parameters are a flat Cap'n Proto message, either =ORCAParams= or a
 =PotentialConfig= whose union is the =orca= arm.
-The header it builds against,
+The header compiled against,
 =CppCore/rgpot/ORCACPot/orcac.h=, is the public header of orcac 0.1.2, pinned in =CppCore/rgpot/ORCACPot/orcac.h.pin=.
 The =OrcacHeaderPin= test checks the copy against the pin, and
 =subprojects/orcac.wrap= fetches that release archive.
@@ -1052,8 +1054,8 @@ names the version that was found and the one needed, 0.1.1 or newer.
   =blocks= has no field in =ORCAParams=.
 - Units :: =maxcore_mb= in MB per process, =timeout_s= in seconds per ORCA run.
 - Outputs :: a plain struct read by =rgpot::ORCACPot=.
-- Errors :: a non-empty =blocks= is a load error that names =keywords=, where
-  that text belongs.
+- Errors :: a non-empty =blocks= is a load error directing the caller to
+  =keywords=, where that text belongs.
   =liborcac= checks the other fields when the session is created.
 
 The =orca= arm of =rgpot::makePotential= passes the whole =PotentialConfig= to
@@ -1230,8 +1232,8 @@ explicit SkalaPot(const SkalaConfig &config);
 - Units :: as =rgpot::NWChemPot=: Angstrom in, eV and eV/Angstrom out.
 - Outputs :: a potential that runs NWChem Kohn-Sham DFT with the Skala
   functional through an owned =NWChemPot=.
-  The message it builds sets =theory= to =dft=, =task= to =gradient= and one DFT
-  stanza with =xc=.
+  The constructed message sets =theory= to =dft=, =task= to =gradient= and one
+  DFT stanza with =xc=.
 - Errors :: =std::runtime_error= from the constructor when =basis= or =xc= is
   empty or =multiplicity= is below 1.
   A missing engine does not throw here; forces then throw =std::runtime_error=
@@ -1268,7 +1270,7 @@ void setChargeMultiplicity(int charge, int multiplicity);
 - Outputs :: none; the new params are passed to the engine and =paramsKey= is
   recomputed.
 - Errors :: =std::runtime_error= when =multiplicity= is below 1.
-  The config already holds the new values when that throws.
+  The config already stores the new values when that throws.
 
 *** =rgpot::SkalaPot::available=
 
@@ -1316,7 +1318,8 @@ void getParams(::NWChemParams::Builder out) const;
   The engine reads =BuiltinParams.config.xtb.method= as =gfn1=, =gfn1-xtb=,
   =gfn2= or =gfn2-xtb=, in any letter case, and refuses every other name.
   =python= is tried first, then =RGPOT_DXTB_PYTHON=, then =python3=; an
-  executable that cannot start is an error, not a reason to try the next.
+  executable that cannot start fails immediately instead of falling through to
+  the next.
 
 *** =rgpot::DxtbError=
 
@@ -1382,7 +1385,7 @@ check.
 A check that does not finish within 120 s, or whose exit status cannot be read,
 is not cached and reports true, so creation gives the verdict.
 =rgpot_engine_available= of =libdxtb_engine= returns this.
-It cannot see =BuiltinParams.library=; an instance that names its own Python
+It cannot see =BuiltinParams.library=; an instance specifying its own Python
 gets the same checks when its worker starts.
 
 *** =rgpot::DxtbPot::paramsKey=
@@ -1415,8 +1418,8 @@ void setChargeSpin(int charge, int multiplicity);
 - Errors :: =engine::Unsupported= for a multiplicity below one, which the engine
   reports as return code 3 as the Skala and Metatomic engines do, or =DxtbError=
   with the worker's typed failure code.
-  Neither leaves the charge and spin it holds changed: a refused or failed call
-  keeps the previous values.
+  Neither changes the stored charge and spin: a refused or failed call keeps the
+  previous values.
 
 *** =rgpot::DxtbPot::setNumThreads=
 
@@ -1509,7 +1512,7 @@ The build option is =-Dwith_tblite=true=.
 
 The default method is GFN2-xTB: Bannwarth, Ehlert and Grimme, J. Chem.
 Theory Comput. 15, 1652 (2019),
-doi:10.1021/acs.jctc.8b01176. Host positions are Angstrom and the host energy is eV. =XTBConfig= holds the parameters: the method, accuracy 1, an electronic temperature of 300 K, 250 iterations, charge 0 and no unpaired electrons. A numerical GFN2 energy needs libxtb, which the default build does not link, so this tree does not pin one. GFN1-xTB is the 2017 GFN-xTB method of Grimme, Bannwarth and Shushkov, Journal of Chemical Theory and Computation 13, 1989-2009 (2017), doi:10.1021/acs.jctc.7b00118.
+doi:10.1021/acs.jctc.8b01176. Host positions are Angstrom and the host energy is eV. =XTBConfig= configures the parameters: the method, accuracy 1, an electronic temperature of 300 K, an iteration limit of 250, charge 0 and no unpaired electrons. A numerical GFN2 energy needs libxtb, which the default build does not link, so this tree does not pin one. GFN1-xTB is the 2017 GFN-xTB method of Grimme, Bannwarth and Shushkov, Journal of Chemical Theory and Computation 13, 1989-2009 (2017), doi:10.1021/acs.jctc.7b00118.
 GFN0-xTB is Pracht, Caldeweyher, Ehlert and Grimme, ChemRxiv (2019),
 doi:10.26434/chemrxiv.8326202.v1. GFN-FF is Spicher and Grimme, Angewandte Chemie International Edition 59, 15665-15673 (2020), doi:10.1002/anie.202004239.
 
@@ -2066,15 +2069,15 @@ the pin from eOn =MetatomicTest=.
   =charge= in elementary charges; the other fields have no unit.
 - Outputs :: a plain struct read by =MetatomicPot= and by the dlopen frontend
   =MetatomicDlopen=.
-- Errors :: =MetatomicPot= throws what metatomic raises for a model that does
-  not load, and =std::runtime_error= for a model without an energy output or
-  with a dtype other than =float32= or =float64=.
-  A =dtype_override= other than =float32= or =float64= is ignored, and a model
-  that cannot move to the override keeps its own dtype.
-  An =energy_uncertainty= output that is missing or not per-atom turns the
-  uncertainty request off.
-  =MetatomicDlopen= throws =std::runtime_error= when no engine library opens or
-  the engine refuses the config.
+- Errors :: =MetatomicPot= propagates metatomic load errors and throws
+  =std::runtime_error= if the model lacks an energy output or uses an
+  unsupported dtype (only =float32= and =float64= are supported).
+  Unrecognized =dtype_override= values are ignored, and models that refuse
+  conversion retain their original dtype.
+  Uncertainty requests are disabled unless the model exposes a per-atom
+  =energy_uncertainty= output.
+  =MetatomicDlopen= throws =std::runtime_error= if loading the engine library or
+  applying the configuration fails.
 
 =MetatomicPot= compares =uncertainty_threshold= only with zero; the value itself
 is not used as a threshold.
@@ -2250,7 +2253,7 @@ The model family is Wood and coauthors, Advances in Neural Information
 Processing Systems 38, pages 143528-143564 (2025), doi:10.52202/085713-4310.
 UmaPotTest pins the ASE FAIRChemCalculator energy of HCN, uma-s-1p1 task omol,
 at -2542.4200323230975 eV within 1e-4.
-That figure is the test's parity pin, not a value from the paper.
+That figure is the test's parity pin rather than a value from the paper.
 
 *** =rgpot::UmaConfig=
 
@@ -2324,10 +2327,10 @@ explicit UmaPot(const UmaConfig &config);
 
 The build option is
 =-Dwith_metatomic=true=; the class is not linked into =librgpot= when =-Dwith_python=true=.
-When =model_path= carries an embedded =hvp= model, a sibling =<stem>.hvp.pt2=
-archive exists beside =model_path=, or =UmaConfig::hvp_model_path= is set,
-=caps()= advertises =analyticHvp = true= and =hessianVectorImpl= evaluates the
-compiled AOTInductor HVP graph.
+When
+=model_path= carries an embedded =hvp= model, a sibling =<stem>.hvp.pt2= archive exists beside =model_path=,
+or =UmaConfig::hvp_model_path= is set, =caps()= advertises =analyticHvp = true=
+and =hessianVectorImpl= evaluates the compiled AOTInductor HVP graph.
 Otherwise =caps().analyticHvp= is false and =hessianVectorImpl= throws
 =std::logic_error=.
 
@@ -2451,9 +2454,10 @@ fromMetadata(const std::unordered_map<std::string, std::string> &meta);
 
 ** gpridge
 
-=GPRPot= is the frontend of =libgpridge=. gpridge owns the covariance function,
-the hyperparameter fit and the linear algebra, and its C library is opened at
-run time, so the class is in every =librgpot= and building it needs no gpridge.
+=GPRPot= is the frontend of =libgpridge=. gpridge implements the covariance
+function, the hyperparameter fit and the linear algebra, and its C library is
+opened at run time, so the class is in every =librgpot= and building it needs no
+gpridge.
 The library has to speak C ABI 1.26 or a later 1.x.
 =third_party/gpridge/gpridge_c.h= is its header at the commit that
 =third_party/gpridge/PIN= names, and the =GpridgeHeaderPin= test compares the
@@ -2461,7 +2465,7 @@ two.
 =GPRPotTest= runs over a stand-in library
 (=CppCore/tests/gpridge_fake_library.cc=), and compares the class with direct
 calls of gpridge where =GPRIDGE_LIBRARY= or the loader path has one.
-The functional form, the training data and an example are in
+The functional form, the training archive format and an example are in
 [[file:../howto/potentials-quantum.org][Quantum and machine-learned potentials]].
 
 *** =rgpot::GPRConfig=
@@ -2619,7 +2623,7 @@ GPRPot(GPRConfig config, const GPRTrainingSet &training);
   configuration that contradicts itself and for a =ZBL= or =Morse= mean over an
   element beyond curium, and =rgpot::GPRError= for everything else.
   They read the file before they open the library.
-  The code is =ModelFile= for a file that cannot be read or holds other arrays,
+  The code is =ModelFile= for an unreadable file or unexpected arrays,
   =LibraryNotFound=, =AbiMismatch=, or =FitFailed= when gpridge refuses the
   model or keeps another posterior than the one asked for.
   A call throws =rgpot::GPRError= with =NotConfigured=, =UnknownElement=,
@@ -2931,14 +2935,13 @@ rgpot_lammpc_potential(const void *config_capnp, size_t config_capnp_size,
   Destroying it destroys the session.
   The last =LammpsPot= on a lammpc backend to go, or to have its session
   refused, calls =lammpc_finalize=.
-- Errors :: =std::invalid_argument= when the bytes are missing, not a multiple
-  of a Cap'n Proto word, truncated, or not a =PotentialConfig= with the =lammps=
-  arm.
+- Errors :: =std::invalid_argument= for missing, unaligned, or truncated bytes,
+  or for a message whose union arm differs from =lammps=.
   =std::runtime_error= when the build has no Cap'n Proto headers, no =liblammpc= loads, its =Capabilities= fail the handshake of =rgpot::abi::checked_load=,
   the backend reports unavailable, or =lammpc_session_create_from_config=
   returns null.
-  A non-empty =engine_path= that does not open, or whose backend the handshake
-  refuses, throws a message that names it.
+  A non-empty =engine_path= that fails to open, or whose backend the handshake
+  refuses, throws a message identifying the path.
 
 *** =rgpot::rgpot_gromacs_potential=
 
@@ -3199,7 +3202,7 @@ int main() {
 point from a =PotentialConfig= to a potential.
 It is in every =librgpot= built with the Cap'n Proto stack.
 A consumer includes
-=rgpot/PotentialFactory.hpp= with the directory that holds the generated =rgpot/rpc/Potentials.capnp.h= and =rgpot/rpc/common.capnp.h=
+=rgpot/PotentialFactory.hpp= with the directory containing the generated =rgpot/rpc/Potentials.capnp.h= and =rgpot/rpc/common.capnp.h=
 on its include path (the installation's include directory, or =CppCore= of a
 meson build tree): the schema imports =common.capnp=, so =Potentials.capnp.h=
 includes =common.capnp.h=.

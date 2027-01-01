@@ -24,7 +24,7 @@ of 0 writes nothing.
 - Outputs :: none.
 - Errors :: none.
 
-One handle holds one potential.
+One handle wraps one potential.
 Each potential serialises the force calls of its own instance with a mutex.
 
 An engine library stays resident once a constructor opens it.
@@ -136,7 +136,7 @@ rgpot_external_potential *rgpot_lammpc_potential(const char *engine_path,
   when no library opens, when its =Capabilities= fail the handshake (an
   incompatible protocol, schema or DLPack revision), when the backend reports
   unavailable, or when =lammpc_session_create_from_config= returns null.
-  A non-empty =engine_path= that does not open writes a message that names it.
+  A non-empty =engine_path= that does not open writes a message naming it.
 
 *** =rgpot_gromacs_potential=
 
@@ -301,7 +301,7 @@ The constraint force on the system is =lambda n=.
 For a plane of fixed normal the mean of =lambda= over the constrained ensemble
 is =dF/dc= for the plane offset =c = n . p=, which PAFI integrates and the
 Bennett-Chandler transmission coefficient needs.
-A backend with distance constraints of its own topology holds them along with
+A backend with distance constraints in its own topology enforces them alongside
 the plane, and the multiplier of the plane accounts for them.
 
 *** =rgpot_md_session=

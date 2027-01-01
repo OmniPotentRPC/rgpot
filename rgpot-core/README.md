@@ -64,4 +64,4 @@ Full documentation is available at [rgpot.rgoswami.me](https://rgpot.rgoswami.me
 
 ## License
 
-MIT -- see [LICENSE](https://github.com/OmniPotentRPC/rgpot/blob/main/LICENSE) for details.
+MIT; see [LICENSE](https://github.com/OmniPotentRPC/rgpot/blob/main/LICENSE) for details.

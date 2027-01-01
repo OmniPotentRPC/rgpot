@@ -82,7 +82,7 @@ Each field has an option of the same name in
 to the host's cutoff.
 =u0= is the well depth, =psi= the zero crossing, so the unshifted minimum is at
 =2^(1/6) psi= and has depth =u0=.
-The defaults are reduced units, not a fitted material.
+The defaults use reduced units rather than a material fit.
 No paper supplies them: they are a convention of the code.
 The program below passes its own values (=u0= 0.0104 eV, =psi= 3.40 Angstrom,
 =cutoff= 8.5 Angstrom), which are the numbers of the LAMMPS input in
@@ -159,7 +159,7 @@ smoothly at the cutoff.
   paper.
   They are a convention of the code.
 
-** =LJCluster= Lennard-Jones for free clusters
+** =LJCluster= Lennard-Jones for isolated clusters
 
 *** What it is and how to reach it
 
@@ -852,7 +852,7 @@ itself switch the walk to a stream.
 
 The values are the defaults of =BuckinghamConfig= in
 =CppCore/rgpot/Buckingham/BuckinghamPot.hpp=.
-They are a code convention, not a fit to a material: the uniform pair is zero.
+They are code defaults rather than a material fit: the uniform pair is zero.
 The example below prints these defaults as 10.0, 0.0, 1.0, 0.0 and shift 0.
 =pair_coeff= and =rgpot-eval= use the same names in lower case, and =cutoff=
 defaults to the host cutoff when that cutoff is positive.
@@ -860,12 +860,12 @@ defaults to the host cutoff when that cutoff is positive.
 The LAMMPS =pair_style buck= page gives one example coefficient set, =A= 100 eV,
 =rho= 1.5 Angstrom and =C= 200 eV Angstrom^6, with a style cutoff of 2.5
 Angstrom.
-Those numbers are an example, not a default of this class.
+Those numbers illustrate the format rather than defaulting in this class.
 
 *** Example
 
 The program builds the LAMMPS example coefficients at a cutoff of 10 Angstrom,
-which holds the pair at 2 Angstrom, and prints the default cutoff beside the
+which covers the pair at 2 Angstrom, and prints the default cutoff beside the
 energy, the force and the xx stress.
 
 #+attr_rgpot: run link=rgpot
@@ -924,7 +924,7 @@ The cell side in the program is 40.0 Angstrom.
   Lond.
   A 168, 264 (1938), doi:10.1098/rspa.1938.0173, the exp-6 equation of state for
   helium, neon and argon.
-  The kernel here is the pair term of that form, not a fit from the paper.
+  This kernel implements only the pair term of that functional form.
 - Thompson and coauthors, Comput.
   Phys.
   Commun. (2022), doi:10.1016/j.cpc.2021.108171, LAMMPS.

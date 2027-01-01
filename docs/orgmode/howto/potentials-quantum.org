@@ -272,7 +272,7 @@ no engine: XTBDlopen: libxtb_engine.so not found (set RGPOT_XTB_ENGINE / engine_
   Mol.
   Sci. 11, e1493 (2020), doi:10.1002/wcms.1493: the xtb program and its methods.
 
-The parameters of each method are the ones shipped with xtb. rgpot holds no
+The parameters of each method are the ones shipped with xtb. rgpot keeps no
 copy, so there is no separate table to cite for them.
 
 ** =TBLite= GFN tight binding through libtblite
@@ -293,7 +293,7 @@ The class entry is under "tblite" in
 *** Functional form
 
 tblite returns the total energy of the method and its gradient.
-The method papers define the energy, and tblite holds the parameters.
+The method papers define the energy, and tblite supplies the parameters.
 There is no cutoff, shift or species rule in rgpot.
 The source in =CppCore/rgpot/TBLitePot/TBLitePot.cc= does this:
 
@@ -334,7 +334,7 @@ Every row is a field of =TBLiteConfig=, declared in
 | =uhf=                    | 0      | unpaired electrons | =TBLiteConfig::uhf=                  |
 
 =method= takes =GFN1=, =GFN2= or =IPEA1=.
-The method parameters are the ones shipped with tblite, and rgpot holds no copy.
+The method parameters are the ones shipped with tblite, and rgpot keeps no copy.
 
 *** Example
 
@@ -449,8 +449,8 @@ The source in =CppCore/rgpot/MetatomicPot/MetatomicPot.cc= does this:
   It sums the squared difference between each copy's force and the returned
   force over every copy, atom and Cartesian component, and divides by the number
   of those terms.
-  Its unit is (eV/Angstrom)^2, and it is not the RMS spread, so take one square
-  root to get a force scale.
+  Its unit is (eV/Angstrom)^2 (variance rather than RMS spread); take one square
+  root to obtain a force scale.
   It is 0 when there is a single pass.
   With =so3_probe_scatter= the unrotated copy gives the energy and forces, and
   the residuals of the rotated copies are measured from that force.
@@ -596,7 +596,7 @@ Linking =MetatomicPot= instead of =MetatomicDlopen= needs
   Phys. 164, 064113 (2026), doi:10.1063/5.0304911: the metatensor and metatomic
   libraries that define the model format.
 
-A metatomic model carries its own training data and parameters. rgpot has no
+A metatomic model carries its own training set and parameters. rgpot has no
 parameter set for it, so there is no table or paper to cite for one.
 
 ** =Uma= UMA models through AOTInductor packages
@@ -659,13 +659,13 @@ Every row is a field of =UmaConfig= in =CppCore/rgpot/UmaPot/UmaConfig.hpp=.
 | =hvp_model_path= | empty  | path     | =UmaConfig::hvp_model_path= |
 
 The weights are in the checkpoint, and the package records which checkpoint it
-came from (=UmaPot::checkpointProvenance=). rgpot holds no copy of them.
+came from (=UmaPot::checkpointProvenance=). rgpot keeps no copy of them.
 An empty =cache_dir= means =$RGPOT_CACHE_DIR=, then =$XDG_CACHE_HOME/rgpot=,
 then =.rgpot-cache= in the working directory.
 When an HVP AOTInductor package is supplied via =hvp_model_path=, an embedded
 =hvp= entry in =model_path=, or a sibling =<stem>.hvp.pt2= file, =UmaPot=
-advertises =caps().analyticHvp = true= and evaluates =hessianVectorImpl=
-through that compiled graph.
+advertises =caps().analyticHvp = true= and evaluates =hessianVectorImpl= through
+that compiled graph.
 
 *** Example
 
@@ -727,7 +727,7 @@ listed in [[file:../reference/cpp_backends.org][C++ engine-backed potentials]].
 
 - Wood and coauthors, Advances in Neural Information Processing Systems 38,
   143528-143564 (2025), doi:10.52202/085713-4310: the UMA model family, which
-  defines the architecture and the training data of the checkpoints.
+  defines the architecture and the training set of the checkpoints.
 
 No Goswami paper listed for this page uses UMA through rgpot, so none is cited.
 The weights are the checkpoint's, so rgpot has no parameter set to cite.
@@ -795,7 +795,7 @@ The rows are the fields of =NWChemParams= in
 | =inputBlocks=  | empty list   | text | =NWChemParams.inputBlocks=     |
 | =inputStanzas= | empty list   | none | =NWChemParams.inputStanzas=    |
 
-Basis sets and functionals are NWChem's own libraries. rgpot holds no copy of
+Basis sets and functionals are NWChem's own libraries. rgpot keeps no copy of
 them.
 
 *** Second derivatives
@@ -951,9 +951,8 @@ cite for them.
 =SkalaPot= (=CppCore/rgpot/SkalaPot/SkalaPot.hpp=) is Kohn-Sham DFT in NWChem
 with the Skala exchange-correlation functional, a neural-network functional.
 Use it when a deep-learned XC functional is wanted on molecules.
-It is not a separate surface: =SkalaPot= builds an =NWChemParams= message with
-=theory= =dft= and the Skala keyword, and evaluates it through =NWChemPot= and
-=libnwchemc=.
+=SkalaPot= delegates to =NWChemPot= and =libnwchemc= by constructing an
+=NWChemParams= message with =theory= =dft= and the Skala keyword.
 The =potserv= type names are =Skala= and =Skala:<basis>=, in a build with
 =with_skala=.
 There is no Python class and no =rgpot-eval= or =pair_coeff= name.
@@ -1000,7 +999,7 @@ Every row is a field of =SkalaConfig= in
 | =nwchem_root=  | empty        | path | =SkalaConfig::nwchem_root=  |
 
 The weights of the functional belong to the Skala release that the engine uses.
-rgpot holds no copy.
+rgpot keeps no copy.
 
 *** Example
 
@@ -1054,8 +1053,8 @@ when an engine is present; this repository pins no Skala energy.
 
 *** Literature
 
-- Luise and coauthors, arXiv:2506.14665 (2025), "Accurate and scalable
-  exchange-correlation with deep learning": the Skala functional.
+- Luise and coauthors, arXiv:2506.14665 (2025): the Skala deep-learning
+  exchange-correlation functional.
   This is an arXiv preprint, and it has no DOI in Crossref.
   Its abstract reports an error of 2.8 kcal/mol on GMTKN55.
 - Weigend and Ahlrichs, Phys.
@@ -1145,7 +1144,7 @@ with the schema defaults.
 | =inputBlocks=   | empty list | text | =CPMDParams.inputBlocks=     |
 | =inputSections= | empty list | none | =CPMDParams.inputSections=   |
 
-Pseudopotential files and their parameters are CPMD's own, and rgpot holds no
+Pseudopotential files and their parameters are CPMD's own, and rgpot keeps no
 copy.
 
 *** Example
@@ -1293,7 +1292,7 @@ with the schema defaults.
 | =extraForceEvalSections= | empty list             | text | =CP2KParams.extraForceEvalSections= |
 
 The basis and pseudopotential files are CP2K's own, found through
-=CP2K_DATA_DIR= or =dataDir=, and rgpot holds no copy.
+=CP2K_DATA_DIR= or =dataDir=, and rgpot keeps no copy.
 
 *** Example
 
@@ -1480,7 +1479,7 @@ force failed: MOPAC engine (libmopacc) not loaded: libmopacc not loaded: dlopen 
 #+end_example
 
 With =libmopacc= installed, the same program prints no failure line and =forces=
-holds the PM6 forces; this machine cannot show that.
+contains the PM6 forces; this machine cannot show that.
 
 *** Literature
 
@@ -1494,7 +1493,7 @@ holds the PM6 forces; this machine cannot show that.
 - Rocha, Freire, Simas and Stewart, J. Comput.
   Chem. 27, 1101-1111 (2006), doi:10.1002/jcc.20425: RM1.
 
-PM6-D3H4 and PM6-ORG are also selectable, and are not cited here.
+PM6-D3H4 and PM6-ORG are also selectable.
 No Goswami paper listed for this page uses MOPAC, so none is cited.
 The model parameters belong to OpenMOPAC, so rgpot has no table to cite.
 
@@ -1569,7 +1568,7 @@ is empty.
 An empty =executable= looks up =orca= on =PATH=, and an empty =basis= suits a
 composite method that carries its own.
 A =timeout_s= of 0 waits with no limit.
-The method and basis parameters are ORCA's own, and rgpot holds no copy.
+The method and basis parameters are ORCA's own, and rgpot keeps no copy.
 
 *** Example
 
@@ -1717,7 +1716,7 @@ A zero in =equilibration_blocks= lets the series choose the count.
 An empty =engine_path= searches =QMCPACKC_LIBRARY=, =RGPOT_QMCPACKC_ENGINE= and
 the default names of =libqmcpackc=.
 The wavefunction, the pseudopotentials and every other QMCPACK setting belong to
-the templates, and rgpot holds no copy.
+the templates, and rgpot keeps no copy.
 
 *** Example
 
@@ -1845,8 +1844,8 @@ The class entries are under "gpridge" in
 arm is in [[file:../reference/potential_config.org][PotentialConfig arms]].
 
 A model belongs to one list of atoms.
-Every call passes the atoms of the training data in the order they have there,
-and a frozen atom stays where it was in the training data.
+Every call passes the atoms of the training set in the order they have there,
+and a frozen atom stays where it was in the training set.
 
 *** Functional form
 
@@ -1861,12 +1860,13 @@ The covariances with the gradients are the derivatives of =k=.
 Koistinen and coauthors (2019) divide by =2 l_p^2=, so a length scale here is
 sqrt(2) times one of theirs.
 
-- The prior mean is subtracted from the training data, the energies are shifted
+- The prior mean is subtracted from the training set, the energies are shifted
   by their mean, and the data is divided by the standard deviation of the
   energies.
   The signal variance =s^2= belongs to these scaled energies.
 - The diagonal of the covariance takes the noise variance of the data and the
-  jitter, which is a fraction of the variance of the training energies.
+  jitter, scaled by =jitter_variance= times the variance of the training
+  energies.
 - The forces are minus the gradient of the posterior mean.
   The Hessian and its product with a vector are its analytic second derivatives.
 - =ForceOut::variance= is the posterior variance of the energy in eV^2, with the
@@ -1879,7 +1879,7 @@ sqrt(2) times one of theirs.
   throws, because the posterior falls back to the prior mean there.
   =answer_outside_support= takes the number anyway.
 
-*** Training data
+*** Training set
 
 =training_path= names a NumPy =.npz= archive of n geometries of N atoms:
 
@@ -1893,11 +1893,11 @@ sqrt(2) times one of theirs.
 | =atom_types=     | (N,), optional        | none        | atoms of one type share length scales; one per element without it |
 
 An archive with any other array is refused by the name of the array.
-=GPRTrainingSet= holds the same rows for a caller that has them in memory.
+=GPRTrainingSet= stores the same rows for a caller that has them in memory.
 
 =model_path= names a trained state instead, the =gp-state.npz= file that the
 gpridge programs and its Python =GaussianProcess.save= write.
-The file holds the rows and the fitted hyperparameters, so nothing is fitted
+The file stores the rows and the fitted hyperparameters, so nothing is fitted
 again, and a field of the fit beside =model_path= is refused.
 The jitter is not in the file: set =jitter_variance= to the value of the
 training run.
@@ -1958,7 +1958,7 @@ worth a noise of 1e-4 eV^2, and Koistinen and coauthors (2019) use a noise of
 | covariance     | squared exponential, also Matérn 5/2 (Koistinen 2019)                                                      | squared exponential                           |
 | coordinates    | Cartesian (Koistinen 2017), inverse distances (Koistinen 2019), internal (Laude 2018, Fang 2024)            | inverse distances                             |
 | length scales  | one per pair of atom types, frozen atoms within 5 Angstrom (Koistinen 2019)                                | the same, with =frozen_activation_radius=     |
-| training data  | energies and gradients (Koistinen 2017), with Hessians for instantons (Laude 2018, Fang 2024)              | energies and gradients                        |
+| training set   | energies and gradients (Koistinen 2017), with Hessians for instantons (Laude 2018, Fang 2024)              | energies and gradients                        |
 | prior mean     | constant, repulsion (Bisbo 2020), pair force field (Teng 2024)                                             | =Constant=, =ZBL=, =Morse=                    |
 | noise          | one value per derivative order (Koistinen 2019)                                                            | one value for both                            |
 | fit            | maximum a posteriori with scaled conjugate gradients (Koistinen 2019)                                      | the same, or the marginal likelihood          |
@@ -2077,7 +2077,7 @@ let deviation = answer.variance.sqrt();
 #+end_src
 
 =path= names =libgpr_model_engine.so=, and =request= is an =EngineRequest= with
-the atoms of the training data.
+the atoms of the training set.
 The crate needs its features =engine= and =schema=;
 =gpr_params= is in the module =rgpot_core::Potentials_capnp=.
 

@@ -65,7 +65,7 @@ potential from the params message) and =rgpot::engine::backend_name=.
 
 =BuiltinParams.name= is compared in lower case.
 A config arm of another potential than =name= is refused, and so is a field that
-the backend cannot take, with an error that names the arm or the field.
+the backend cannot take, with an error identifying the arm or the field.
 
 For dxtb, =BuiltinParams.library= may name the Python executable; otherwise
 =RGPOT_DXTB_PYTHON= and then =python3= select it.
@@ -114,7 +114,8 @@ a plugin.
 Pass an engine handle and a database directory to the setter before submitting
 force calls.
 A cache-enabled build opens or creates the directory.
-The handle owns the open database until detachment (a null path) or destruction.
+The handle manages the open database until detachment (a null path) or
+destruction.
 
 Each stored result is keyed by the potential type, a fingerprint of the
 potential's parameters, and the geometry.
@@ -443,7 +444,7 @@ See [[file:../howto/coupled-well-engine.org][the coupled-well how-to]].
   =rgpot_engine_destroy=.
 - Errors :: none.
 
-A handle holds the backend potential, its capabilities, the last error message
+A handle stores the backend potential, its capabilities, the last error message
 and the model digest once computed.
 
 *** =rgpot_engine_create=
@@ -465,7 +466,7 @@ RgpotEnginePot *rgpot_engine_create(const void *config, size_t config_len,
 - Errors :: returns NULL and writes the reason to =errbuf= (at most =errlen - 1=
   bytes, NUL-terminated).
   A null =config=, a zero
-  =config_len= or a length that is not a multiple of 8 gives =rgpot_engine_create(<name>): a word-aligned Cap'n Proto params message is required=.
+  =config_len= or a length other than a multiple of 8 gives =rgpot_engine_create(<name>): a word-aligned Cap'n Proto params message is required=.
   An empty =modelPath= (UMA, Metatomic), an unknown =BuiltinParams.name=, a
   malformed message or an exception from the backend constructor gives that
   message.
@@ -524,7 +525,7 @@ Must not run concurrently with another call on the same handle.
 
 When =tracked= is 1, =operations= times the machine epsilon times =scale= is the
 engine's first-order estimate of the roundoff of the returned derivatives; it is
-an estimate from an operation count, not a rigorous bound.
+an estimate from an operation count rather than a rigorous bound.
 For a batch, =operations= is the sum over the systems and =scale= the largest.
 When =tracked= is 0, =operations= and =scale= are 0.
 
@@ -813,8 +814,8 @@ long rgpot_engine_last_components(const RgpotEnginePot *pot,
   first =capacity= records are written in term order from the last successful
   =rgpot_engine_force= on the handle, or the last system of the last
   =rgpot_engine_force_batch=.
-  The force blocks are term-major and zero for a term that was not evaluated.
-  An engine that is not a sum returns 0 and writes nothing.
+  The force blocks are term-major and zero for skipped terms.
+  Non-composite engines return 0 and leave the output buffers untouched.
 - Errors :: returns -1 for a null =pot=.
 
 Optional symbol, minor 5.
@@ -836,7 +837,7 @@ size_t rgpot_engine_component_name(const RgpotEnginePot *pot, long index,
 - Outputs :: the full length of the term's name; at most =len - 1= bytes are
   copied to =buf= and NUL-terminated.
 - Errors :: returns 0, with =buf= set to the empty string when it has room, for
-  a null =pot=, an engine that is not a sum, and an index outside the terms.
+  a null =pot=, a non-composite engine, and an index outside the terms.
 
 Optional symbol, minor 5.
 
@@ -919,7 +920,8 @@ int rgpot_engine_force(RgpotEnginePot *pot, long nAtoms, const double *positions
 Required symbol.
 Any thread may call it on any handle; concurrency follows
 =RgpotEngineCaps.reentrancy=.
-When the host holds the Python GIL, the call releases it during the evaluation.
+When the calling thread has the Python GIL, the call releases it during the
+evaluation.
 
 *** =rgpot_engine_force_batch=
 
@@ -991,9 +993,9 @@ int rgpot_engine_taylor_jet(RgpotEnginePot *pot, long nSystems, long nAtoms,
 
 - Inputs :: =nSystems= systems sharing one composition (=atomicNrs=, =nAtoms=),
   as for =rgpot_engine_force_batch=.
-  =positions= and =directions= hold =nSystems * 3 * nAtoms= doubles, =boxes=
-  holds =nSystems * 9=, and =order= is the highest order wanted.
-  =jet_out= holds =order * nSystems * 3 * nAtoms= doubles laid out
+  =positions= and =directions= contain =nSystems * 3 * nAtoms= doubles, =boxes=
+  contains =nSystems * 9=, and =order= is the highest order wanted.
+  =jet_out= provides =order * nSystems * 3 * nAtoms= doubles laid out
   =[order][system][3 * nAtoms]= and must not overlap =directions=, the geometry
   buffers or =report=.
   =report= may be NULL.
@@ -1121,7 +1123,7 @@ int rgpot_engine_set_scc_rescue(RgpotEnginePot *pot, int enabled);
 
 Optional symbol, minor 14.
 With the rescue off an SCC that does not converge fails the evaluation with code
-2 and a =rgpot_engine_last_error= that names the iteration budget and the
+2 and a =rgpot_engine_last_error= reporting the iteration budget and the
 temperature.
 The setting is part of the result-cache key of =libxtb_engine=, so a result
 cached under the other setting is not served.
@@ -1173,7 +1175,7 @@ Above =sigmaHiFactor= times its noise the geometry is not learned from.
 Positive infinity sets no upper bound.
 A model with few training geometries is that uncertain nearly everywhere, and a
 finite bound then keeps out the geometries that it needs, so a host that starts
-without training data sets infinity.
+without prior observations sets infinity.
 A predicted force magnitude below =certifyBelowForce= forces a ground-truth
 call; a non-positive value disables this check.
 =refitTrainingRevisions= is the refit cadence in training-set appends; 0 refits
@@ -1280,7 +1282,8 @@ int rgpot_engine_hint(RgpotEnginePot *pot, const void *msg, size_t msg_len,
 - Outputs :: a three-valued status; on success the new configuration takes
   effect.
 - Errors :: the engine validates the resulting configuration as a whole; on
-  failure the previous configuration stays active and =errbuf= holds the reason.
+  failure the previous configuration stays active and =errbuf= receives the
+  reason.
 
 Optional symbol.
 For learning engines it is also the host-initiated incorporation boundary.
@@ -1314,7 +1317,7 @@ long rgpot_engine_neighbor_options(const RgpotEnginePot *pot,
 
 Optional symbol.
 An engine that exports it expects the host to provide every declared list before
-evaluation; an engine without it builds its own.
+evaluation; an engine without it constructs its own.
 Declarations may change after =on_model_update=, so hosts query again there.
 
 ** Charge and spin
@@ -1645,8 +1648,8 @@ int rgpot_xtb_reused_wavefunction(const RgpotXtbPot *pot);
 - Outputs :: 1 when =XTBPot::reusedWavefunction= is true, else 0; 0 for NULL.
 - Errors :: none.
 
-The four entries below are optional: an engine built before them lacks them, and
-=XTBDlopen= probes them with =dlsym=, so =RGPOT_XTB_ABI_VERSION= stays 1.
+The following four entries are optional: an engine built before them lacks them,
+and =XTBDlopen= probes them with =dlsym=, so =RGPOT_XTB_ABI_VERSION= stays 1.
 
 *** =rgpot_xtb_last_eval_flags=
 
@@ -1819,8 +1822,8 @@ int rgpot_mta_force(RgpotMtaPot *pot, long nAtoms,
   =rgpot_mta_force: <message>= on stderr.
   Nothing is written on an error.
 
-A thread that holds the Python GIL releases it for the evaluation, so torch
-autograd can run.
+A thread with the Python GIL releases it for the evaluation, so torch autograd
+can run.
 The engine looks the CPython calls up at run time and does not link libpython.
 
 ** Rust loader (=rgpot-core= =engine= feature)
@@ -1835,7 +1838,7 @@ the handle as a =PotentialImpl=.
 Engine plugins stay resident.
 The loader keeps one process-wide registry entry per plugin file, keyed by the
 device and inode of the canonical path.
-An entry holds the =dlopen= handle and the resolved =EngineSymbols=.
+An entry stores the =dlopen= handle and the resolved =EngineSymbols=.
 A later load of the same file through any path, symlink or hard link reuses the
 entry and does not call =dlopen= again.
 The library is opened with =RTLD_NODELETE=, and the loader never calls =dlclose=
@@ -1866,7 +1869,7 @@ Two loads are refused with =EngineError::Load=:
 - A bare library name such as =libuma_engine.so= :: The dynamic loader resolves
   it through its search path rather than the filesystem, so the file cannot be
   identified before it is opened.
-  Pass a path that names the file.
+  Pass a path identifying the file.
 
 A plugin can opt out of residency.
 When it exports
@@ -1986,7 +1989,7 @@ a host that does call =dlclose= on them leaves them mapped.
   =RGPOT_ENGINE_ERR_LOCK= (=EngineError::Lock=), poisons the handle: every later call on that =EnginePotential= (or the =PotentialImpl= built from it) returns the same error without calling into native code, while dropping the handle still calls =rgpot_engine_destroy=
   once to release the =RgpotEnginePot= allocation.
   The process-wide lock of a =reentrancy= 2 engine is poisoned when a thread
-  panics inside native code that holds it.
+  panics inside native code while locking it.
   The first call that finds it poisoned returns =EngineError::Lock= and poisons
   its handle the same way, without calling into native code.
 - =EnginePotential::force_with_variance(&request, transform)= and
@@ -2000,7 +2003,7 @@ a host that does call =dlclose= on them leaves them mapped.
   =EngineSession= has the method too.
   =EngineError::Unsupported= means that the engine lacks the symbol or cannot
   follow the flags; the flags in force and the instance stay as they were.
-- =EngineSession= :: Owns the callbacks of one =EnginePotential=.
+- =EngineSession= :: Manages the callbacks of one =EnginePotential=.
   It borrows a =CoordinateTransform= only for the duration of each =force= or
   =force_batch= call and never keeps it.
   A callback or transform failure during a call is considered before the code
@@ -2008,10 +2011,10 @@ a host that does call =dlclose= on them leaves them mapped.
   A fatal failure from either side wins over a recoverable one.
   The first fatal failure poisons the handle, and every later call returns that
   =EngineError::Fatal= with the same code and message.
-  A failure reported without a message carries one that names its code.
+  A failure reported without a message carries one stating its code.
 - =EngineSession::set_callbacks(callbacks)= :: Registers owned callbacks, or clears them with =None=, which passes a NULL table to =rgpot_engine_set_callbacks=.
   On success the session installs the new callbacks first and then drops the old
-  ones, so the engine never holds a context the session has freed.
+  ones, so the engine never retains a context the session has freed.
   A panic in the old callbacks' destructor is caught and reported as a fatal
   failure, which poisons the session; it never unwinds out of the call.
   On a nonzero return the previous callbacks stay registered and the refused
@@ -2042,7 +2045,7 @@ a host that does call =dlclose= on them leaves them mapped.
   =n_systems()=, =derivative(k)= (every system, =k= in =1..=order=; block 0 is the Hessian-vector product), =system_derivative(k, s)=
   and =report()=, a =DerivativeReport= (=operations= summed, =scale= the
   largest) or =None= when the engine does not count operations.
-  =JetBatchRequest= holds =atomic_numbers=, =positions=, =directions= and
+  =JetBatchRequest= carries =atomic_numbers=, =positions=, =directions= and
   =boxes=.
   A missing symbol, a
   =jet_order= below =order=, or =RGPOT_ENGINE_ERR_UNSUPPORTED= returns

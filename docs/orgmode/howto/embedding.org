@@ -48,10 +48,11 @@ flag on the link line, and configure says so.
 The templates in =rgpot/Slices.hpp= run serially in a translation unit compiled
 without =_OPENMP=; their instantiations in librgpot do not change.
 A client-only build (=with_rpc_client_only=) defines =rgpot_dep_no_openmp= as
-=rgpot_dep=, which carries no OpenMP flag there.
+=rgpot_dep=, which omits the OpenMP flag there.
 
-For a shared librgpot, the =Cflags= and =Libs= of the installed =rgpot.pc= carry
-no OpenMP flag, and =Libs.private=, which =pkg-config --static= reads, keeps it.
+For a shared librgpot, the =Cflags= and =Libs= of the installed =rgpot.pc= omit
+the OpenMP flag, and =Libs.private=, which =pkg-config --static= reads, keeps
+it.
 A static librgpot has meson write its dependencies into =Cflags= and =Libs=:
 =Libs= names the runtime library rather than =-fopenmp=, and =Cflags= keeps the
 OpenMP compile flag.
@@ -112,7 +113,7 @@ Build =libcpmdc.so= from the =cpmdc= project, then set
 =CPMDC_LIBRARY=, =RGPOT_CPMDC_ENGINE=, or =RGPOT_CPMD_ENGINE=.
 See =CppCore/rgpot/CPMDPot/README.md=.
 
-Example -- embed with metatomic support:
+Example: embed with metatomic support.
 
 #+attr_rgpot: fragment
 #+begin_src meson
@@ -169,7 +170,7 @@ for that.
 A client-only build defines the =ptlrpc= and =rgpot_client_bridge= targets
 instead.
 The header of =rgpot_client_bridge= is =CppCore/rgpot/rpc/pot_bridge.h=, a C
-interface that needs no Cap'n Proto headers.
+interface independent of Cap'n Proto headers.
 Its =pot_calculate_batch= takes many systems, which may differ in size, in one
 call, and =pot_calculate_hvp_batch= does the same for Hessian-vector products.
 The bridge sends the requests of a batch without waiting for each reply, so many

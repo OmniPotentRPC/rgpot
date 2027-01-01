@@ -1,6 +1,6 @@
 # Analytic model potentials
 
-This directory holds built-in analytic model surfaces and their exact
+This directory contains built-in analytic model surfaces and their exact
 Hessian-vector products.
 
 `forceImpl` returns `-dV/dx`.

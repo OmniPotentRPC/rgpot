@@ -2,9 +2,9 @@
 
 ## Declared rule
 
-Before measurement: the crossover is the smallest measured N where the team arm beats stock above the same-binary A/A band with exact one-sided Mann–Whitney p<0.05, and does so at every larger measured N.
+Before measurement: the crossover is the smallest measured N where the team arm beats stock above the same-binary A/A band with exact one-sided Mann-Whitney p<0.05, and does so at every larger measured N.
 
-For an exact one-sided Mann–Whitney comparison at n=12 per binary, the minimum p-value is 3.6980115e-07 (about 3.7e-7).
+For an exact one-sided Mann-Whitney comparison at n=12 per binary, the minimum p-value is 3.6980115e-07 (about 3.7e-7).
 
 ## Provenance and machine
 

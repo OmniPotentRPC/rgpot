@@ -2,9 +2,9 @@
 
 ## Declared rule
 
-The crossover is the smallest measured N below the stock threshold where the team arm beats stock outside the same-binary A/A band with exact one-sided Mann–Whitney p<0.01, reaches 1.2x at 2 threads or 2x at 8 threads, and keeps doing so at every larger measured N below the stock threshold. One-thread measurements must show no slowdown outside the A/A band.
+The crossover is the smallest measured N below the stock threshold where the team arm beats stock outside the same-binary A/A band with exact one-sided Mann-Whitney p<0.01, reaches 1.2x at 2 threads or 2x at 8 threads, and keeps doing so at every larger measured N below the stock threshold. One-thread measurements must show no slowdown outside the A/A band.
 
-For an exact one-sided Mann–Whitney comparison at n=12 per binary, the minimum p-value is 3.6980115e-07 (about 3.7e-7).
+For an exact one-sided Mann-Whitney comparison at n=12 per binary, the minimum p-value is 3.6980115e-07 (about 3.7e-7).
 
 ## Provenance and machine
 

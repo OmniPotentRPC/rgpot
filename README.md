@@ -13,7 +13,7 @@ The direct in-process interface and Cap'n Proto RPC are the default paths.
 An optional, non-default [MDI compatibility frontend](docs/mdi.md) serves the
 same generic potential abstraction to drivers such as LAMMPS `fix mdi/qm`;
 enable it explicitly with Cargo feature `mdi` or Meson `-Dwith_mdi=true`.
-It gives clients one geometry carrier, one result carrier, and one extensible
+It gives clients one geometry carrier, one result carrier, and one extendable
 backend-configuration carrier:
 
 -   `ForceInput`: positions, atomic numbers, box, and unit strings
@@ -300,7 +300,7 @@ ctest --test-dir build_client --output-on-failure
 <tr>
 <td class="org-left"><code>MOPACPot</code></td>
 <td class="org-left">none</td>
-<td class="org-left">Not a <code>potserv</code> backend. Frontend always builds; load <code>libmopacc</code> from the split <a href="https://github.com/OmniPotentRPC/mopacc">mopacc</a> project at runtime (OpenMOPAC). Packed params. Default model AM1.</td>
+<td class="org-left">In-process only (excluded from <code>potserv</code>). Frontend always builds; load <code>libmopacc</code> from the split <a href="https://github.com/OmniPotentRPC/mopacc">mopacc</a> project at runtime (OpenMOPAC). Packed params. Default model AM1.</td>
 </tr>
 
 <tr>
@@ -462,8 +462,8 @@ The reader sources stay MIT.
 `CppCore/tests/data/lammps_parity/SiC.tersoff` is copied unchanged
 from LAMMPS `potentials/SiC.tersoff` at tag
 `stable_30Sep2026_update1`.
-`si_edip_si.txt` holds the silicon numbers of `potentials/Si.edip`
-at that tag, and `lammps_version.txt` holds the two macros from
+`si_edip_si.txt` stores the silicon numbers of `potentials/Si.edip`
+at that tag, and `lammps_version.txt` stores the two macros from
 `src/version.h` at that tag.
 Those three files are GPL-2.0 (LAMMPS).
 Their copyright notice is in

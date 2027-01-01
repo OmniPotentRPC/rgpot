@@ -68,8 +68,8 @@ assert_eq!(unsafe { rgpot_eindir_abi_compatible(&stamp) }, 1);
 #+end_src
 
 =rgpot_eindir_abi_compatible= forwards to =eindir_core_abi_compatible= in the
-eindir-core that rgpot was built with, so the check needs no second link to
-eindir-core.
+eindir-core that rgpot was built with, so the check requires only the rgpot-core
+library.
 A null stamp is not compatible and returns 0.
 
 A callback that returns
@@ -80,7 +80,7 @@ Anything else makes =eindir_objective_eval= and =eindir_objective_grad= return
 The same status and a message come back for an input tensor of the wrong shape,
 dtype or device.
 A callback that returns any other status makes them return
-=EINDIR_INTERNAL_ERROR=; rgpot adds no message of its own in that case.
+=EINDIR_INTERNAL_ERROR=; rgpot leaves the error buffer unchanged in that case.
 On every failure the output value or gradient is left untouched.
 
 Charged-evaluation accounting reads the per-handle counters:
@@ -119,10 +119,10 @@ let history = run_rs_qmc_variant(variant, /*n_starts*/ 24, /*n_epochs*/ 300, /*s
 // history.best.pos / history.best.val hold the minimizer found by SA.
 #+end_src
 
-A runnable end-to-end demonstration lives in the anneal repository at
+A complete runnable example lives in the anneal repository at
 =examples/rgpot_minimize.rs= (=cargo run --features capi --example rgpot_minimize=).
-It builds a 9-dimensional quadratic rgpot potential (three atoms) with bounds
-=[-5, 5]= in every dimension, wraps it, and anneals it.
+The example constructs a 9-dimensional quadratic rgpot potential (three atoms)
+with bounds =[-5, 5]= in every dimension, wraps it, and anneals it.
 The example asserts that the best energy is below 0.1, the minimum being 0.
 
 ** Dependency shape

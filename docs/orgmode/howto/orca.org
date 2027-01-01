@@ -45,7 +45,7 @@ meson test -C bbdir ORCAPotTest
 
 ** Configuration
 
-=ORCAConfig= holds every choice.
+=ORCAConfig= stores every choice.
 There is no default method or basis, and no ORCA path is built in.
 
 | Field          | Meaning                                                            |
@@ -170,9 +170,9 @@ convergence criteria.
 Without it, a gradient job that ends near SCF convergence goes on to the
 gradient.
 =ORCAPot= also reads the output of every call.
-A call whose output holds =SCF NOT CONVERGED= or =SCF not fully converged=, with
-case ignored, throws =ORCAError=, even when ORCA exited with status 0 and wrote
-an =.engrad=, so the gradient of an unconverged SCF is never returned.
+A call whose output contains =SCF NOT CONVERGED= or =SCF not fully converged=,
+with case ignored, throws =ORCAError=, even when ORCA exited with status 0 and
+wrote an =.engrad=, so the gradient of an unconverged SCF is never returned.
 The check runs before the exit status is looked at, so the message names the SCF
 when =ConvForced= stopped the run.
 There is no switch to accept the gradient of an unconverged SCF.
@@ -225,8 +225,8 @@ integer.
 
 rgpot positions are Angstrom, which is also the unit of an ORCA =* xyz= block,
 so the coordinates are written as they are.
-The =.engrad= file holds the energy in Hartree and the gradient in Hartree per
-bohr.
+The =.engrad= file contains the energy in Hartree and the gradient in Hartree
+per bohr.
 =ORCAPot= multiplies the energy by =units::HARTREE_TO_EV= and the gradient by
 =units::NEG_GRAD_TO_FORCE=, both from =CppCore/rgpot/units.hpp=.
 The forces are the negative gradient in eV/Angstrom.
@@ -241,7 +241,7 @@ After a call, ORCA's =rgpot_orca.gbw= is copied to =rgpot_orca_guess.gbw=.
 The next input then carries =%moinp "rgpot_orca_guess.gbw"= and =MORead= on its
 =!= line.
 The copy has a name of its own because ORCA overwrites its own =.gbw=, and an
-input that names the file it is about to write would lose the guess.
+input naming the file it is about to write would lose the guess.
 
 Even with =restart= on, the call starts from ORCA's own guess when
 
@@ -259,7 +259,7 @@ wrong state.
 
 Every instance makes a directory of its own with =mkdtemp= under =scratch_dir=,
 or under the system temporary directory when that is empty.
-It holds =rgpot_orca.inp=, =rgpot_orca.out=,
+It contains =rgpot_orca.inp=, =rgpot_orca.out=,
 =rgpot_orca.err=, =rgpot_orca.engrad=, the =.gbw= files and whatever else ORCA
 writes.
 Two instances never share a directory, so two instances may run at once, each
@@ -321,11 +321,11 @@ The script checks the keyword line, =%maxcore= or its absence,
 =%scf ConvForced=, the coordinates, closed extra file descriptors and the
 =MORead= and =%moinp= lines of the input it is given, keeps a copy of each input
 and the path it was started as, writes an =.engrad= of known numbers and a
-=.gbw= that names the call, and can fail, sleep past =timeout_s= with a child
+=.gbw= recording the call, and can fail, sleep past =timeout_s= with a child
 that ignores SIGTERM (both when the leader stays alive and when the leader exits
-on SIGTERM), write nothing, write NaN, write a short file or kill itself.
-Four modes print SCF report lines in ORCA's wording; the script writes them, and
-they are not output of an ORCA run.
+on SIGTERM), emit an empty file, write NaN, write a short file or kill itself.
+Four modes print synthetic SCF report lines in ORCA's wording written by the
+script itself.
 The test then checks the unit conversion, the fresh guess by default, the
 restart, the fall-back to a fresh guess, the error paths (including a stale
 =.engrad= that cannot be removed, an input that cannot be written and an
@@ -353,7 +353,7 @@ It dlopens the released =liborcac= and keeps one session.
 and refuses a field that has no ORCA keyword.
 [[file:../reference/cpp_backends.org][The backend reference]] lists both groups.
 A caller can also construct =ORCACPot= from an =ORCACConfig=.
-That struct holds the same choices as =ORCAConfig=, with the same defaults.
+That struct stores the same choices as =ORCAConfig=, with the same defaults.
 =blocks= is not one of them: a non-empty value is an error, and the text belongs
 in =keywords=.
 The words of a one-line =keywords= join the =!= line.

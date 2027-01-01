@@ -136,8 +136,8 @@ changes sign between x = 0.75 and x = 1.5.
   Rev. 35, 1303-1309 (1930), doi:10.1103/physrev.35.1303.
   The paper solves the penetration of a potential barrier by electrons; the
   sech^2 profile of the source is the symmetric Eckart barrier.
-- The source names no paper for =v0= and =width=: they are free parameters of
-  the code, not a published parameter set.
+- The source names no paper for =v0= and =width=: they are free code parameters
+  rather than a published parameter set.
 
 ** =MullerBrown= four-Gaussian surface
 
@@ -195,8 +195,8 @@ four values of each constant.
 *** Example
 
 The program finds the five stationary points by Newton's method.
-It builds the 2 x 2 Hessian from two Hessian-vector products, one for each unit
-direction, and prints the two eigenvalues, so the minima (two positive
+It assembles the 2 x 2 Hessian from two Hessian-vector products, one for each
+unit direction, and prints the two eigenvalues, so the minima (two positive
 eigenvalues) and the saddle points (one negative) can be told apart.
 
 #+attr_rgpot: run link=rgpot
@@ -397,8 +397,8 @@ The plain surface has three minima on this grid, and the default ripple gives
   so none is cited for them.
 - The "modified Muller-Brown" surface of Bonfanti and Kob, J. Chem.
   Phys. 147, 204104 (2017), doi:10.1063/1.5012271, is a different modification:
-  it adds a localized term built from sin(xy) and a Gaussian, not a periodic
-  ripple.
+  it adds a localized term built from sin(xy) and a Gaussian rather than a
+  periodic ripple.
 - The Muller-Brown part is the surface of Müller and Brown, Theor.
   Chim.
   Acta 53, 75-93 (1979), doi:10.1007/bf00547608.
@@ -907,7 +907,7 @@ That path is unchanged.
 r_BC by placing the atoms at (0, 0, 0), (r_AB, 0, 0) and (r_AB + r_BC, 0, 0).
 It returns the energy and (dE/dr_AB, dE/dr_BC). dE/dr_AB is the x gradient of
 atom 1 plus the x gradient of atom 2, and
-dE/dr_BC is the x gradient of atom 2. The same call works on =HH2=, =HCl2= and =FH2=. A parameter that is not finite, an alpha or re that is not positive, or a Sato parameter with 1 + S <= 0 is rejected at construction. A distance that is not finite, or that is not positive, is rejected by =evaluateCollinear=. A zero bond length on the nine-coordinate path throws =std::domain_error=,
+dE/dr_BC is the x gradient of atom 2. The same call works on =HH2=, =HCl2= and =FH2=. A non-finite parameter, a non-positive alpha or re, or a Sato parameter with 1 + S <= 0 is rejected at construction. A non-finite or non-positive distance is rejected by =evaluateCollinear=. A zero bond length on the nine-coordinate path throws =std::domain_error=,
 and so does a vanishing radicand.
 
 *** Parameters
@@ -982,7 +982,7 @@ The product energy is -3.648401 eV.
   (2002), doi:10.1007/0-306-46949-9_10.
   A related test surface that uses b = 0.80 with A and C fixed, plus a harmonic
   term and a Gaussian.
-  It is not the source of this preset.
+  This preset comes from Jonsson, Mills and Jacobsen (1998) instead.
 - No paper by Goswami is cited for this surface.
 
 ** =DoubleWell= quartic well with harmonic partners
