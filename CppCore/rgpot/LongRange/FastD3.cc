@@ -12,6 +12,7 @@
 #include <span>
 #include <cmath>
 #include <cstdint>
+#include <rgsafemath_exp.h>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -76,7 +77,7 @@ Weight weight_of(int z, double cn) {
   double norm = 0.0;
   for (int a = 0; a < w.nref; ++a) {
     const double d = ref[a] - cn;
-    w.gw[a] = std::exp(-4.0 * (d * d - dmin));
+    w.gw[a] = rgsafemath_exp_scalar(-4.0 * (d * d - dmin));
     norm += w.gw[a];
   }
   double mean = 0.0;
@@ -232,7 +233,7 @@ void d3bj_evaluate(const double *pos, const int *z, std::size_t n, const double 
         continue;
       }
       const double rc = rcov_of(z[i]) + rcov_of(z[a.j]);
-      const double count = 1.0 / (1.0 + std::exp(-16.0 * (rc / a.r - 1.0)));
+      const double count = 1.0 / (1.0 + rgsafemath_exp_scalar(-16.0 * (rc / a.r - 1.0)));
       cn[i] += count;
       if (a.j != static_cast<int>(i)) {
         cn[static_cast<std::size_t>(a.j)] += count;
@@ -459,7 +460,7 @@ void d3bj_evaluate(const double *pos, const int *z, std::size_t n, const double 
         continue;
       }
       const double rc = rcov_of(z[i]) + rcov_of(z[a.j]);
-      const double expterm = std::exp(-16.0 * (rc / a.r - 1.0));
+      const double expterm = rgsafemath_exp_scalar(-16.0 * (rc / a.r - 1.0));
       const double cf = 1.0 / (1.0 + expterm);
       const double dcf = -cf * (1.0 - cf) * 16.0 * rc / (a.r * a.r);
       const double cx = dcf * a.x / a.r;

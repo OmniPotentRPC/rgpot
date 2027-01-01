@@ -13,6 +13,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include "rgpot/HessianVector.hpp"
 #include "rgpot/UmaPot/UmaPot.hpp"
 
 namespace {
@@ -296,4 +297,138 @@ TEST_CASE("batch path resolves a 1e-7 angstrom shift", "[uma][float64]") {
   REQUIRE_THAT(out[0].energy, Catch::Matchers::WithinAbs(112.5, 1e-9));
   REQUIRE_THAT(out[1].energy - out[0].energy,
                Catch::Matchers::WithinAbs(1e-7, 1e-9));
+}
+
+TEST_CASE("UmaPot analytic HVP via sibling, embedded and explicit packages",
+          "[uma][float64][hvp]") {
+  // Plain force-only package must not advertise analyticHvp.
+  {
+    rgpot::UmaPot plain = open_pot(package_path("UMA_FLOAT64_PT2"));
+    REQUIRE_FALSE(plain.caps().analyticHvp);
+    const std::vector<double> pos = line_geometry();
+    const std::vector<int> z = {6, 7, 1};
+    const double box[9] = {25, 0, 0, 0, 25, 0, 0, 0, 25};
+    const std::vector<double> v(9, 0.1);
+    std::vector<double> hv(9, 0.0);
+    const rgpot::ForceInput in{3, pos.data(), z.data(), box};
+    REQUIRE_THROWS_AS(plain.hessianVectorImpl(in, v.data(), hv.data()),
+                      std::runtime_error);
+  }
+
+  auto verify_hvp = [](rgpot::UmaPot &pot, const std::vector<double> &pos,
+                       const std::vector<int> &z, const double box[9]) {
+    REQUIRE(pot.caps().analyticHvp);
+    const size_t n = z.size();
+    const size_t dim = n * 3;
+    const rgpot::ForceInput in{n, pos.data(), z.data(), box};
+
+    std::vector<double> u(dim), v(dim), hv(dim, 0.0), hu(dim, 0.0);
+    for (size_t i = 0; i < dim; ++i) {
+      u[i] = std::sin(0.83 * static_cast<double>(i + 1));
+      v[i] = std::cos(1.27 * static_cast<double>(i + 1));
+    }
+
+    // HessianVectorCache Auto/Exact resolves to Analytic with zero force calls.
+    rgpot::HessianVectorCache cache;
+    REQUIRE(cache.apply(pot, in, v.data(), hv.data(), 0.0,
+                        rgpot::HvpScheme::Auto) == rgpot::HvpScheme::Analytic);
+    REQUIRE(cache.apply(pot, in, u.data(), hu.data(), 0.0,
+                        rgpot::HvpScheme::Exact) == rgpot::HvpScheme::Analytic);
+    REQUIRE(cache.counts().forceCalls == 0);
+    REQUIRE(cache.counts().analytic == 2);
+    REQUIRE(cache.derivativeCounts().hvpAnalytic == 2);
+
+    // Centered FD check of forces.
+    const double h = 1e-6;
+    double vnorm = 0.0;
+    for (double x : v)
+      vnorm += x * x;
+    vnorm = std::sqrt(vnorm);
+    std::vector<double> p_plus(pos), p_minus(pos), f_plus(dim), f_minus(dim);
+    for (size_t i = 0; i < dim; ++i) {
+      p_plus[i] += h * v[i] / vnorm;
+      p_minus[i] -= h * v[i] / vnorm;
+    }
+    rgpot::ForceOut op{f_plus.data(), 0.0, 0.0};
+    rgpot::ForceOut om{f_minus.data(), 0.0, 0.0};
+    pot.forceImpl({n, p_plus.data(), z.data(), box}, &op);
+    pot.forceImpl({n, p_minus.data(), z.data(), box}, &om);
+    for (size_t i = 0; i < dim; ++i) {
+      const double fd = (f_minus[i] - f_plus[i]) * (vnorm / (2.0 * h));
+      REQUIRE_THAT(hv[i], Catch::Matchers::WithinAbs(fd, 1e-7));
+    }
+
+    // Symmetry: <u, H v> == <v, H u>
+    double u_hv = 0.0, v_hu = 0.0;
+    for (size_t i = 0; i < dim; ++i) {
+      u_hv += u[i] * hv[i];
+      v_hu += v[i] * hu[i];
+    }
+    REQUIRE_THAT(u_hv, Catch::Matchers::WithinAbs(v_hu, 1e-11));
+
+    // Linearity: H(1.5 u - 2.5 v) == 1.5 H u - 2.5 H v
+    std::vector<double> lin(dim), h_lin(dim, 0.0);
+    for (size_t i = 0; i < dim; ++i)
+      lin[i] = 1.5 * u[i] - 2.5 * v[i];
+    pot.hessianVectorImpl(in, lin.data(), h_lin.data());
+    for (size_t i = 0; i < dim; ++i) {
+      REQUIRE_THAT(h_lin[i],
+                   Catch::Matchers::WithinAbs(1.5 * hu[i] - 2.5 * hv[i], 1e-11));
+    }
+
+    // Translation invariance: H t == 0
+    std::vector<double> tr(dim), h_tr(dim, 0.0);
+    for (size_t i = 0; i < n; ++i) {
+      tr[i * 3 + 0] = 0.7;
+      tr[i * 3 + 1] = -0.3;
+      tr[i * 3 + 2] = 1.1;
+    }
+    pot.hessianVectorImpl(in, tr.data(), h_tr.data());
+    for (size_t i = 0; i < dim; ++i) {
+      REQUIRE_THAT(h_tr[i], Catch::Matchers::WithinAbs(0.0, 1e-11));
+    }
+
+    // In-place v == hv_out and bit-exact determinism
+    std::vector<double> inplace = v;
+    pot.hessianVectorImpl(in, inplace.data(), inplace.data());
+    std::vector<double> again(dim, 0.0);
+    pot.hessianVectorImpl(in, v.data(), again.data());
+    for (size_t i = 0; i < dim; ++i) {
+      REQUIRE(inplace[i] == hv[i]);
+      REQUIRE(again[i] == hv[i]);
+    }
+  };
+
+  // Dynamic 3-atom geometry, 4-atom geometry, and periodic-boundary wrap.
+  const std::vector<double> pos3 = {0.1, 0.2, 0.0, 1.5, -0.1, 0.3,
+                                    0.4, 1.6, -0.2};
+  const std::vector<int> z3 = {6, 7, 1};
+  const double box20[9] = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
+
+  const std::vector<double> pos4_pbc = {0.2, 0.3, 0.1, 7.8, 0.4, 0.2,
+                                        0.3, 7.7, 0.5, 1.5, 1.2, 7.6};
+  const std::vector<int> z4 = {6, 7, 1, 8};
+  const double box8[9] = {8.0, 0.0, 0.0, 0.0, 8.0, 0.0, 0.0, 0.0, 8.0};
+
+  SECTION("auto-discovered sibling <stem>.hvp.pt2") {
+    rgpot::UmaPot pot = open_pot(package_path("UMA_PAIR_HVP_PT2"));
+    verify_hvp(pot, pos3, z3, box20);
+    verify_hvp(pot, pos4_pbc, z4, box8);
+  }
+  SECTION("auto-discovered embedded hvp model") {
+    rgpot::UmaPot pot = open_pot(package_path("UMA_PAIR_HVP_EMBEDDED_PT2"));
+    verify_hvp(pot, pos3, z3, box20);
+    verify_hvp(pot, pos4_pbc, z4, box8);
+  }
+  SECTION("explicit UmaConfig::hvp_model_path") {
+    rgpot::UmaConfig cfg;
+    cfg.model_path = package_path("UMA_PAIR_HVP_PT2");
+    cfg.hvp_model_path = package_path("UMA_PAIR_HVP_SIDECAR_PT2");
+    cfg.device = "cpu";
+    cfg.task_name = "omol";
+    cfg.charge = 0;
+    cfg.spin = 1;
+    rgpot::UmaPot pot(cfg);
+    verify_hvp(pot, pos3, z3, box20);
+  }
 }

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <rgsafemath_exp.h>
 #include <functional>
 #include <initializer_list>
 #include <numbers>
@@ -39,8 +40,8 @@ ModelEvaluation muller(std::span<const double> x, std::span<const double> v,
     const double sx = 2.0 * config.a[i] * dx + config.b[i] * dy;
     const double sy = config.b[i] * dx + 2.0 * config.c[i] * dy;
     const double term = config.amplitude[i] *
-                        std::exp(config.a[i] * dx * dx + config.b[i] * dx * dy +
-                                 config.c[i] * dy * dy);
+                        rgsafemath_exp_scalar(config.a[i] * dx * dx + config.b[i] * dx * dy +
+                                              config.c[i] * dy * dy);
     const double ds = sx * v[0] + sy * v[1];
     out.energy += term;
     out.gradient[0] += term * sx;
@@ -77,7 +78,7 @@ struct Radial {
 };
 
 Radial radial(const Curve &curve, double r) {
-  const double t = std::exp(-curve.exponent * (r - curve.re));
+  const double t = rgsafemath_exp_scalar(-curve.exponent * (r - curve.re));
   const double dt = -curve.exponent * t;
   const double d2t = curve.exponent * curve.exponent * t;
   const double cs = curve.de;
@@ -213,8 +214,8 @@ std::array<Curve, 3> curves(LepsSystem system) {
 // It is not the source of these constants.
 Radial satoRadial(const LepsCollinearParams::Bond &bond, double r) {
   const double v = bond.alpha * (r - bond.re);
-  const double ev = std::exp(-v);
-  const double e2 = std::exp(-2.0 * v);
+  const double ev = rgsafemath_exp_scalar(-v);
+  const double e2 = rgsafemath_exp_scalar(-2.0 * v);
   const double denom = 1.0 + bond.s;
   const double dev = -bond.alpha * ev;
   const double de2 = -2.0 * bond.alpha * e2;
@@ -412,7 +413,8 @@ EckartPot::EckartPot(double v0, double width)
                 if (!(std::abs(width) > 0.0))
                   throw std::invalid_argument("Eckart width is zero");
                 const double z = x[0] / width;
-                const double sech2 = 1.0 / std::pow(std::cosh(z), 2);
+                const double ch = std::cosh(z);
+                const double sech2 = 1.0 / (ch * ch);
                 const double tanh = std::tanh(z);
                 return ModelEvaluation{
                     v0 * sech2,
@@ -550,7 +552,8 @@ DoubleWellPot::DoubleWellPot(std::size_t dimensions, double v0, double x0,
                   throw std::invalid_argument("double-well parameters");
                 const double u = x[0] / x0;
                 const double k = omega * omega;
-                ModelEvaluation out{v0 * std::pow(u * u - 1.0, 2),
+                const double w = u * u - 1.0;
+                ModelEvaluation out{v0 * w * w,
                                     std::vector<double>(dimensions),
                                     std::vector<double>(dimensions)};
                 out.gradient[0] = 4.0 * v0 * u * (u * u - 1.0) / x0;
@@ -591,8 +594,9 @@ CoupledProtonWellPot::CoupledProtonWellPot(double v0, double x0, double spring)
                     curvature +
                     spring * (slope * slope - 2.0 * alpha * transverse);
                 const double hxy = spring * slope;
+                const double w = u * u - 1.0;
                 return ModelEvaluation{
-                    v0 * std::pow(u * u - 1.0, 2) +
+                    v0 * w * w +
                         0.5 * spring * transverse * transverse,
                     {quartic + spring * transverse * slope,
                      spring * transverse},

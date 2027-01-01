@@ -362,7 +362,7 @@ RGSM_INLINE double rgsm_exp_refine(double r, double dr, double th,
     const double lo = (t - (hi - th)) + (t_lo + tl);
     const double sum = hi + lo;
     const double err = lo - (sum - hi);
-    const double eps = 0x1p-68;
+    const double eps = rgsm_exp_value(UINT64_C(0x3bb0000000000000));
     if (tiny ? fabs(err) <= eps : sum + (err - eps) != sum + (err + eps))
         return rgsm_exp_close(r, dr, th, tl, m, hard);
     return rgsm_exp_scale(sum, err, m);
@@ -444,8 +444,9 @@ RGSM_INLINE double rgsm_exp_kernel(double x, int hard) {
     const double s_lo = rgsm_fma(th, r, th - hi, hard);
     const double lo = s_lo + rgsm_fma(th, poly, rgsm_fma(tl, r, tl, hard), hard);
     /* Accept a rounded value only if both endpoints give it. */
-    const double left = hi + (lo - 0x1p-63);
-    const double right = hi + (lo + 0x1p-63);
+    const double eps = rgsm_exp_value(UINT64_C(0x3c00000000000000));
+    const double left = hi + (lo - eps);
+    const double right = hi + (lo + eps);
     if (left != right) return rgsm_exp_refine(r, dr, th, tl, m, 0, hard);
     return rgsm_exp_value(rgsm_exp_bits(left) + ((rgsm_exp_bits(t) >> 5) << 52));
 }
@@ -524,7 +525,7 @@ static inline __m256d rgsm_exp_x4(__m256d x) {
     const __m256d s_lo = _mm256_fmadd_pd(th, r, _mm256_sub_pd(th, hi));
     const __m256d lo = _mm256_add_pd(
         s_lo, _mm256_fmadd_pd(th, poly, _mm256_fmadd_pd(tl, r, tl)));
-    const __m256d eps = _mm256_set1_pd(0x1p-63);
+    const __m256d eps = rgsm_exp_splat(UINT64_C(0x3c00000000000000));
     const __m256d left = _mm256_add_pd(hi, _mm256_sub_pd(lo, eps));
     const __m256d right = _mm256_add_pd(hi, _mm256_add_pd(lo, eps));
     if (_mm256_movemask_pd(_mm256_cmp_pd(left, right, _CMP_EQ_OQ)) != 15) {

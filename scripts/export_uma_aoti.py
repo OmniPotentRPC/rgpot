@@ -370,7 +370,7 @@ class TensorUma(nn.Module):
         self.backbone = backbone
         self.efs = efs
 
-    def forward(
+    def _energy_raw(
         self,
         pos: torch.Tensor,
         atomic_numbers: torch.Tensor,
@@ -382,12 +382,7 @@ class TensorUma(nn.Module):
         spin: torch.Tensor,
         batch: torch.Tensor,
         natoms: torch.Tensor,
-    ):
-        # Gradients stay inside this function. The returned energy and
-        # forces are detached so the exported graph does not hand a
-        # requires-grad tensor back to the caller.
-        pos = pos.clone().requires_grad_(True)
-        cell = cell.clone().requires_grad_(True)
+    ) -> torch.Tensor:
         # The patched graph always applies the batched cell shift, which
         # reads nedges. int(edge_index.shape[1]) would bake the traced
         # count into the program as a constant; a row count of ones
@@ -422,7 +417,39 @@ class TensorUma(nn.Module):
         node_emb = emb["node_embedding"]
         scalar = node_emb.narrow(1, 0, 1).squeeze(1)
         node_e = self.efs.energy_block(scalar).reshape(-1)
-        energy_raw = node_e.to(torch.float64).sum()
+        return node_e.to(torch.float64).sum()
+
+    def forward(
+        self,
+        pos: torch.Tensor,
+        atomic_numbers: torch.Tensor,
+        cell: torch.Tensor,
+        pbc: torch.Tensor,
+        edge_index: torch.Tensor,
+        cell_offsets: torch.Tensor,
+        charge: torch.Tensor,
+        spin: torch.Tensor,
+        batch: torch.Tensor,
+        natoms: torch.Tensor,
+    ):
+        # Gradients stay inside this function. The returned energy and
+        # forces are detached so the exported graph does not hand a
+        # requires-grad tensor back to the caller.
+        pos = pos.clone().requires_grad_(True)
+        cell = cell.clone().requires_grad_(True)
+        z = atomic_numbers.long()
+        energy_raw = self._energy_raw(
+            pos,
+            z,
+            cell,
+            pbc,
+            edge_index,
+            cell_offsets,
+            charge,
+            spin,
+            batch,
+            natoms,
+        )
         energy = (
             energy_raw * self.e_rmsd
             + self.e_mean
@@ -431,6 +458,81 @@ class TensorUma(nn.Module):
         (g,) = torch.autograd.grad(energy_raw, pos, create_graph=False)
         forces = (-g).to(torch.float64) * self.f_rmsd + self.f_mean
         return energy.detach(), forces.detach()
+
+
+class TensorUmaHvp(TensorUma):
+    """Exact analytic Hessian-vector product H v for a single UMA system.
+
+    ``ad_mode="jvp"`` computes forward-over-reverse AD via
+    ``torch.func.jvp(torch.func.grad(E), (pos,), (tangent,))``.
+    ``ad_mode="vjp"`` computes reverse-over-reverse AD via
+    ``torch.autograd.grad(..., create_graph=True)``.
+    """
+
+    def __init__(
+        self,
+        hydra_model: nn.Module,
+        pred_unit=None,
+        task_name: str = "omol",
+        ad_mode: str = "jvp",
+    ):
+        super().__init__(hydra_model, pred_unit=pred_unit, task_name=task_name)
+        if ad_mode not in ("jvp", "vjp"):
+            raise ValueError(f"ad_mode must be 'jvp' or 'vjp', not {ad_mode}")
+        self.ad_mode = ad_mode
+
+    def forward(  # type: ignore[override]
+        self,
+        pos: torch.Tensor,
+        tangent: torch.Tensor,
+        atomic_numbers: torch.Tensor,
+        cell: torch.Tensor,
+        pbc: torch.Tensor,
+        edge_index: torch.Tensor,
+        cell_offsets: torch.Tensor,
+        charge: torch.Tensor,
+        spin: torch.Tensor,
+        batch: torch.Tensor,
+        natoms: torch.Tensor,
+    ) -> torch.Tensor:
+        if self.ad_mode == "jvp":
+            def _energy_of_pos(p: torch.Tensor) -> torch.Tensor:
+                return self._energy_raw(
+                    p,
+                    atomic_numbers,
+                    cell,
+                    pbc,
+                    edge_index,
+                    cell_offsets,
+                    charge,
+                    spin,
+                    batch,
+                    natoms,
+                )
+
+            _, hv_raw = torch.func.jvp(
+                torch.func.grad(_energy_of_pos), (pos,), (tangent,)
+            )
+            return (hv_raw.to(torch.float64) * self.f_rmsd).detach()
+
+        pos_g = pos.clone().requires_grad_(True)
+        energy_raw = self._energy_raw(
+            pos_g,
+            atomic_numbers,
+            cell,
+            pbc,
+            edge_index,
+            cell_offsets,
+            charge,
+            spin,
+            batch,
+            natoms,
+        )
+        (g,) = torch.autograd.grad(energy_raw, pos_g, create_graph=True)
+        (hv_raw,) = torch.autograd.grad(
+            (g * tangent).sum(), pos_g, create_graph=False
+        )
+        return (hv_raw.to(torch.float64) * self.f_rmsd).detach()
 
 
 class TensorUmaBatched(TensorUma):
@@ -646,17 +748,25 @@ def checkpoint_provenance(meta) -> dict[str, str | None]:
     return {key: (meta.get(key) or None) for key in PROVENANCE_KEYS}
 
 
-def package_metadata(path: str | os.PathLike) -> dict[str, str]:
+def package_metadata(
+    path: str | os.PathLike, model: str = "model"
+) -> dict[str, str]:
     """``aot_inductor.metadata`` of a ``.pt2``, read without loading it."""
     import zipfile
 
+    needle = f"/data/aotinductor/{model}/"
     with zipfile.ZipFile(path) as archive:
-        names = sorted(
+        all_names = sorted(
             name for name in archive.namelist()
             if "/data/aotinductor/" in name and name.endswith("metadata.json")
         )
+        names = [name for name in all_names if needle in name]
+        if not names and model == "model":
+            names = all_names
         if not names:
-            raise ValueError(f"{path}: no AOTInductor metadata in the package")
+            raise ValueError(
+                f"{path}: no AOTInductor metadata for model '{model}' in the package"
+            )
         wrapper = [name for name in names if name.endswith("wrapper_metadata.json")]
         data = archive.read((wrapper or names)[0])
     return {str(k): str(v) for k, v in json.loads(data or b"{}").items()}
@@ -1217,6 +1327,88 @@ def run_aoti(pkg, args):
     raise TypeError(type(pkg))
 
 
+def run_aoti_hvp(pkg, args):
+    if hasattr(pkg, "run"):
+        outs = pkg.run(list(args))
+        if isinstance(outs, (list, tuple)):
+            return outs[0]
+        return outs
+    if callable(pkg):
+        outs = pkg(*args)
+        if isinstance(outs, (list, tuple)):
+            return outs[0]
+        return outs
+    raise TypeError(type(pkg))
+
+
+def hvp_path_for(
+    out: str | os.PathLike, explicit: str | os.PathLike | None = None
+) -> Path:
+    """Path of the sibling HVP ``.pt2`` for ``out``, or ``explicit``."""
+    if explicit:
+        return Path(explicit)
+    p = Path(out)
+    return p.with_suffix(".hvp.pt2")
+
+
+def hvp_runtime_metadata(
+    base_meta: dict, example_hvp, *, ad_mode: str = "jvp"
+) -> dict:
+    """Runtime metadata dict for an analytic HVP ``.pt2`` derived from ``base_meta``."""
+    input_names = [
+        "pos",
+        "tangent",
+        "atomic_numbers",
+        "cell",
+        "pbc",
+        "edge_index",
+        "cell_offsets",
+        "charge",
+        "spin",
+        "batch",
+        "natoms",
+    ]
+    meta = dict(base_meta)
+    meta["batch_max"] = 0
+    meta["batch_packed"] = 0
+    meta["inputs"] = input_names
+    meta["outputs"] = ["hvp"]
+    meta["ad_mode"] = str(ad_mode)
+    base_shapes = base_meta.get("shapes")
+    if isinstance(base_shapes, dict) and "pos" in base_shapes:
+        shapes = dict(base_shapes)
+        shapes["tangent"] = list(base_shapes["pos"])
+        shapes.pop("nedges", None)
+        meta["shapes"] = shapes
+    else:
+        meta["shapes"] = {
+            name: list(t.shape) for name, t in zip(input_names, example_hvp)
+        }
+    return meta
+
+
+def fd_hvp_reference(
+    force_fn, example, tangent: torch.Tensor, h: float = 1e-5
+) -> np.ndarray:
+    """Centered finite-difference Hessian-vector product reference.
+
+    ``force_fn(*example)`` returns ``(energy, forces)`` where ``forces = -dE/dx``.
+    """
+    pos = example[0]
+    norm = float(torch.linalg.norm(tangent.to(torch.float64)).item())
+    if norm == 0.0:
+        return np.zeros(tuple(pos.shape), dtype=np.float64)
+    step = tangent * (h / norm)
+    plus = (pos + step,) + tuple(example[1:])
+    minus = (pos - step,) + tuple(example[1:])
+    with torch.enable_grad():
+        _, f_plus = force_fn(*plus)
+        _, f_minus = force_fn(*minus)
+    fp = f_plus.detach().cpu().to(torch.float64).numpy()
+    fm = f_minus.detach().cpu().to(torch.float64).numpy()
+    return (fm - fp) * (norm / (2.0 * h))
+
+
 def _separated(atoms: Atoms, cutoff: float) -> Atoms:
     """Move the last atom just past the cutoff from the others.
 
@@ -1586,6 +1778,174 @@ def export_dynamic(wrap: nn.Module, example, bounds):
     return program, dynamic_export_record(program)
 
 
+def dynamic_hvp_export_record(program) -> dict:
+    """Atom and edge ranges accepted by an exported HVP program."""
+    out = {}
+    for key, index, axis in (("natoms", 0, 0), ("nedges", 5, 1)):
+        size = _input_axis(program, index, axis)
+        if isinstance(size, int):
+            raise ExportRefusal(f"{key} was specialised to {size}")
+        expr = size.node.expr
+        bound = program.range_constraints.get(expr)
+        if bound is None:
+            raise ExportRefusal(f"{key} has no range in the exported HVP program")
+        out[f"{key}_min"] = int(bound.lower)
+        out[f"{key}_max"] = int(bound.upper)
+    return {
+        "molecular_box": 0.0,
+        "molecular": False,
+        **out,
+        "pos_shape": "natoms,3",
+        "edge_index_shape": "2,nedges",
+    }
+
+
+def export_dynamic_hvp(wrap_hvp: nn.Module, example_hvp, bounds):
+    """Export one dynamic HVP program with symbolic natoms and nedges."""
+    from torch.fx.experimental.proxy_tensor import make_fx
+
+    lo_a, hi_a, lo_e, hi_e = bounds
+    atoms_d = torch.export.Dim("natoms", min=lo_a, max=hi_a)
+    edges_d = torch.export.Dim("nedges", min=lo_e, max=hi_e)
+    dyn = (
+        {0: atoms_d},  # pos
+        {0: atoms_d},  # tangent
+        {0: atoms_d},  # atomic_numbers
+        None,  # cell
+        None,  # pbc
+        {1: edges_d},  # edge_index
+        {0: edges_d},  # cell_offsets
+        None,  # charge
+        None,  # spin
+        {0: atoms_d},  # batch
+        None,  # natoms
+    )
+    traced = tuple(tensor.clone() for tensor in example_hvp)
+    graph = make_fx(
+        wrap_hvp,
+        tracing_mode="symbolic",
+        _allow_non_fake_inputs=True,
+        _allow_fake_constant=True,
+    )(*traced)
+    print("dynamic HVP make_fx nodes", len(graph.graph.nodes), flush=True)
+    program = torch.export.export(
+        graph, example_hvp, dynamic_shapes=dyn, strict=False
+    )
+    return program, dynamic_hvp_export_record(program)
+
+
+def export_static_hvp(wrap_hvp: nn.Module, example_hvp):
+    """Export a static-shape HVP program."""
+    try:
+        return torch.export.export(wrap_hvp, example_hvp, strict=False)
+    except Exception:
+        from torch.fx.experimental.proxy_tensor import make_fx
+
+        gm = make_fx(wrap_hvp, tracing_mode="real")(*example_hvp)
+        return torch.export.export(gm, example_hvp, strict=False)
+
+
+def _sample_tangent(pos: torch.Tensor) -> torch.Tensor:
+    """Deterministic unit-norm tangent tensor matching ``pos``."""
+    n = int(pos.numel())
+    vals = torch.cos(
+        torch.arange(1, n + 1, dtype=torch.float64) * 1.17 + 0.31
+    ).reshape(pos.shape)
+    vals = vals - vals.mean(dim=0, keepdim=True)
+    norm = torch.linalg.norm(vals)
+    if float(norm.item()) > 0.0:
+        vals = vals / norm
+    return vals.to(dtype=pos.dtype, device=pos.device)
+
+
+def _package_hvp_sidecar(
+    args,
+    hydra,
+    pred,
+    task_name: str,
+    device,
+    base_meta: dict,
+    trace_example,
+    check_examples,
+    *,
+    force_fn,
+    dynamic: bool,
+    bounds=None,
+) -> int:
+    """Export, package and FD-validate the companion HVP ``.pt2``."""
+    modes = ("jvp", "vjp") if args.hvp_ad_mode == "auto" else (args.hvp_ad_mode,)
+    trace_tangent = _sample_tangent(trace_example[0])
+    example_hvp = (trace_example[0], trace_tangent) + tuple(trace_example[1:10])
+    exported = None
+    record = None
+    chosen_mode = None
+    last_exc = None
+    for mode in modes:
+        try:
+            wrap_hvp = (
+                TensorUmaHvp(
+                    hydra, pred_unit=pred, task_name=task_name, ad_mode=mode
+                )
+                .to(device)
+                .eval()
+            )
+            if dynamic:
+                exported, record = export_dynamic_hvp(
+                    wrap_hvp, example_hvp, bounds
+                )
+            else:
+                exported = export_static_hvp(wrap_hvp, example_hvp)
+                record = {}
+            chosen_mode = mode
+            print(f"HVP export ok ad_mode={mode}", flush=True)
+            break
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+            print(
+                f"HVP export ad_mode={mode} failed: {type(exc).__name__}: {exc}",
+                flush=True,
+            )
+    if exported is None or chosen_mode is None:
+        print(f"FAIL: HVP export failed: {last_exc}", file=sys.stderr)
+        return 6
+
+    hvp_meta = hvp_runtime_metadata(base_meta, example_hvp, ad_mode=chosen_mode)
+    if record:
+        hvp_meta.update(record)
+    hvp_out = hvp_path_for(args.out, args.hvp_out)
+    print("AOTI HVP package", hvp_out, flush=True)
+    aoti_package(exported, hvp_out, metadata=hvp_meta)
+    pkg = load_aoti(hvp_out)
+    h_step = 1e-5 if base_meta.get("pos_dtype") == "float64" else 1e-3
+    hvp_tol = 1e-3 if base_meta.get("pos_dtype") == "float64" else 5e-2
+    for tag, ex in check_examples:
+        ex10 = tuple(ex[:10])
+        v = _sample_tangent(ex10[0])
+        hv_a = (
+            torch.as_tensor(run_aoti_hvp(pkg, (ex10[0], v) + ex10[1:]))
+            .detach()
+            .cpu()
+            .to(torch.float64)
+            .numpy()
+        )
+        hv_fd = fd_hvp_reference(force_fn, ex10, v, h=h_step)
+        err = float(np.max(np.abs(hv_a - hv_fd)))
+        scale = max(1.0, float(np.max(np.abs(hv_fd))))
+        print(
+            f"aoti-hvp-{tag}: max|dHv|={err:.3e} rel={err / scale:.3e}",
+            flush=True,
+        )
+        if err > hvp_tol * scale:
+            print(
+                f"FAIL: HVP AOTI package disagrees with FD on {tag}; removed",
+                file=sys.stderr,
+            )
+            hvp_out.unlink(missing_ok=True)
+            return 6
+    print("WROTE HVP", hvp_out.resolve())
+    return 0
+
+
 def merge_task_heads(hydra: nn.Module, data) -> None:
     """Fold each output head onto the task of ``data``.
 
@@ -1657,8 +2017,8 @@ def _dynamic_checks(args, atoms, cutoff, max_n, bounds, task_name, charge,
     return checks
 
 
-def run_dynamic(args, wrap, hydra, cutoff, max_n, dtype, device,
-                meta, checks, bounds, merge_mole) -> int:
+def run_dynamic(args, wrap, hydra, pred, task_name, cutoff, max_n, dtype,
+                device, meta, checks, bounds, merge_mole) -> int:
     """Export, package and check the dynamic single-system graph."""
     inputs = [
         (tag, a, pack_example(a, cutoff, device, dtype, max_n), e_c, f_c)
@@ -1741,6 +2101,20 @@ def run_dynamic(args, wrap, hydra, cutoff, max_n, dtype, device,
             out.unlink(missing_ok=True)
             return 4
     print("WROTE", out.resolve())
+    if getattr(args, "export_hvp", False):
+        return _package_hvp_sidecar(
+            args,
+            hydra,
+            pred,
+            task_name,
+            device,
+            meta,
+            example,
+            [(tag, x) for tag, _a, x, _e, _f in inputs],
+            force_fn=wrap,
+            dynamic=True,
+            bounds=bounds,
+        )
     return 0
 
 
@@ -1857,6 +2231,29 @@ def main() -> int:
         "--compare-only",
         action="store_true",
         help="Load an existing .pt2 and compare to ASE; do not export.",
+    )
+    p.add_argument(
+        "--export-hvp",
+        action="store_true",
+        help=(
+            "Also export a companion analytic Hessian-vector product .pt2 "
+            "(default path <stem>.hvp.pt2, or --hvp-out) that UmaPot "
+            "auto-discovers for caps().analyticHvp and rgpot_engine_hvp."
+        ),
+    )
+    p.add_argument(
+        "--hvp-out",
+        default=None,
+        help="Output path for --export-hvp (default: <out stem>.hvp.pt2)",
+    )
+    p.add_argument(
+        "--hvp-ad-mode",
+        choices=("auto", "jvp", "vjp"),
+        default="auto",
+        help=(
+            "Autodiff mode for --export-hvp: jvp (forward-over-reverse), "
+            "vjp (reverse-over-reverse), or auto (try jvp then vjp)."
+        ),
     )
     args = p.parse_args()
 
@@ -2072,8 +2469,8 @@ def main() -> int:
             e_ref, f_ref, merge_mole,
         )
         return run_dynamic(
-            args, wrap, hydra, cutoff, max_n, dtype, device, meta,
-            checks, bounds, merge_mole,
+            args, wrap, hydra, pred, task_name, cutoff, max_n, dtype, device,
+            meta, checks, bounds, merge_mole,
         )
 
     patch_export_ops()
@@ -2309,6 +2706,31 @@ def main() -> int:
     # systems (padded by the caller); the per-subsystem comparison
     # above already exercised the packaged graph at that size.
     print("WROTE", out.resolve())
+    if args.export_hvp:
+        single_example = (
+            pack_example(atoms, cutoff, device, dtype, max_n, n_systems=1)
+            if trace_systems > 1
+            else example
+        )
+        single_wrap = (
+            TensorUma(hydra, pred_unit=pred, task_name=task_name)
+            .to(device)
+            .eval()
+            if trace_systems > 1
+            else wrap
+        )
+        return _package_hvp_sidecar(
+            args,
+            hydra,
+            pred,
+            task_name,
+            device,
+            meta,
+            single_example,
+            [("input", single_example)],
+            force_fn=single_wrap,
+            dynamic=False,
+        )
     return 0
 
 

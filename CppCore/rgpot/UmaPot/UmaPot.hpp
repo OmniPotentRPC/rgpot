@@ -41,9 +41,17 @@ public:
   /// the batched graph, so a lone system is padded to two.
   void forceBatchImpl(const ForceBatch &batch) const override;
 
+  /// Exact analytic Hessian-vector product H v evaluated through a compiled
+  /// AOTInductor HVP graph (embedded `hvp` model, sibling `<stem>.hvp.pt2`, or
+  /// `UmaConfig::hvp_model_path`).
+  void hessianVectorImpl(const ForceInput &in, const double *v,
+                         double *hv_out) const override;
+
   [[nodiscard]] PotCaps caps() const noexcept override {
     return {.reentrancy = Reentrancy::SharedInstance,
-            .perImageInstances = true, .batched = true};
+            .perImageInstances = true,
+            .batched = true,
+            .analyticHvp = m_has_hvp};
   }
 
   [[nodiscard]] const UmaConfig &config() const noexcept { return m_config; }
@@ -73,10 +81,12 @@ private:
 
   UmaConfig m_config;
   uint64_t m_paramsKey{0};
+  bool m_has_hvp{false};
   std::unique_ptr<Impl> m_impl;
 
   void recomputeParamsKey();
   void ensureLoaded() const;
+  void ensureHvpLoaded() const;
   /// Throws UmaContractError when the package's embedded charge, spin,
   /// task or composition disagrees with the config or this input.
   void checkContract(const ForceInput &in) const;

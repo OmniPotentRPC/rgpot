@@ -2118,6 +2118,10 @@ explicit MetatomicPot(const MetatomicConfig &config);
 The device is chosen by =metatomic_torch::pick_device= from the model's
 supported devices and =device=.
 =TorchDeterminismPolicy::Strict= changes process-global libtorch flags.
+=caps()= advertises =analyticHvp = true=.
+=hessianVectorImpl= evaluates the exact second-derivative product =H v= with
+libtorch reverse-over-reverse autograd through a differentiable neighbour-vector
+graph, rather than finite differences.
 The build option is
 =-Dwith_metatomic=true=; the class is not linked into =librgpot= when =-Dwith_python=true=.
 
@@ -2255,7 +2259,9 @@ That figure is the test's parity pin, not a value from the paper.
   (default =omol=), =device= (default =cpu=), =charge= (default 0), =spin=
   (integer from 0 to 100, default 1), =cutoff= (default 6.0),
   =max_neighbors= (default 300), =cache_dir= (default empty; the root of the
-  persistent cache the package is unpacked into).
+  persistent cache the package is unpacked into), =hvp_model_path= (default
+  empty; optional AOTInductor =.pt2= package for analytic Hessian-vector
+  products).
 - Units :: =cutoff= in Angstrom; =charge= in elementary charges; the other
   fields have no unit.
 - Outputs :: a plain struct read by =UmaPot=.
@@ -2318,6 +2324,12 @@ explicit UmaPot(const UmaConfig &config);
 
 The build option is
 =-Dwith_metatomic=true=; the class is not linked into =librgpot= when =-Dwith_python=true=.
+When =model_path= carries an embedded =hvp= model, a sibling =<stem>.hvp.pt2=
+archive exists beside =model_path=, or =UmaConfig::hvp_model_path= is set,
+=caps()= advertises =analyticHvp = true= and =hessianVectorImpl= evaluates the
+compiled AOTInductor HVP graph.
+Otherwise =caps().analyticHvp= is false and =hessianVectorImpl= throws
+=std::logic_error=.
 
 *** =rgpot::UmaPot::config=
 

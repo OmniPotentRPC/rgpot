@@ -2,7 +2,7 @@ project(
     'rgpot',
     'cpp',
     # [[[cog import rgpot_version as v; cog.outl(f"    version: '{v.VERSION}',")]]]
-    version: '4.1.1',
+    version: '4.3.0',
     # [[[end]]]
     # array.slice(), used for registry command arguments.
     meson_version: '>=1.10',
@@ -1264,16 +1264,35 @@ highway_opt = get_option('with_highway')
 have_highway = false
 if not highway_opt.disabled()
     highway_dep = dependency('libhwy', version: '>=1.2', required: false)
+    _hwy_sys_unusable = false
+    if (
+        highway_dep.found()
+        and highway_dep.type_name() != 'internal'
+        and not cppc.has_header('hwy/highway.h', dependencies: highway_dep)
+    )
+        warning(
+            'system libhwy was found, but the C++ compiler cannot find hwy/highway.h; ignoring unusable system libhwy',
+        )
+        _hwy_sys_unusable = true
+        highway_dep = dependency('', required: false)
+    endif
     if not highway_dep.found()
         _hwy_tree = meson.project_source_root() / 'subprojects' / 'highway-1.2.0'
         _hwy_ready = fs_hwy.exists(_hwy_tree / 'hwy' / 'highway.h')
         if _hwy_ready or highway_opt.enabled()
-            highway_dep = dependency(
-                'libhwy',
-                version: '>=1.2',
-                fallback: ['highway', 'libhwy_dep'],
-                required: highway_opt,
-            )
+            if _hwy_sys_unusable
+                _hwy_sub = subproject('highway', required: highway_opt)
+                if _hwy_sub.found()
+                    highway_dep = _hwy_sub.get_variable('libhwy_dep')
+                endif
+            else
+                highway_dep = dependency(
+                    'libhwy',
+                    version: '>=1.2',
+                    fallback: ['highway', 'libhwy_dep'],
+                    required: highway_opt,
+                )
+            endif
         endif
     endif
     if highway_dep.found()
@@ -1289,16 +1308,20 @@ else
     message('highway: scalar kernels only')
 endif
 
+# The scalar and exact headers of rgsafemath, at the commit third_party/rgsafemath/PIN
+# names. EAM, Morse, Gupta and the header-only Langevin stream include them
+# directly, including in client-only test builds.
+_scalar_inc = include_directories('third_party/rgsafemath')
+_scalar_dep = declare_dependency(include_directories: _scalar_inc)
+_incdirs += [_scalar_inc]
+_deps += [_scalar_dep]
 if not get_option('with_rpc_client_only')
-    # The scalar headers of rgsafemath, at the commit third_party/rgsafemath/PIN
-    # names. EAM is also compiled by standalone tests that do not link librgpot.
-    _scalar_inc = include_directories('third_party/rgsafemath')
-    _scalar_dep = declare_dependency(include_directories: _scalar_inc)
-    _incdirs += [_scalar_inc]
     if not meson.is_subproject()
         install_headers(
             'third_party/rgsafemath/rgsafemath_scalar.hpp',
             'third_party/rgsafemath/rgsafemath_exp.h',
+            'third_party/rgsafemath/rgsafemath_log.hpp',
+            'third_party/rgsafemath/rgsafemath_exact.hpp',
         )
     endif
 endif

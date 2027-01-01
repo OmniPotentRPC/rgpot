@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- towncrier release notes start -->
 
+## [4.3.0] - 2026-12-31
+
+[4.3.0]: https://github.com/OmniPotentRPC/rgpot/tree/v4.3.0
+
+### Added
+
+- Add analytic Hessian-vector product support to `MetatomicPot` (libtorch second-order autograd with differentiable neighbor-vector construction and SO(3) rotation adjoint) and `UmaPot` (compiled AOTInductor HVP packages exported with `scripts/export_uma_aoti.py --export-hvp`, discovered via embedded `hvp` entry, sibling `<stem>.hvp.pt2`, or `UmaConfig::hvp_model_path`), exposed automatically through `rgpot_engine_hvp`, `rgpot_engine_hessian`, and `rgpot_engine_caps`.
+
+
+## [4.2.0] - 2026-12-31
+
+[4.2.0]: https://github.com/OmniPotentRPC/rgpot/tree/v4.2.0
+
+### Developer
+
+- Keep `AotiPublicationTest` writers active until a concurrent read completes.
+  Apply the same synchronization to `AotiPublicationStressTest`.
+- Run the CI orchestrator workflow on changes under `docs/**` so documentation pull requests satisfy the required `main` status checks directly.
+  Configure the documentation social preview image and explicit index description before page context evaluation.
+
+### Changed
+
+- Upgrade vendored rgsafemath headers and Rust dependencies to 0.25.0. Route C++ and Rust exponential and logarithmic potential kernels through rgsafemath and replace exact integer powers with multiplication. Disallow host f64 transcendentals in rgpot-core and rgpot-pair via clippy.
+
+
 ## [4.1.1] - 2026-12-30
 
 [4.1.1]: https://github.com/OmniPotentRPC/rgpot/tree/v4.1.1

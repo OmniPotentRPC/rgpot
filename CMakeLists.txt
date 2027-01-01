@@ -15,7 +15,7 @@ endif()
 project(
   rgpot
   # [[[cog import rgpot_version as v; cog.outl(f"  VERSION {v.VERSION}")]]]
-  VERSION 4.1.1
+  VERSION 4.3.0
   # [[[end]]]
   DESCRIPTION "Cpp core for potential energy surface functionality"
   HOMEPAGE_URL "https://github.com/OmniPotentRPC/rgpot"
@@ -1090,6 +1090,8 @@ if(RGPOT_IS_TOP_LEVEL)
     endif()
     install(FILES "${_scalar_dir}/rgsafemath_scalar.hpp"
                   "${_scalar_dir}/rgsafemath_exp.h"
+                  "${_scalar_dir}/rgsafemath_log.hpp"
+                  "${_scalar_dir}/rgsafemath_exact.hpp"
             DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
     install(FILES CppCore/rgpot/calculator_mpi_abi.h include/rgpot/plugin.h
             DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/rgpot)

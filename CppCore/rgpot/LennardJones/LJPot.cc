@@ -319,7 +319,9 @@ LJPot::LJPot(const LJConfig &c)
   if (c.tail_correction) {
     cuttOffU = computeSwitchWindowMoment(c);
   } else {
-    const double a = std::pow(psi / cuttOffR, 6.0);
+    const double sr = psi / cuttOffR;
+    const double sr2 = sr * sr;
+    const double a = sr2 * sr2 * sr2;
     cuttOffU = 4.0 * u0 * a * (a - 1.0);
   }
   Fnv1a fp;

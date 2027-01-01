@@ -57,6 +57,11 @@ struct UmaConfig {
   /// then `$XDG_CACHE_HOME/rgpot`, then `.rgpot-cache` in the working
   /// directory. Nothing is written to the system temporary directory.
   std::string cache_dir;
+  /// Optional AOTInductor `.pt2` carrying the analytic Hessian-vector product
+  /// graph exported by `scripts/export_uma_aoti.py --export-hvp`. When empty,
+  /// `UmaPot` auto-discovers an embedded `hvp` model inside `model_path` or a
+  /// sibling `<stem>.hvp.pt2` next to `model_path`.
+  std::string hvp_model_path;
 };
 
 } // namespace rgpot

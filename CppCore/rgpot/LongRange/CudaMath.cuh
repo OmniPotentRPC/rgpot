@@ -10,6 +10,9 @@
 #endif
 
 #include <cmath>
+#ifndef __CUDA_ARCH__
+#include <rgsafemath_exp.h>
+#endif
 
 namespace rgpot::lr::cuda {
 
@@ -25,7 +28,7 @@ RGPOT_HD inline double hd_exp(double x) {
 #ifdef __CUDA_ARCH__
   return exp(x);
 #else
-  return std::exp(x);
+  return rgsafemath_exp_scalar(x);
 #endif
 }
 

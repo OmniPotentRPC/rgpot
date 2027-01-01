@@ -2058,6 +2058,48 @@ if get_option('with_tests')
             'UMA_BATCH_MOLECULAR_PT2',
             _uma_batch_molecular.full_path(),
         )
+        _uma_pair_hvp = custom_target(
+            'uma-pair-hvp',
+            output: ['pair-hvp.pt2', 'pair-hvp.hvp.pt2'],
+            command: [
+                _uma_py,
+                _uma_export,
+                '--kind',
+                'pair-hvp',
+                '--dtype',
+                'float64',
+                '--out',
+                '@OUTPUT0@',
+                '--hvp-out',
+                '@OUTPUT1@',
+            ],
+            build_by_default: false,
+        )
+        _uma_pair_hvp_embedded = custom_target(
+            'uma-pair-hvp-embedded',
+            output: 'pair-hvp-embedded.pt2',
+            command: [
+                _uma_py,
+                _uma_export,
+                '--kind',
+                'pair-hvp-embedded',
+                '--dtype',
+                'float64',
+                '--out',
+                '@OUTPUT@',
+            ],
+            build_by_default: false,
+        )
+        _uma_fix_pkgs += [_uma_pair_hvp, _uma_pair_hvp_embedded]
+        _uma_fix_env.set('UMA_PAIR_HVP_PT2', _uma_pair_hvp[0].full_path())
+        _uma_fix_env.set(
+            'UMA_PAIR_HVP_SIDECAR_PT2',
+            _uma_pair_hvp[1].full_path(),
+        )
+        _uma_fix_env.set(
+            'UMA_PAIR_HVP_EMBEDDED_PT2',
+            _uma_pair_hvp_embedded.full_path(),
+        )
         test(
             'UmaGraphSizeTest',
             executable(
@@ -2085,11 +2127,25 @@ if get_option('with_tests')
         if _rpc_stack
             uma_engine_env.set('RGPOT_CACHE_DIR', _uma_cache_dir)
             uma_engine_env.set('UMA_FLOAT64_PT2', _uma_float64.full_path())
+            uma_engine_env.set('UMA_PAIR_HVP_PT2', _uma_pair_hvp[0].full_path())
+            uma_engine_env.set(
+                'UMA_PAIR_HVP_SIDECAR_PT2',
+                _uma_pair_hvp[1].full_path(),
+            )
+            uma_engine_env.set(
+                'UMA_PAIR_HVP_EMBEDDED_PT2',
+                _uma_pair_hvp_embedded.full_path(),
+            )
             test(
                 'UmaEngineTest',
                 uma_engine_test,
                 env: uma_engine_env,
-                depends: [uma_engine, _uma_float64],
+                depends: [
+                    uma_engine,
+                    _uma_float64,
+                    _uma_pair_hvp,
+                    _uma_pair_hvp_embedded,
+                ],
                 workdir: meson.source_root(),
             )
             _uma_harness_env = environment()

@@ -24,6 +24,8 @@
 #include <vector>
 // clang-format on
 
+#include <rgsafemath_exp.h>
+
 #include "rgpot/Born/BornPot.hpp"
 #include "rgpot/nlist/ClosedInput.hpp"
 #include "rgpot/nlist/Coincident.hpp"
@@ -57,7 +59,7 @@ Deriv unshifted(double A, double rhoinv, double sigma, double C, double D,
                 double r) {
   Deriv out;
   if (A != 0.0) {
-    const double rexp = std::exp((sigma - r) * rhoinv);
+    const double rexp = rgsafemath_exp_scalar((sigma - r) * rhoinv);
     const double aexp = A * rexp;
     out.energy += aexp;
     out.dEdr -= aexp * rhoinv;
