@@ -3,6 +3,7 @@
 
 #include "rgpot/QMCPot/QMCPot.hpp"
 
+#include "rgpot/FileRecord.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/abi/CapnpParamsHelper.hpp"
 #include "rgpot/abi/Compat.hpp"
@@ -105,6 +106,9 @@ forceInputWords(const ForceInput &in, const std::optional<std::int64_t> &key) {
 struct QMCPot::Impl {
   abi::ProfileLoader profile;
   void *session = nullptr;
+  FileRecord library;
+  FileRecord system_template;
+  FileRecord section_template;
   mutable std::mutex mutex;
   mutable double last_uncertainty_ev = 0.0;
   mutable std::uint64_t last_samples = 0;
@@ -134,6 +138,11 @@ QMCPot::QMCPot(const QMCConfig &config)
   } catch (const std::exception &error) {
     throw QMCError(std::string("QMCPot: ") + error.what());
   }
+  m_impl->library = abi::engine_file(
+      m_impl->profile.loaded_path(),
+      reinterpret_cast<const void *>(m_impl->profile.session_create_from_config));
+  m_impl->system_template = fileRecord(config.system_template_path);
+  m_impl->section_template = fileRecord(config.section_template_path);
   const auto words = configWords(config);
   const abi::BytesView view = abi::words_view(words);
   m_impl->session =
@@ -173,7 +182,11 @@ std::uint64_t QMCPot::lastSamples() const noexcept {
 uint64_t QMCPot::paramsKey() const noexcept {
   Fnv1a fp;
   fp.u64(kKernelVersion);
-  fp.str(libraryPath());
+  if (m_impl != nullptr) {
+    m_impl->library.addTo(fp);
+    m_impl->system_template.addTo(fp);
+    m_impl->section_template.addTo(fp);
+  }
   fp.u64(m_config.command.size());
   for (const std::string &argument : m_config.command) {
     fp.str(argument);

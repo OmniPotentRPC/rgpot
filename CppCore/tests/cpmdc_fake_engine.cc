@@ -22,6 +22,11 @@
 #include <unordered_map>
 #include <vector>
 
+// A second engine with another energy is this file with another value.
+#ifndef FAKE_ENERGY_H
+#define FAKE_ENERGY_H 0.75
+#endif
+
 struct CPMDCSession {
   // Use bytes, not vector<capnp::word>: word is not default-constructible on
   // Apple libc++ (resize/assign fail in CI Xcode 16).
@@ -74,7 +79,8 @@ std::vector<unsigned char> make_result(size_t force_count, double cell_zz,
                                        long long orbital_generation = 0) {
   ::capnp::MallocMessageBuilder msg;
   auto result = msg.initRoot<::PotentialResult>();
-  const double hartree = cpmd_stress_oracle::sessionHartree(cell_zz);
+  const double hartree =
+      cpmd_stress_oracle::sessionHartree(cell_zz, FAKE_ENERGY_H);
   result.setEnergy(hartree * rgpot::units::HARTREE_TO_EV);
   auto forces = result.initForces(static_cast<unsigned int>(force_count));
   for (unsigned int i = 0; i < forces.size(); ++i)
@@ -318,7 +324,7 @@ CPMDCResult cpmdc_session_calculate_forces(CPMDCSession *session,
     for (size_t i = 0; i < force_count; ++i)
       forces_h_bohr[i] = 0.011 + 0.001 * static_cast<double>(i);
     auto result = ok_result("session forces ok");
-    result.energy_h = 0.75 + 0.001 * cell_zz;
+    result.energy_h = FAKE_ENERGY_H + 0.001 * cell_zz;
     return result;
   } catch (const kj::Exception &ex) {
     return fail_result(ex.getDescription().cStr());

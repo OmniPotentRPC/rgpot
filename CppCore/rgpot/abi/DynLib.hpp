@@ -72,6 +72,17 @@ public:
 #endif
   }
 
+  /// True when this process has the library at @p path mapped.
+  static bool is_loaded(const std::string &path) {
+#if defined(_WIN32) || defined(_WIN64)
+    return GetModuleHandleW(wide_acp(path).c_str()) != nullptr;
+#else
+    void *mapped = dlopen(path.c_str(), RTLD_LAZY | RTLD_NOLOAD);
+    close_handle(mapped);
+    return mapped != nullptr;
+#endif
+  }
+
   static std::string last_error() {
 #if defined(_WIN32) || defined(_WIN64)
     return {};

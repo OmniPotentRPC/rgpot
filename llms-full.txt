@@ -3598,6 +3598,22 @@ A static librgpot has meson write its dependencies into `Cflags` and `Libs`:
 `Libs` names the runtime library rather than `-fopenmp`, and `Cflags` keeps the
 OpenMP compile flag.
 
+#### An installed rgpot in a C program
+
+`pkg-config` gives a C program all that it needs, also for the C ABI of the Rust
+core (`-Dwith_rust_core=true`):
+
+```bash
+cc program.c $(pkg-config --cflags --libs rgpot) -o program
+```
+
+That build installs `rgpot.h`, `rgpot/c_api.hpp` and the C++ handles.
+The DLPack header they include goes to `rgpot/vendor`, which `Cflags` names, so
+it replaces no DLPack package in the same prefix.
+A shared librgpot has the C ABI in it.
+A static build installs `librgpot_core.a` beside `librgpot.a`, and `Libs` names
+it, followed by the C++ runtime that both need.
+
 #### RPC schema only (client mode)
 
 Use this when your project only needs to /call/ a remote potential server, or
@@ -3699,6 +3715,10 @@ flag.
 A static `rgpot` links them with the OpenMP runtime library that `FindOpenMP`
 found, not with `-fopenmp`, and the installed `rgpotConfig.cmake` finds OpenMP
 for that.
+A project in C alone can link it too: `rgpotConfig.cmake` of a static `rgpot`
+enables C++, whose linker the archive needs.
+The CMake package does not have the C ABI of the Rust core.
+Install rgpot with Meson for that.
 
 `rgpot::rgpot` exists only when `RGPOT_RPC_CLIENT_ONLY` is `OFF`.
 A client-only build defines the `ptlrpc` and `rgpot_client_bridge` targets
@@ -17007,7 +17027,7 @@ No other name of the archive is exported: not the Rust standard library, and not
 the C ABI of `eindir-core`, which a Rust consumer links through its own
 dependency.
 A static `librgpot` leaves the archive to the consumer, which links it from
-`rgpot_dep`.
+`rgpot_dep`, or from `rgpot.pc` once rgpot is installed.
 The Meson test `abi_core_symbols` checks the archive itself, and
 `rgpot_so_exports` checks the exported set of the shared library: the baseline
 names, the count, and no Rust-mangled, `eindir_*`, `lc_*`, `minimage_*` or
@@ -17995,7 +18015,11 @@ The loader tries, in order:
 
 A program that links the static library holds the loader itself, as `potserv`
 does.
-It sits in another directory, and the last entry is the one that serves it.
+For it the third entry is the directory of the program, also when a shell found
+the program on `PATH`.
+On macOS that is the directory of the program itself when it was started through
+a symbolic link.
+When the library is not there, the last entry serves it.
 
 A candidate is used when it loads, its `lc_abi_stamp` serves the header rgpot
 was compiled against (the same major and layout revision; the minor is reported
@@ -22928,7 +22952,8 @@ int loadCalculatorMpi(const char *path = nullptr);
 - Inputs :: `path`, the library file to open, or `nullptr` (or an empty string)
   to try in order: the `RGPOT_MPI_LIBRARY` environment variable,
   `librgpot_mpi.so.3` (`librgpot_mpi.3.dylib` on macOS) in the directory of
-  `librgpot`, then that name through the dynamic linker's search path.
+  `librgpot` or of a program that links it statically, then that name through
+  the dynamic linker's search path.
 - Units :: none.
 - Outputs :: 1 when the MPI side is available, also when it was loaded already;
   else 0.
@@ -26193,6 +26218,24 @@ with missing symbols ends the search.
 `LammpsPot`, `GromacsPot` and `OpenMMPot` skip a library that lacks the symbols
 and try the next name.
 
+The result-cache key of a class that loads an engine names the engine file: its
+path with links resolved, its size and its modification time.
+A model file is named in the same way.
+Another file at the same path gets another key, so a stored cache does not
+return the energies of the old file.
+A copy that keeps both the size and the modification time is not told apart.
+
+A name that is a link opens the file that the link names at that moment.
+When the link is re-pointed later, a new object does not answer with the first
+engine: while that engine is still loaded, `CP2KPot`, `CPMDPot`, `GPRPot`,
+`MOPACPot`, `NWChemPot`, `ORCACPot`, `EnginePot`, `XTBDlopen` and
+`MetatomicDlopen` refuse the link and say to restart the process.
+NWChem, Metatomic, gpridge and the `EnginePot` engines stay loaded until the
+process ends.
+`LammpsPot`, `GromacsPot` and `OpenMMPot` refuse it as
+[External engine ABI](https://rgpot.rgoswami.me/reference/external_abi.html) describes, and `QMCPot` and
+`rgpot_lammpc_potential` open the new file.
+
 | Class        | Library                 | Search order                                                                                  |
 |--------------|-------------------------|-----------------------------------------------------------------------------------------------|
 | `CP2KPot`    | `libcp2kc_rgpot`        | `enginePath`, `CP2KC_LIBRARY`, `RGPOT_CP2K_ENGINE`, `libcp2kc_rgpot.so`, `./libcp2kc_rgpot.so` |
@@ -26489,8 +26532,8 @@ a nonzero status leaves the engine unloaded.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of the charge, spin, model, tolerance and the
-  requested engine path.
+- Outputs :: a 64-bit FNV-1a hash of the charge, spin, model, tolerance, the
+  requested engine path and the engine file that loaded, with links resolved.
   `max_time` is left out, because it does not change the energy.
   Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
@@ -26607,7 +26650,8 @@ void getParams(::NWChemParams::Builder out) const;
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the stored `NWChemParams` message, which
-  holds every field and the engine path.
+  holds every field and the engine path, and of the engine file that loaded,
+  with links resolved.
   `setParams` changes it.
   Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
@@ -27117,13 +27161,14 @@ void selectOrbitals(std::optional<std::int64_t> key);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of the library path, `command`, the two
-  template paths, `method`, `walkers`,
+- Outputs :: a 64-bit FNV-1a hash of the library file, `command`, the two
+  template files, `method`, `walkers`,
   `time_step`, `target_energy_uncertainty`, `max_blocks`,
   `equilibration_blocks`, `energy_unit`, `orbital_file_template`,
   `blocks_per_section`, `steps_per_block` and a kernel version.
   `work_dir` is left out, because it does not change the energy.
-  The templates enter by path: the engine reads them, not the frontend.
+  The templates enter by path, size and modification time: the engine reads
+  them, not the frontend.
 - Errors :: none.
 
 #### `rgpot::QMCError`
@@ -27262,7 +27307,8 @@ ORCACPot(const void *config_words, std::size_t n_words, ORCACConfig summary);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: the candidate `liborcac` was opened from; empty when none opened.
+- Outputs :: the `liborcac` file that was opened, with links resolved; empty
+  when none opened.
 - Errors :: none.
 
 #### `rgpot::ORCACPot::engineVersion`
@@ -27295,7 +27341,7 @@ ORCACPot(const void *config_words, std::size_t n_words, ORCACConfig summary);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a hash of the release the frontend speaks, the library path and the
+- Outputs :: a hash of the release the frontend speaks, the library file and the
   message that was sent.
 - Errors :: none.
 
@@ -28224,9 +28270,10 @@ void setChargeSpin(int charge, int spin);
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of every setting the model sees.
-  These are the model path, device, length unit, extensions directory,
-  uncertainty threshold, dtype override, rotation averaging, determinism policy,
-  task name, extras flag, charge and spin, together with a kernel version.
+  These are the model path, the model file, device, length unit, extensions
+  directory, uncertainty threshold, dtype override, rotation averaging,
+  determinism policy, task name, extras flag, charge and spin, together with a
+  kernel version.
   Instances that differ in these values get different result-cache keys, and
   `setChargeSpin` changes the key.
   The consistency check and the engine path are not part of the hash.
@@ -28338,7 +28385,8 @@ That figure is the test's parity pin, not a value from the paper.
   `std::invalid_argument` (via `rgpot::validate_uma_spin_for_task`) when `spin`
   is outside `[0, 100]`.
   The first force throws `std::runtime_error` when the cache root cannot be
-  created or the package cannot be unpacked into it.
+  created, when the package cannot be unpacked into it, or when the package was
+  replaced after the potential was created.
   An empty
   `cache_dir` means `$RGPOT_CACHE_DIR`, then `$XDG_CACHE_HOME/rgpot`, then `.rgpot-cache` in the working directory; the UMA unpack cache in [[file:engine_abi.org][Engine
   C ABI]] gives the layout.
@@ -28738,7 +28786,8 @@ GPRPot(GPRConfig config, const GPRTrainingSet &training);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: the candidate `libgpridge` was opened from; empty without a model.
+- Outputs :: the `libgpridge` file that was opened, with links resolved; empty
+  without a model.
 - Errors :: none.
 
 #### `rgpot::GPRPot::libraryVersion`
@@ -29084,7 +29133,8 @@ The three classes are built in every configuration except
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of `u0`, `cutoff`, `psi` and `engine_path`.
+- Outputs :: a 64-bit FNV-1a hash of `u0`, `cutoff`, `psi` and the engine file
+  that loaded, with links resolved.
   Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
 
@@ -29137,7 +29187,8 @@ int main() {
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of `u0`, `cutoff`, `psi` and `engine_path`.
+- Outputs :: a 64-bit FNV-1a hash of `u0`, `cutoff`, `psi` and the engine file
+  that loaded, with links resolved.
   Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
 
@@ -29297,12 +29348,15 @@ and `RGPOT_ENGINE_PATH`.
 ```cpp
 EnginePot(const std::vector<std::string> &candidates, const void *config,
           std::size_t config_len, std::string label);
+EnginePot(const std::vector<std::string> &candidates, const void *config,
+          std::size_t config_len, std::string label,
+          const std::string &model_file);
 ```
 
 - Inputs :: `candidates`, library paths tried in order; `config` and
-  `config_len`, the configuration message handed to `rgpot_engine_create` (for
-  the in-tree engines a word-aligned Cap'n Proto flat array whose root is the
-  backend's params struct); `label`, the name used in messages.
+  `config_len`, the configuration message handed to `rgpot_engine_create` (for the in-tree engines a word-aligned Cap'n Proto flat array whose root is the backend's params struct); `label`, the name used in messages; `model_file`,
+  the model file that `config` names, which `paramsKey` tells from another file
+  at the same path.
 - Units :: positions in Angstrom, energy in eV and forces in eV/Angstrom, the
   units of `rgpot_engine_force`.
 - Outputs :: one engine instance, destroyed with the potential, from the first
@@ -29336,7 +29390,7 @@ A host that wants the model drives the engine through the C ABI.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: the candidate the library was opened from.
+- Outputs :: the library file that was opened, with links resolved.
 - Errors :: none.
 
 #### `rgpot::EnginePot::label`
@@ -29358,8 +29412,8 @@ A host that wants the model drives the engine through the C ABI.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a hash of the library path and the configuration bytes, so cached
-  results never cross engines or configurations.
+- Outputs :: a hash of the library file, the model file and the configuration
+  bytes, so cached results never cross engines, models or configurations.
 - Errors :: none.
 
 ### Members common to several classes
@@ -29375,8 +29429,8 @@ A member whose description differs between classes has one entry per class.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of the serialized `CP2KParams` bytes and
-  `kKernelVersion`.
+- Outputs :: a 64-bit FNV-1a hash of the serialized `CP2KParams` bytes,
+  `kKernelVersion` and the engine file that loaded, with links resolved.
   Instances that differ in these values get different result-cache keys.
 - Errors :: none.
 
@@ -29388,8 +29442,8 @@ A member whose description differs between classes has one entry per class.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of the serialized `CPMDParams` bytes and
-  `kKernelVersion`.
+- Outputs :: a 64-bit FNV-1a hash of the serialized `CPMDParams` bytes,
+  `kKernelVersion` and the engine file that loaded, with links resolved.
   Instances that differ in these values get different result-cache keys.
 - Errors :: none.
 
@@ -29414,8 +29468,8 @@ A member whose description differs between classes has one entry per class.
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the constructor mode, a kernel-version salt
-  and the canonical path of the backend file that loaded.
-  The path is the one resolved after the environment hints are applied, not the
+  and the backend file that loaded.
+  The file is the one resolved after the environment hints are applied, not the
   path that was requested.
   The plugin constructor adds `u0`, `cutoff` and `psi`.
   The lammpc constructor adds the version and ABI revision the backend reports
@@ -29455,7 +29509,8 @@ A member whose description differs between classes has one entry per class.
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of `xc`, `basis`, `charge`, `multiplicity`,
-  `engine_path` and `nwchem_root`.
+  `engine_path`, `nwchem_root` and the NWChem engine file that loaded, with
+  links resolved.
   Instances that differ in these values get different result-cache keys.
 - Errors :: none.
 
@@ -29467,8 +29522,9 @@ A member whose description differs between classes has one entry per class.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of `model_path`, `task_name`, `device`,
-  `charge` and `spin`.
+- Outputs :: a 64-bit FNV-1a hash of
+  `model_path`, the model file as it was when the potential was created, `task_name`,
+  `device`, `charge`, `spin`, `cutoff` and `max_neighbors`.
   Instances that differ in these values get different result-cache keys.
 - Errors :: none.
 
@@ -29916,6 +29972,18 @@ entry says otherwise.
   `PotentialBase::paramsKey()` with it, so cached results never cross parameter
   sets; a struct is never hashed by its bytes because of padding.
 - Errors :: none.
+
+#### `rgpot::FileRecord`
+
+- Inputs :: `rgpot::fileRecord(path)` records the file that `path` names now.
+- Units :: `size` in bytes; `modified` in ticks of the file system's clock.
+- Outputs :: `path`, with links resolved, or as given when it names no file;
+  `size`; `modified`.
+  `addTo` feeds the three into a `rgpot::Fnv1a`, so a result-cache key tells a
+  file from another one that is put at its path later.
+  The content is not read: a copy that keeps the size and the modification time
+  gives the same record.
+- Errors :: none; a file that cannot be read has a size and a time of 0.
 
 #### `rgpot::cache::EvalCounts`
 
@@ -31147,14 +31215,17 @@ is not finite is left to the kernel.
 - Inputs :: none; a struct filled by `open_first_accepted`.
 - Units :: none.
 - Outputs :: `opened` is true when a candidate was accepted, and `path` is that
-  library.
-  `refused` is true when a library opened and was refused, and `error` is then
-  the last refusal, including when a later candidate does not open.
+  library, with links resolved.
+  `refused` is true when a library opened and was refused, or when a link names
+  another engine than the one it loaded.
+  `error` is then the last refusal, including when a later candidate does not
+  open.
   When nothing opened and nothing was refused, `error` is the last failure to
   open.
 - Errors :: none.
   The search does not throw.
   A refused library is closed and the next candidate is tried.
+  A re-pointed link ends the search.
 
 #### `rgpot::abi::ProfileLoader`
 
@@ -31255,6 +31326,15 @@ is not finite is left to the kernel.
 - Outputs :: selects the shared-library soname convention used by
   `versioned_library_name` and `engine_candidates`.
 - Errors :: none.
+
+#### `rgpot::abi::RetargetedEngine`
+
+- Inputs :: none; an exception that `open_engine_file` throws.
+- Units :: none.
+- Outputs :: a message with the link, the engine it names now and the engine
+  that is still loaded.
+- Errors :: none.
+  A new process opens the new engine.
 
 #### `rgpot::abi::PinnedEngine`
 
@@ -31992,6 +32072,7 @@ eval "$(potctl ci darwin-env [--force] [--conda-prefix DIR] [--sdkroot DIR])"
   while keeping the conda search paths on macOS under pixi, and a no-op on
   Linux.
   Meson then takes `$POTCTL_MESON_EXTRA`.
+  It also gives each program the run path of the conda `lib` directory.
   The build commands below apply the same plan themselves.
 - Errors :: none beyond a failure to read the environment.
 
@@ -32252,7 +32333,7 @@ A `feature` option takes `enabled`, `disabled` or `auto`.
 | `with_cache` | boolean | `false` | Link RocksDB and xxhash and build `PotentialCache`. |
 | `pure_lib` | boolean | `true` | When false, link fmt and define `NOT_PURE_LIB`. |
 | `use_openmp` | boolean | `true` | Compile the OpenMP regions of the cell walk and the potentials. Off builds every target serially, with no OpenMP flag or runtime on `librgpot` or its consumers. |
-| `with_rust_core` | boolean | `false` | Build `rgpot-core` with cargo and link `librgpot_core.a`. The cargo features `rpc`, `mdi` and `cache` follow `with_rpc`, `with_mdi` and `with_cache`. The C header is the checked-in `rgpot-core/include/rgpot.h`; cbindgen does not run. |
+| `with_rust_core` | boolean | `false` | Build `rgpot-core` with cargo and link `librgpot_core.a`. The install then has `rgpot.h` and, unless a shared `librgpot` carries the C ABI, `librgpot_core.a`. The cargo features `rpc`, `mdi` and `cache` follow `with_rpc`, `with_mdi` and `with_cache`. The C header is the checked-in `rgpot-core/include/rgpot.h`; cbindgen does not run. |
 | `neighbour_libs` | feature | `auto` | Install the `linkcell` and `minimage` libraries that `librgpot` loads at run time beside it. Each is the file `RGPOT_LINKCELL_LIBRARY` or `RGPOT_MINIMAGE_LIBRARY` names, or is built with cargo at the commit in `third_party/<name>/PIN`. `auto` warns when neither works; `enabled` makes that an error. `disabled` installs neither, for a package that takes the two libraries from elsewhere. |
 | `team_min_atoms` | integer | `8192` | Minimum atom count for opening an OpenMP team in a call without a threshold of its own, such as a neighbour-list build or `EMTPot`. Each classical potential keeps its own counts as `kTeamFrom`. |
 | `with_cp2k` | feature | `disabled` | CP2KPot, the potserv CP2K backend and libcp2kc_rgpot.so against libcp2k (pkg-config libcp2k); needs with_rpc |
@@ -33580,6 +33661,8 @@ It includes `dlpack/dlpack.h` and uses `eindir_objective_t` and
 `eindir_abi_stamp_t` without declaring them.
 A C caller includes
 `rgpot/eindir_abi.hpp` first, which declares both; a C++ caller includes `rgpot/c_api.hpp`.
+How a program links an installed rgpot is in
+[Embedding as a Subproject](https://rgpot.rgoswami.me/howto/embedding.html).
 The RPC names are declared only when `RGPOT_HAS_RPC` is defined before the
 header.
 The neighbour-list, minimum-image and plugin symbols of `librgpot` have their
@@ -36119,8 +36202,9 @@ these functions, link it into a static program on MinGW, where the C++20 members
 of `std::string` would otherwise be defined twice.
 The loader tries, in order, the path given to
 `rgpot::nlist::setMinimageLibrary`, the path in `RGPOT_MINIMAGE_LIBRARY`,
-`libminimage` in the directory that holds `librgpot`, and `libminimage` in the
-library directory of the prefix rgpot was built for.
+`libminimage` in the directory that holds `librgpot` or a program that links it
+statically, and `libminimage` in the library directory of the prefix rgpot was
+built for.
 The first candidate that loads, serves the ABI of those headers (the same major
 and layout revision), and has lattices, open axes, the wrap and the nearest
 image serves the rest of the process.
@@ -43681,9 +43765,12 @@ rgpot_external_potential *rgpot_lammps_potential(const char *engine_path,
   `rgpot_engine_create` returns null (its message, or "rgpot_engine_create
   failed").
   Returns null and writes `err`, without trying the next candidate, when the
-  opened file cannot be identified through `dladdr` and `realpath`, or when its
-  canonical path was loaded before and now names another inode ("was replaced
-  after it was loaded").
+  opened file cannot be identified, when its canonical path was loaded before
+  and now names another file ("was replaced after it was loaded"), or when
+  `engine_path` is a link that loaded another engine before ("was replaced or
+  retargeted").
+  The first engine stays loaded, so the new one needs another path or a new
+  process.
 
 #### `rgpot_lammpc_potential`
 
@@ -46181,6 +46268,66 @@ source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
+## Unreleased
+
+The installed CMake package works for a project in C alone with a static `rgpot`, which stopped at a missing OpenMP target. A program links a shared `rgpot` whose Highway was built with it; the package did not say where that library is, and the linker reported undefined `hwy` symbols.
+
+`rgpot-core` builds on eindir-core 0.11 or 0.12 and dlpk 0.4.1, where it took eindir-core 0.8.1 and dlpk 0.1.5.
+Rust code that passes `dlpk` or eindir types to rgpot needs the same versions.
+The C header and the layout of `eindir_objective_t` do not change.
+RPC peers and engine libraries built with an older rgpot are not affected.
+
+A NWChem, CPMD, MOPAC, CP2K, ORCA, xTB, Metatomic or gpridge library, or an engine plugin, whose link was re-pointed while the first engine is loaded now gives an error that says to restart the process.
+It kept answering with the first engine without a message, on every system.
+`libraryPath()` of `ORCACPot`, `GPRPot` and `EnginePot` returns the file behind a link.
+
+The result-cache key of `GromacsPot`, `OpenMMPot`, `LammpsPot`, `CPMDPot`, `NWChemPot`, `SkalaPot`, `CP2KPot`, `MOPACPot`, `ORCACPot`, `QMCPot` and `EnginePot` names the engine library file that loaded, by its path with links resolved, its size and its modification time.
+It named only a path, so a stored cache returned the first engine's energies after a link to the engine was re-pointed, after another engine was put at the same path, or after an environment variable or the library search path named another engine.
+The keys of `UmaPot`, `MetatomicPot` and of the `uma` and `metatomic` engines name the model file in the same way, and that of `QMCPot` its two template files.
+They held only the path, so a new model at the same path gave the old model's energies.
+The key of `UmaPot` also holds `cutoff` and `max_neighbors`, which decide the energy when the package names none.
+Entries stored under the old keys are not used any more, and these energies are computed again.
+`UmaPot` throws when its model file, or the package with its Hessian products, was replaced between its construction and its first use.
+
+On Windows, a LAMMPS, GROMACS or OpenMM engine library whose link was re-pointed, or whose file was replaced, while the first engine is loaded now gives an error that says how to load the new one, as on Linux and macOS.
+It kept answering with the first engine without a message.
+
+A program links an installed static `librgpot` that was built with the Rust core (`-Dwith_rust_core=true`). `rgpot.pc` named `librgpot_core.a` in the build tree, so linking failed once that was gone, and it named the C++ runtime before the archive, so a C program could end with undefined C++ symbols. The archive is now installed and `rgpot.pc` names it first. `rgpot.h`, `rgpot/c_api.hpp` and the C++ handles are installed too.
+
+A leak checker no longer reports the engines that `rgpot_engine_eval` keeps for the process, nor the engine of a GROMACS run that exits without destroying its force environment.
+
+The Linux jobs of CI run when GitHub has no Mac.
+They waited for a job that built `potctl` on Linux and on macOS, and were skipped when its macOS half got no machine.
+The macOS jobs now build `potctl` themselves.
+
+On macOS, `potctl` gives every Meson program the run path of the pixi libraries.
+`MinImageIsaVariants` and `nlist_rust` no longer fail on a Mac with System Integrity Protection, which drops `DYLD_*` when a test starts through `/bin/sh`.
+
+Cambridge Morse returns the same bits in 48 percent less time from C and 32 percent less from Rust than in 4.3.1 on a CPU with AVX2.
+That is the sum over all pairs of a cluster in `librgpot` and `rgpot-pair`.
+On one x86-64 machine, the energy and the forces of 80 atoms take 24 µs from C in place of 47 µs, and 25 µs from Rust in place of 37 µs.
+On a CPU without FMA, C takes about a seventh of the time of 4.3.1 with glibc.
+A CPU with FMA but without AVX2, such as some older AMD processors, needs 12 percent more time from C: 65 µs in place of 58 µs.
+
+`rgpot::lr::CoulombPot` with `CoulombMethod::SPME` and `stress = false` has
+no data race on its timing record any more.
+On eight OpenMP threads, for example, every thread of the mesh wrote the
+phase times and the stress flag, and only the first one does now.
+Energies and forces were not affected and keep their bits.
+
+A Linux program that links rgpot statically finds `liblinkcell`, `libminimage` and `librgpot_mpi` in its own directory when a shell starts it by name from `PATH`.
+Before, it looked there only when it was started with a path, so its first neighbour search raised an error that named no library beside the program.
+The same holds for a program that was started with a relative path and changed its directory before the first search.
+macOS did this already.
+Through a symbolic link, macOS looks beside the program and not beside the link.
+
+The Meson test `RpcClientBatchTest` runs on macOS.
+It looked for `potserv` through `/proc/self/exe`, which only Linux has.
+The tests of ORCA and of the dxtb engine no longer need `/proc` either.
+
+The `rgpot-tsan` CI job builds rgpot with OpenMP and loads Archer, so ThreadSanitizer sees the parallel regions.
+It also runs six C++ test programs whose systems are large enough to put those regions on several threads.
+
 ---
 
 # Citing rgpot
@@ -46645,6 +46792,11 @@ Under ThreadSanitizer, neither an uninstrumented `libgomp` nor a stock `libomp`
 annotates OpenMP barriers, so both report false races across sequential regions;
 an Archer-enabled `libomp` built with ThreadSanitizer support is needed instead
 of adding suppressions.
+The `rgpot-tsan` job installs that runtime from LLVM's `libomp` package and runs
+`tests/python` on four OpenMP threads.
+Before that, `.github/scripts/rgpot_tsan_native_tests.sh` runs six C++ test
+programs, which put every OpenMP region that can take a team on several threads.
+The job fails when `librgpot` has no OpenMP runtime or Archer does not load.
 Under AddressSanitizer and LeakSanitizer, `libomp` retains a known 128-byte
 process-lifetime allocation in `___kmp_allocate_align`.
 The OpenMP test binaries compile the suppression from
@@ -46832,8 +46984,9 @@ Requires [cocogitto](https://docs.cocogitto.io) *7+* locally and in CI
 normal Rust toolchain so `potctl` (`potctl/` workspace crate;
 `cargo run -p potctl -- …`) can run lockstep commands.
 In `release.yml` and `release-prepare.yml`, the `setup-ci-tools` action builds a
-portable `potctl` (an `x86_64-unknown-linux-musl` binary on Linux, a universal
-binary on macOS).
+portable `potctl` (an `x86_64-unknown-linux-musl` binary).
+A macOS job of `CI (orchestrator)` builds its own `potctl`, so no Linux job
+waits for a Mac.
 Do *not* hand-edit a `## [X.Y.Z]` section above the towncrier marker; fragments
 under `docs/newsfragments/` are the only input for the next release notes block.
 

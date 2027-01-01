@@ -116,3 +116,12 @@ def test_the_macos_wheels_get_the_inputs_of_the_linux_wheels():
         return [line for line in lines if re.match(r"      (?!os:)[a-z]", line)]
 
     assert inputs("py-wheels-macos") == inputs("py-wheels")
+
+
+def test_no_linux_job_waits_for_a_mac():
+    jobs = _jobs("ci-orchestrator.yml")
+    on_linux = [name for name in jobs if re.search(r"\bubuntu-", jobs[name])]
+    assert {"build_and_test", "rust_tests", "potentials_plugins"} <= set(on_linux)
+    for name in on_linux:
+        waits_for = _all_needs(jobs, name)
+        assert not [other for other in waits_for if "macos" in jobs[other]], name

@@ -256,6 +256,7 @@ eval "$(potctl ci darwin-env [--force] [--conda-prefix DIR] [--sdkroot DIR])"
   while keeping the conda search paths on macOS under pixi, and a no-op on
   Linux.
   Meson then takes =$POTCTL_MESON_EXTRA=.
+  It also gives each program the run path of the conda =lib= directory.
   The build commands below apply the same plan themselves.
 - Errors :: none beyond a failure to read the environment.
 

@@ -9,7 +9,9 @@
 
 #include <string>
 
-#if !defined(_WIN32)
+#if defined(_WIN32)
+#include <cstdint>
+#else
 #include <sys/types.h>
 #endif
 
@@ -26,7 +28,13 @@ namespace detail {
 
 struct FileIdentity {
   std::string canonical;
-#if !defined(_WIN32)
+#if defined(_WIN32)
+  // canonical as the file functions take it, and the volume serial number
+  // and file index that stand for st_dev and st_ino.
+  std::wstring file;
+  std::uint32_t dev = 0;
+  std::uint64_t ino = 0;
+#else
   dev_t dev = 0;
   ino_t ino = 0;
 #endif
@@ -42,6 +50,13 @@ struct FileIdentity {
 // path_prefix(path).
 [[nodiscard]] RGPOT_EXT_TEST_HIDDEN FileIdentity
 identify_loaded(const void *anchor, const std::string &path);
+
+#if defined(_WIN32)
+// Sets id.dev and id.ino from the file that `file` names now, with links
+// followed. Returns 0, or the Windows error when the file does not open.
+[[nodiscard]] unsigned long file_index(const std::wstring &file,
+                                       FileIdentity &id);
+#endif
 
 } // namespace detail
 

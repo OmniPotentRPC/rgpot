@@ -1,14 +1,14 @@
-# Restore prebuilt portable/fat potctl for this runner OS (from ci-tools matrix job).
-# Artifact name must include runner.os (ci-tools builds Linux musl vs macOS lipo fat separately;
-# one binary cannot span Linux and Darwin, but within each OS it is as portable as Rust allows).
+# Linux restores the static potctl of the ci-tools job. macOS builds its own, which
+# takes a minute: a job that builds it for the others would need a second Mac, and
+# when GitHub has none, the Linux jobs that wait for the tools would be skipped too.
 name: Ensure potctl
 description: >
-  Download OS-matched ci-tools artifact (musl Linux or fat macOS potctl) and run preflight.
+  Restore the static Linux potctl or build it on macOS, then run preflight.
 
 inputs:
   artifact-prefix:
     # runner.os is appended in the restore step (not valid in input description expressions).
-    description: Prefix before runner OS suffix (e.g. ci-tools-sha becomes ci-tools-sha-Linux or ci-tools-sha-macOS)
+    description: Prefix before runner OS suffix (e.g. ci-tools-sha becomes ci-tools-sha-Linux)
     required: false
     default: ci-tools
   preflight:
@@ -19,10 +19,25 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Restore potctl (${{ runner.os }} portable/fat artifact)
+    - name: Restore potctl
+      if: runner.os != 'macOS'
       uses: ./.github/actions/restore-ci-tools
       with:
         artifact-name: ${{ inputs.artifact-prefix }}-${{ runner.os }}
+
+    # A target directory of its own keeps potctl out of the caches of the job.
+    - name: Build potctl
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        set -euo pipefail
+        PREFIX="${RUNNER_TEMP}/ci-tools"
+        mkdir -p "${PREFIX}/bin"
+        rustup toolchain install stable --profile minimal --no-self-update
+        cargo +stable build -q --locked -p potctl --release --target-dir "${RUNNER_TEMP}/potctl-target"
+        install -m 0755 "${RUNNER_TEMP}/potctl-target/release/potctl" "${PREFIX}/bin/potctl"
+        echo "CI_TOOLS_PREFIX=${PREFIX}" >> "$GITHUB_ENV"
+        echo "${PREFIX}/bin" >> "$GITHUB_PATH"
 
     - name: potctl ci preflight
       if: inputs.preflight == 'true'

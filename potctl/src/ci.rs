@@ -1051,10 +1051,15 @@ pub fn plugin_meson_test_args(build_dir: &str) -> Vec<String> {
 
 /// `potctl ci plugin-test` — meson build with the plugin host, then the plugin suite.
 pub fn run_plugin_test(root: &Path, build_dir: &str, apply_darwin: bool) -> Result<()> {
+    let mut setup = plugin_meson_setup_args(build_dir);
     if apply_darwin {
         apply_darwin_env_to_process(false)?;
+        if matches!(detect_runner_os().as_str(), "macOS" | "Darwin") {
+            setup.extend(darwin_rpath_meson_args(
+                env::var("CONDA_PREFIX").ok().as_deref(),
+            ));
+        }
     }
-    let setup = plugin_meson_setup_args(build_dir);
     let setup_refs: Vec<&str> = setup.iter().map(String::as_str).collect();
     run_cmd("meson", &setup_refs, root)?;
     run_cmd("meson", &["compile", "-C", build_dir], root)?;
@@ -1585,11 +1590,30 @@ pub fn plan_darwin_env(
         }
     }
 
+    let mut meson_extra = vec!["-Ddefault_library=static".to_string()];
+    meson_extra.extend(darwin_rpath_meson_args(conda_prefix));
     Some(DarwinEnvPlan {
         exports,
         unsets,
-        meson_extra: "-Ddefault_library=static".into(),
+        meson_extra: meson_extra.join(" "),
     })
+}
+
+/// Pure: meson arguments that give every program the run path of the conda libraries.
+///
+/// The plan puts the conda `lib` on `LIBRARY_PATH`, so clang links the `libc++`
+/// there, whose install name is `@rpath/libc++.1.dylib`. macOS drops `DYLD_*`
+/// when a test starts through `/bin/sh`, and only a run path still finds it.
+/// Empty for a prefix with a space, which `POTCTL_MESON_EXTRA` cannot carry.
+pub fn darwin_rpath_meson_args(conda_prefix: Option<&str>) -> Vec<String> {
+    let Some(prefix) = conda_prefix.filter(|s| !s.is_empty() && !s.contains(char::is_whitespace))
+    else {
+        return Vec::new();
+    };
+    ["c", "cpp", "fortran"]
+        .iter()
+        .map(|lang| format!("-D{lang}_link_args=-Wl,-rpath,{prefix}/lib"))
+        .collect()
 }
 
 fn prepend_path_var(existing: Option<std::ffi::OsString>, first: &str) -> String {
@@ -1749,7 +1773,13 @@ mod tests {
             .any(|(k, v)| k == "SDKROOT" && v.contains("MacOSX")));
         assert!(p.unsets.contains(&"LDFLAGS".to_string()));
         assert!(p.unsets.contains(&"CONDA_BUILD_SYSROOT".to_string()));
-        assert_eq!(p.meson_extra, "-Ddefault_library=static");
+        assert_eq!(
+            p.meson_extra,
+            "-Ddefault_library=static \
+             -Dc_link_args=-Wl,-rpath,/opt/conda/lib \
+             -Dcpp_link_args=-Wl,-rpath,/opt/conda/lib \
+             -Dfortran_link_args=-Wl,-rpath,/opt/conda/lib"
+        );
         assert!(p
             .exports
             .iter()
@@ -1758,6 +1788,14 @@ mod tests {
             .exports
             .iter()
             .any(|(k, v)| k == "CPATH" && v.starts_with("/opt/conda/include")));
+    }
+
+    #[test]
+    fn darwin_plan_names_no_run_path_without_a_usable_prefix() {
+        for prefix in [None, Some(""), Some("/with a space")] {
+            let p = plan_darwin_env("macOS", prefix, None).unwrap();
+            assert_eq!(p.meson_extra, "-Ddefault_library=static");
+        }
     }
 
     #[test]

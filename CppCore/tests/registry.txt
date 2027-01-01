@@ -239,13 +239,17 @@ ThreadTeamTest_sw | tests core | rerun ThreadTeamTest_slices [sw] suite=threadte
 ThreadTeamTest_tersoff | tests core | rerun ThreadTeamTest_slices [tersoff] suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_nlist | tests core | rerun ThreadTeamTest_slices [nlist] suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_qsc | tests core | rerun ThreadTeamTest_slices [qsc] suite=threadteam timeout=480 coverage_serial |
+ThreadTeamTest_emt | tests core | rerun ThreadTeamTest_slices [emt] suite=threadteam timeout=480 coverage_serial |
 TersoffZblBuildTest | tests core | unit tersoff_zbl_build_test TersoffZblBuildTest.cc fp_contract=off timeout=180 |
 StreamParityTest | tests core | unit stream_parity_test StreamParityTest.cc fp_contract=off timeout=900 |
 ExternalPotFactoryFailureTest | tests core | unit external_pot_factory_failure_test ExternalPotFactoryFailureTest.cc |
 ExternalPotSingularCellTest | tests core | unit external_pot_singular_cell_test ExternalPotSingularCellTest.cc fp_contract=off |
+ExternalPotRelinkTest | tests core | custom |
 # The coverage build takes about seventy seconds alone and can exceed two
 # minutes while the rest of the instrumented suite runs in parallel.
 NeighbourListTest | tests core | unit neighbour_list_test NeighbourListTest.cc timeout=120 |
+# Linux only: macOS looks beside the program and not beside a link to it.
+ImageDirectoryTest | tests core linux | unit image_directory_test ImageDirectoryTest.cc |
 LinkcellLoaderTest | tests core | unit linkcell_loader_test LinkcellLoaderTest.cc [loaded] |
 LinkcellLoaderMissing | tests core | rerun LinkcellLoaderTest [missing] env=RGPOT_LINKCELL_LIBRARY=/nonexistent/liblinkcell.so serial |
 ImageWalkTest | tests core | unit image_walk_test ImageWalkTest.cc [images] fp_contract=off |
@@ -330,6 +334,7 @@ ThreadTeamTest_limit1_sw | tests core | rerun ThreadTeamTest_slices [sw] env=OMP
 ThreadTeamTest_limit1_tersoff | tests core | rerun ThreadTeamTest_slices [tersoff] env=OMP_THREAD_LIMIT=1 suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_limit1_nlist | tests core | rerun ThreadTeamTest_slices [nlist] env=OMP_THREAD_LIMIT=1 suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_limit1_qsc | tests core | rerun ThreadTeamTest_slices [qsc] env=OMP_THREAD_LIMIT=1 suite=threadteam timeout=480 coverage_serial |
+ThreadTeamTest_limit1_emt | tests core | rerun ThreadTeamTest_slices [emt] env=OMP_THREAD_LIMIT=1 suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_limit2_slices | tests core | rerun ThreadTeamTest_slices [slices] env=OMP_THREAD_LIMIT=2 suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_limit2_eam | tests core | rerun ThreadTeamTest_slices [eam] env=OMP_THREAD_LIMIT=2 suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_limit2_pair | tests core | rerun ThreadTeamTest_slices [pair] env=OMP_THREAD_LIMIT=2 suite=threadteam timeout=480 coverage_serial |
@@ -343,6 +348,7 @@ ThreadTeamTest_limit2_sw | tests core | rerun ThreadTeamTest_slices [sw] env=OMP
 ThreadTeamTest_limit2_tersoff | tests core | rerun ThreadTeamTest_slices [tersoff] env=OMP_THREAD_LIMIT=2 suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_limit2_nlist | tests core | rerun ThreadTeamTest_slices [nlist] env=OMP_THREAD_LIMIT=2 suite=threadteam timeout=480 coverage_serial |
 ThreadTeamTest_limit2_qsc | tests core | rerun ThreadTeamTest_slices [qsc] env=OMP_THREAD_LIMIT=2 suite=threadteam timeout=480 coverage_serial |
+ThreadTeamTest_limit2_emt | tests core | rerun ThreadTeamTest_slices [emt] env=OMP_THREAD_LIMIT=2 suite=threadteam timeout=480 coverage_serial |
 openmp_confined | tests python | py CppCore/tests/test_openmp_confined.py @root@ |
 nlist_export_macro | tests python | py CppCore/tests/test_nlist_export_macro.py @root@ |
 omp_crossover_v3_provenance | tests python | py bench/test_omp_crossover_v3_provenance.py --repo @root@ --json @root@ --json-relative bench/results/rgpot_omp_crossover_v3_results.json --report bench/results/rgpot_omp_crossover_v3d_report.md |
@@ -423,6 +429,7 @@ LammpcPotTest | tests core rpc | custom workdir=. |
 NWChemPotLifetime-ordinary | tests core rpc | custom suite=nwchem |
 NWChemPotLifetime-probe | tests core rpc | custom suite=nwchem |
 NWChemPotTest | tests core rpc | custom suite=nwchem workdir=. |
+EngineRelinkTest | tests core rpc | custom |
 NWChemPotMessageAbiTest | tests core rpc | custom suite=nwchem workdir=. |
 test_nwchem_abi | tests core rpc | custom suite=nwchem |
 NWChemDlopenContract | tests core rpc | py CppCore/tests/test_nwchem_dlopen_contract.py @root@ suite=nwchem |
@@ -594,6 +601,7 @@ openmm_review_nve-constraints | core posix probe | custom timeout=180 | @engines
 optional_engine_install | tests core posix python toplevel | custom timeout=300 | @meson
 installed_sources | tests python toplevel | custom timeout=180 | @meson
 installed_run_paths | tests linux python toplevel | custom timeout=180 | @meson
+installed_c_consumer | tests core linux python toplevel rust_core probe | custom timeout=180 | @meson
 installed_sources_selftest | tests python | py CppCore/tests/test_installed_sources.py |
 neighbour_libs_selftest | tests python | py CppCore/tests/test_neighbour_libs.py |
 eigen_subproject_fallback | tests core posix python toplevel | custom timeout=300 | @meson

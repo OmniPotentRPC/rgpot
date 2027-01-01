@@ -137,6 +137,18 @@ entry says otherwise.
   sets; a struct is never hashed by its bytes because of padding.
 - Errors :: none.
 
+*** =rgpot::FileRecord=
+
+- Inputs :: =rgpot::fileRecord(path)= records the file that =path= names now.
+- Units :: =size= in bytes; =modified= in ticks of the file system's clock.
+- Outputs :: =path=, with links resolved, or as given when it names no file;
+  =size=; =modified=.
+  =addTo= feeds the three into a =rgpot::Fnv1a=, so a result-cache key tells a
+  file from another one that is put at its path later.
+  The content is not read: a copy that keeps the size and the modification time
+  gives the same record.
+- Errors :: none; a file that cannot be read has a size and a time of 0.
+
 *** =rgpot::cache::EvalCounts=
 
 - Inputs :: none; a struct returned by =PotentialCache::counts=.
@@ -1367,14 +1379,17 @@ is not finite is left to the kernel.
 - Inputs :: none; a struct filled by =open_first_accepted=.
 - Units :: none.
 - Outputs :: =opened= is true when a candidate was accepted, and =path= is that
-  library.
-  =refused= is true when a library opened and was refused, and =error= is then
-  the last refusal, including when a later candidate does not open.
+  library, with links resolved.
+  =refused= is true when a library opened and was refused, or when a link names
+  another engine than the one it loaded.
+  =error= is then the last refusal, including when a later candidate does not
+  open.
   When nothing opened and nothing was refused, =error= is the last failure to
   open.
 - Errors :: none.
   The search does not throw.
   A refused library is closed and the next candidate is tried.
+  A re-pointed link ends the search.
 
 *** =rgpot::abi::ProfileLoader=
 
@@ -1475,6 +1490,15 @@ is not finite is left to the kernel.
 - Outputs :: selects the shared-library soname convention used by
   =versioned_library_name= and =engine_candidates=.
 - Errors :: none.
+
+*** =rgpot::abi::RetargetedEngine=
+
+- Inputs :: none; an exception that =open_engine_file= throws.
+- Units :: none.
+- Outputs :: a message with the link, the engine it names now and the engine
+  that is still loaded.
+- Errors :: none.
+  A new process opens the new engine.
 
 *** =rgpot::abi::PinnedEngine=
 

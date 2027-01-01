@@ -68,7 +68,7 @@ struct Expectation {
   uint16_t protocol_minor_min = 0; //!< Lowest protocol minor accepted.
   std::string schema_id = kSchemaId;
   uint16_t bridge_abi_major = 1;     //!< Without effect.
-  uint16_t bridge_abi_minor_max = 2; //!< Without effect.
+  uint16_t bridge_abi_minor_max = 3; //!< Without effect.
   uint32_t bridge_layout = 3;        //!< Without effect.
   uint16_t dlpack_major = 1;
   uint16_t dlpack_minor_max = 0;     //!< Highest DLPack minor consumable.

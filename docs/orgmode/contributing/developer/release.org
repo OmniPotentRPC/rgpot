@@ -53,8 +53,9 @@ Requires [[https://docs.cocogitto.io][cocogitto]] *7+* locally and in CI
 normal Rust toolchain so =potctl= (=potctl/= workspace crate;
 =cargo run -p potctl -- …=) can run lockstep commands.
 In =release.yml= and =release-prepare.yml=, the =setup-ci-tools= action builds a
-portable =potctl= (an =x86_64-unknown-linux-musl= binary on Linux, a universal
-binary on macOS).
+portable =potctl= (an =x86_64-unknown-linux-musl= binary).
+A macOS job of =CI (orchestrator)= builds its own =potctl=, so no Linux job
+waits for a Mac.
 Do *not* hand-edit a =## [X.Y.Z]= section above the towncrier marker; fragments
 under =docs/newsfragments/= are the only input for the next release notes block.
 

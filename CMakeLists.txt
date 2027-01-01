@@ -629,6 +629,11 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   if(OpenMP_CXX_FOUND AND _rgpot_type STREQUAL "STATIC_LIBRARY")
     set(RGPOT_CONFIG_FIND_OPENMP ON)
   endif()
+  # The C++ linker links a static rgpot, also into a C program.
+  set(RGPOT_CONFIG_NEEDS_CXX OFF)
+  if(_rgpot_type STREQUAL "STATIC_LIBRARY")
+    set(RGPOT_CONFIG_NEEDS_CXX ON)
+  endif()
   if(RGPOT_PREFIX_LIBOMP)
     if(_rgpot_type STREQUAL "STATIC_LIBRARY")
       target_link_options(rgpot INTERFACE ${RGPOT_MSVC_LIBOMP_NODEFAULTLIB})
@@ -660,12 +665,16 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   endif()
   # The headers use C++20, and older compilers default to C++17.
   target_compile_features(rgpot PUBLIC cxx_std_20)
-  # As for OpenMP above, a static rgpot names Highway in its package.
+  # As for OpenMP above, a static rgpot names Highway in its package. A shared
+  # one does for a shared Highway: the linker has to find what librgpot needs,
+  # and CMake tells it where only for a target the consumer knows.
   set(RGPOT_CONFIG_FIND_HIGHWAY OFF)
   if(RGPOT_WITH_HIGHWAY)
     target_link_libraries(rgpot PRIVATE hwy)
     target_compile_definitions(rgpot PRIVATE RGPOT_WITH_HIGHWAY)
-    if(_rgpot_type STREQUAL "STATIC_LIBRARY")
+    get_target_property(_rgpot_hwy_type hwy TYPE)
+    if(_rgpot_type STREQUAL "STATIC_LIBRARY"
+       OR _rgpot_hwy_type STREQUAL "SHARED_LIBRARY")
       set(RGPOT_CONFIG_FIND_HIGHWAY ON)
     endif()
   endif()

@@ -39,9 +39,10 @@ public:
     return {.reentrancy = Reentrancy::ProcessSerial, .groupCollective = true};
   }
 
-  /// FNV-1a over the serialized CPMDParams bytes plus kKernelVersion, so
-  /// two CPMDPot instances with different params never share result-cache
-  /// entries. Recomputed by the constructors and setParams.
+  /// FNV-1a over the serialized CPMDParams bytes, kKernelVersion and the
+  /// engine file that loaded, with links resolved, so two CPMDPot instances
+  /// with different params or engines never share result-cache entries.
+  /// setParams changes it.
   [[nodiscard]] uint64_t paramsKey() const noexcept override;
 
   /// Bump whenever the engine-facing numerics change.

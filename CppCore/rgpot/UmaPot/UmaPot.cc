@@ -1,6 +1,7 @@
 // MIT License — UmaPot: neighbour query + AOTInductor .pt2
 
 #include "rgpot/UmaPot/UmaPot.hpp"
+#include "rgpot/FileRecord.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/UmaPot/MolecularFrame.hpp"
 
@@ -238,6 +239,8 @@ void store_rows(torch::Tensor dst, const double *src, int64_t rows,
 }
 
 struct LoadedAoti {
+  // The package as it was when the potential was created.
+  FileRecord file;
   // Input dtype of pos, tangent, cell and cell_offsets. float32 until metadata
   // says otherwise, including packages that record neither key.
   torch::ScalarType dtype{torch::kFloat32};
@@ -267,6 +270,12 @@ void loadAotiModel(const std::string &package_path,
   // a persistent unpack under the configured cache root.
   const auto root = aoti_unpack::resolve_cache_root(cache_dir);
   const auto unpacked = aoti_unpack::unpack(package_path, root.path, model_name);
+  // The first call loads the package, and paramsKey() names the file that was
+  // there when this potential was created.
+  if (fileRecord(package_path) != dst.file)
+    throw std::runtime_error("UmaPot: " + package_path +
+                             " was replaced after this potential was created; "
+                             "create a new potential to use the new model");
   std::fprintf(stderr, "UmaPot: %s unpack %s (cache root from %s)\n",
                unpacked.reused ? "reusing" : "created",
                unpacked.dir.string().c_str(), root.source.c_str());
@@ -372,10 +381,14 @@ void UmaPot::recomputeParamsKey() {
   Fnv1a fp;
   fp.u64(kKernelVersion);
   fp.str(m_config.model_path);
+  m_impl->main.file.addTo(fp);
   fp.str(m_config.task_name);
   fp.str(m_config.device);
   fp.i64(m_config.charge);
   fp.i64(m_config.spin);
+  // They decide the edges when the package names none.
+  fp.f64(m_config.cutoff);
+  fp.i64(m_config.max_neighbors);
   m_paramsKey = fp.h;
 }
 
@@ -412,8 +425,9 @@ UmaPot::UmaPot(const UmaConfig &config)
         "scripts/export_uma_aoti.py (not a metatomic/torchscript .pt)");
   }
   validate_uma_spin_for_task(m_config.task_name, m_config.spin, "UmaPot");
-  recomputeParamsKey();
   m_impl = std::make_unique<Impl>();
+  m_impl->main.file = fileRecord(m_config.model_path);
+  recomputeParamsKey();
   m_impl->device = parse_device(m_config.device);
   const double cutoff =
       (m_config.cutoff > 0.0 && std::isfinite(m_config.cutoff))
@@ -459,6 +473,8 @@ UmaPot::UmaPot(const UmaConfig &config)
       }
     }
   }
+  if (m_has_hvp)
+    m_impl->hvp.file = fileRecord(m_impl->hvp_package_path);
 }
 
 UmaPot::~UmaPot() = default;

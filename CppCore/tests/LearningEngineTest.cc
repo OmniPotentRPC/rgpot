@@ -6,11 +6,14 @@
 
 #include <array>
 #include <cstdlib>
+#include <fstream>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
 
 #include "rgpot/EnginePot/EnginePot.hpp"
+
+#include "TestTempDir.hpp"
 
 TEST_CASE("a learning engine answers every call from its oracle",
           "[learning]") {
@@ -42,4 +45,24 @@ TEST_CASE("a learning engine answers every call from its oracle",
     }
   }
   CHECK(learner.paramsKey() == key);
+}
+
+TEST_CASE("the key of an engine follows the content of its model file",
+          "[learning][cache]") {
+  const char *library = std::getenv("RGPOT_LEARNING_ENGINE");
+  REQUIRE(library != nullptr);
+  const rgpot::tests::TestTempDir folder("rgpot-engine-model");
+  const std::string model = (folder.path() / "model.pt2").string();
+  const auto key = [&] {
+    return rgpot::EnginePot({library}, nullptr, 0, "learner", model)
+        .paramsKey();
+  };
+  std::ofstream(model) << "first";
+  const rgpot::EnginePot held({library}, nullptr, 0, "learner", model);
+  const auto of_first = key();
+  CHECK(held.paramsKey() == of_first);
+
+  std::ofstream(model) << "a second model";
+  CHECK(key() != of_first);
+  CHECK(held.paramsKey() == of_first);
 }

@@ -34,6 +34,7 @@
 #include "RestoreEnv.hpp"
 #include "lsan_libomp.hpp"
 #include "rgpot/EAM/EAMPot.hpp"
+#include "rgpot/EMT/EMTPot.hpp"
 #include "rgpot/ForceStructs.hpp"
 #include "rgpot/LennardJones/LJClusterPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
@@ -829,6 +830,40 @@ TEST_CASE("Tersoff gives the one-thread bits on any team", "[threads][manybody][
     const auto si = diamond(cells, 5.431, 14);
     checkCell("stored Tersoff", mode<rgpot::TersoffSiC>(kStored), si);
     checkCell("streamed Tersoff", mode<rgpot::TersoffSiC>(kStream), si);
+  }
+}
+
+// EMT has no kTeamFrom of its own. The lower threshold gives 500 atoms the
+// split sum on every thread count, one included.
+TEST_CASE("EMT gives the one-thread bits on any team", "[threads][manybody][emt]") {
+  for (const auto &s : {fcc(5, 3.61, 29), alloy(fcc(5, 3.9, 29), {29, 47, 28, 79})}) {
+    const auto make = [] { return std::make_unique<rgpot::EMTPot>(); };
+    // A TeamThreshold holds for its own thread, and an outer region calls
+    // this from two.
+    const auto eval = [&s](auto &p) {
+      const rgpot::TeamThreshold split(100);
+      return evaluate(*p, s, false);
+    };
+    rgpot::test_support::RestoreEnv env("OMP_NUM_THREADS");
+    env.clear();
+    auto serial_pot = make();
+    const Result serial = eval(serial_pot);
+    for (const char *threads : {"2", "3", "8"}) {
+      INFO(threads << " threads");
+      env.set(threads);
+      auto pot = make();
+      const std::uint64_t start = rgpot::teamsOpened();
+      CHECK(bitsApart(eval(pot), serial) == 0);
+#if defined(_OPENMP)
+      CHECK(rgpot::teamsOpened() > start);
+#else
+      CHECK(rgpot::teamsOpened() == start);
+#endif
+    }
+    for (const auto &[shape, r] : underShortTeams(make, eval)) {
+      INFO(shape);
+      CHECK(bitsApart(r, serial) == 0);
+    }
   }
 }
 

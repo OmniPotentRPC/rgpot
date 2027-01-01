@@ -183,6 +183,28 @@ if [ "$has_san" -eq 0 ] && [ -n "$san_flag" ]; then
   extra_san=$san_flag
 fi
 
+# The linker takes libraries from LIBRARY_PATH, and conda's have @rpath
+# install names. macOS drops DYLD_* before sh runs, so only a run path finds
+# them. The caller may have given one already.
+run_dirs=
+if [ "$os" = Darwin ]; then
+  old_ifs=$IFS
+  IFS=:
+  for lib_dir in ${LIBRARY_PATH:-}; do
+    case ":$run_dirs:" in
+      *":$lib_dir:"*) continue ;;
+    esac
+    [ -d "$lib_dir" ] || continue
+    run_dirs="${run_dirs:+$run_dirs:}$lib_dir"
+    given=0
+    for arg in "$@"; do
+      [ "$arg" != "-Wl,-rpath,$lib_dir" ] || given=1
+    done
+    [ "$given" -eq 1 ] || set -- "$@" "-Wl,-rpath,$lib_dir"
+  done
+  IFS=$old_ifs
+fi
+
 case "$os" in
   windows-gnu)
     # -static keeps libgomp, libstdc++ and winpthread inside nlist.dll,
@@ -337,6 +359,12 @@ case "$os" in
       done
       IFS=$old_ifs
     fi
+    old_ifs=$IFS
+    IFS=:
+    for lib_dir in $run_dirs; do
+      set -- "$@" -C "link-arg=-Wl,-rpath,$lib_dir"
+    done
+    IFS=$old_ifs
     "$rustc_bin" --edition 2021 "$root/CppCore/examples/nlist_rust/main.rs" -o "$out" \
       "$@" -L "$dir" -lnlist
     ;;

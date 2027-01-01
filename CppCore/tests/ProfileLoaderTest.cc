@@ -279,8 +279,8 @@ TEST_CASE("ProfileLoader rejects a library missing the profile symbols",
 
 TEST_CASE("ProfileLoader open_candidates follows a retargeted link",
           "[abi][profile]") {
-  // NWChem and CPMD open through ProfileLoader::open_candidates. held stays
-  // alive across the retarget, so the first mapping is still resident.
+  // held stays alive across the retarget, so the first mapping is still
+  // resident.
   EngineLink dir;
   const std::string first = dir.copy_as("first.so", fake_engine_path());
   const std::string second = dir.copy_as("second.so", fake_engine_path());

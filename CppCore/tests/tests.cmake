@@ -738,6 +738,24 @@ if(_on)
                 "RGPOT_ENGINE_STUB_MODEL=${CMAKE_CURRENT_BINARY_DIR}/engine_stub_model.bin")
 endif()
 
+rgpot_test_enabled(ExternalPotRelinkTest _on)
+if(_on)
+  foreach(energy 1 2)
+    add_library(external_relink_engine_${energy} SHARED
+                CppCore/tests/external_relink_engine.c)
+    target_include_directories(external_relink_engine_${energy} PRIVATE
+                               "${RGPOT_TEST_ROOT}/CppCore")
+    target_compile_definitions(external_relink_engine_${energy} PRIVATE
+                               RGPOT_ENGINE_BUILD RELINK_ENERGY=${energy}.0)
+  endforeach()
+  rgpot_test_executable(external_pot_relink_test
+                        CppCore/tests/ExternalPotRelinkTest.cc)
+  rgpot_add_test(ExternalPotRelinkTest COMMAND external_pot_relink_test
+    ENVIRONMENT
+      "RGPOT_RELINK_ENGINE_FIRST=$<TARGET_FILE:external_relink_engine_1>"
+      "RGPOT_RELINK_ENGINE_SECOND=$<TARGET_FILE:external_relink_engine_2>")
+endif()
+
 rgpot_test_enabled(external_engine_refcount _on)
 if(_on)
   add_library(external_refcount_engine SHARED
@@ -950,10 +968,30 @@ add_library(cpmdc_fake_engine SHARED CppCore/tests/cpmdc_fake_engine.cc)
 target_compile_definitions(cpmdc_fake_engine PRIVATE ${_rgpot_build_identity})
 target_link_libraries(cpmdc_fake_engine PRIVATE ptlrpc)
 add_library(cpmdc_gradient_engine SHARED CppCore/tests/cpmdc_gradient_engine.cc)
-foreach(engine cpmdc_fake_engine cpmdc_gradient_engine)
+# The same engines with another energy, for a link that moves to them.
+add_library(cpmdc_second_engine SHARED CppCore/tests/cpmdc_fake_engine.cc)
+target_compile_definitions(cpmdc_second_engine PRIVATE
+                           ${_rgpot_build_identity} FAKE_ENERGY_H=7.5)
+target_link_libraries(cpmdc_second_engine PRIVATE ptlrpc)
+add_library(nwchemc_second_engine SHARED CppCore/tests/nwchemc_fake_engine.c)
+target_include_directories(nwchemc_second_engine PRIVATE CppCore/rgpot/NWChemPot)
+target_compile_definitions(nwchemc_second_engine PRIVATE FAKE_ENERGY_H=2.5)
+add_library(mopacc_second_engine SHARED CppCore/tests/mopacc_fake_engine.c)
+target_include_directories(mopacc_second_engine PRIVATE CppCore/rgpot/MOPACPot)
+target_compile_definitions(mopacc_second_engine PRIVATE FAKE_ENERGY_H=2.5)
+foreach(engine cpmdc_fake_engine cpmdc_second_engine cpmdc_gradient_engine)
   target_include_directories(${engine} PRIVATE CppCore include CppCore/rgpot/CPMDPot)
 endforeach()
 set(_rgpot_cpmdc_env "RGPOT_CPMD_ENGINE=$<TARGET_FILE:cpmdc_fake_engine>")
+rgpot_test_executable(engine_relink_test CppCore/tests/EngineRelinkTest.cc)
+rgpot_add_test(EngineRelinkTest COMMAND engine_relink_test
+  ENVIRONMENT
+    "RELINK_CPMD_FIRST=$<TARGET_FILE:cpmdc_fake_engine>"
+    "RELINK_CPMD_SECOND=$<TARGET_FILE:cpmdc_second_engine>"
+    "RELINK_NWCHEM_FIRST=$<TARGET_FILE:nwchemc_fake_engine>"
+    "RELINK_NWCHEM_SECOND=$<TARGET_FILE:nwchemc_second_engine>"
+    "RELINK_MOPAC_FIRST=$<TARGET_FILE:mopacc_fake_engine>"
+    "RELINK_MOPAC_SECOND=$<TARGET_FILE:mopacc_second_engine>")
 rgpot_test_executable(frontend_consumer_test
                       CppCore/tests/FrontendConsumerTest.cc)
 # Meson passes the contraction flag through rgpot_dep. This file is not

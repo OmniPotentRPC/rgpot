@@ -6,6 +6,7 @@
 #include "rgpot/stress.hpp"
 
 #include "rgpot/ORCACPot/orcac_c_abi.h"
+#include "rgpot/FileRecord.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/abi/DynLib.hpp"
 #include "rgpot/abi/EngineDlopen.hpp"
@@ -149,6 +150,7 @@ struct ORCACPot::Impl {
   std::vector<std::uint64_t> message;
   DynLib lib;
   std::string path;
+  FileRecord file;
   std::string load_error;
   orcac_version_fn version = nullptr;
   orcac_c_abi_version_fn c_abi_version = nullptr;
@@ -190,6 +192,7 @@ struct ORCACPot::Impl {
                    " (C ABI " + std::to_string(RGPOT_ORCAC_C_ABI_VERSION) + ")";
       return false;
     }
+    file = abi::engine_file(path, reinterpret_cast<const void *>(session_create));
     const char *missing = nullptr;
     auto get = [&](auto &fn, const char *name) {
       fn = lib.sym_optional<std::remove_reference_t<decltype(fn)>>(name);
@@ -305,7 +308,7 @@ uint64_t ORCACPot::paramsKey() const noexcept {
   Fnv1a fp;
   fp.str("orcac-");
   fp.str(kNeededOrcac);
-  fp.str(impl_->path);
+  impl_->file.addTo(fp);
   const auto *bytes = reinterpret_cast<const unsigned char *>(impl_->message.data());
   fp.bytes(bytes, impl_->message.size() * sizeof(std::uint64_t));
   return fp.h;

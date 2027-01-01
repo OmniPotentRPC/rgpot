@@ -980,9 +980,9 @@ if not get_option('with_rpc_client_only')
         endforeach
     endif
     _rgpot_link_args += _dftd_hide_args
-    # The Rust archive's public object (meson.build). The archive stays on
-    # the link line for the other targets; rgpot_so_exports fails if the
-    # umbrella still pulls a member from it.
+    # The Rust archive's public object (meson.build). The archive is on the
+    # link line of the other targets only, through rgpot_core_deps;
+    # rgpot_so_exports fails if the umbrella has a member of it.
     _rgpot_core_obj = rgpot_core_public_obj
     _rgpot_srcs = []
     _rgpot_cpp_args = _args
@@ -1177,7 +1177,10 @@ if not get_option('with_rpc_client_only')
             meson.project_source_root() / 'rgpot-core/tests/c/stress_reject_lj.cc',
             include_directories: _incdirs,
             link_with: rgpot,
-            dependencies: rgpot_deps,
+            # A static librgpot leaves the C ABI of the crate to the archive.
+            dependencies: (
+                get_option('default_library') == 'static' ? rgpot_core_deps : []
+            ) + rgpot_deps,
         )
         test(
             'StressRejectCTest',
@@ -1417,7 +1420,7 @@ if not get_option('with_rpc_client_only')
     # Subproject consumers (eOn's wrap fallback) take the umbrella through
     # this variable; pkg-config consumers get the same surface from
     # rgpot.pc.
-    _rgpot_consumer_deps = _deps_sans_core + fortran_rt_deps
+    _rgpot_consumer_deps = rgpot_core_deps + _deps_sans_core + fortran_rt_deps
     if _rpc_stack
         _rgpot_consumer_deps += [ptlrpc_hdr_dep]
     endif
@@ -1437,7 +1440,7 @@ if not get_option('with_rpc_client_only')
     # The same list built from the dependencies taken before OpenMP joined
     # _deps, so nothing has to be told apart by name afterwards. A static
     # librgpot still needs the runtime library on the consumer's link line.
-    _rgpot_consumer_deps_no_openmp = _deps_sans_openmp + fortran_rt_deps + rgpot_openmp_runtime_deps
+    _rgpot_consumer_deps_no_openmp = rgpot_core_deps + _deps_sans_openmp + fortran_rt_deps + rgpot_openmp_runtime_deps
     if _rpc_stack
         _rgpot_consumer_deps_no_openmp += [ptlrpc_hdr_dep]
     endif
@@ -1486,6 +1489,9 @@ if not get_option('with_rpc_client_only')
         )
     endif
 endif
+
+# librgpot and its archives are declared: what follows links the Rust core.
+_deps = rgpot_core_deps + _deps
 
 # Client-only (eOn with_rgpot): thin dlopen frontends without fat link deps.
 # XTB always; metatomic only when torch/metatomic are available to build the
@@ -3042,6 +3048,65 @@ if get_option('with_tests')
             depends: mopacc_fake_engine,
             kwargs: _rt_kw['MOPACPotEmptyVariable'],
         )
+        if rpc_enabled
+            # The same engines with another energy, for a link that moves to
+            # them.
+            _second = ['-DFAKE_ENERGY_H=2.5']
+            nwchemc_second_engine = shared_library(
+                'nwchemc_second_engine',
+                sources: ['tests/nwchemc_fake_engine.c'],
+                c_args: _second,
+                include_directories: include_directories('rgpot/NWChemPot'),
+                install: false,
+            )
+            mopacc_second_engine = shared_library(
+                'mopacc_second_engine',
+                sources: ['tests/mopacc_fake_engine.c'],
+                c_args: _second,
+                include_directories: include_directories('rgpot/MOPACPot'),
+                install: false,
+            )
+            cpmdc_second_engine = shared_library(
+                'cpmdc_second_engine',
+                sources: ['tests/cpmdc_fake_engine.cc'],
+                cpp_args: _build_identity_args + ['-DFAKE_ENERGY_H=7.5'],
+                dependencies: [ptlrpc_dep],
+                include_directories: _incdirs + ['.'] + include_directories(
+                    'rgpot/CPMDPot',
+                ),
+                install: false,
+            )
+            test(
+                'EngineRelinkTest',
+                executable(
+                    'engine_relink_test',
+                    sources: ['tests/EngineRelinkTest.cc'],
+                    dependencies: test_deps + [ptlrpc_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                    build_rpath: _metatomic_build_rpath,
+                ),
+                env: {
+                    'RELINK_CPMD_FIRST': cpmdc_fake_engine.full_path(),
+                    'RELINK_CPMD_SECOND': cpmdc_second_engine.full_path(),
+                    'RELINK_NWCHEM_FIRST': nwchemc_fake_engine.full_path(),
+                    'RELINK_NWCHEM_SECOND': nwchemc_second_engine.full_path(),
+                    'RELINK_MOPAC_FIRST': mopacc_fake_engine.full_path(),
+                    'RELINK_MOPAC_SECOND': mopacc_second_engine.full_path(),
+                },
+                depends: [
+                    cpmdc_fake_engine,
+                    cpmdc_second_engine,
+                    nwchemc_fake_engine,
+                    nwchemc_second_engine,
+                    mopacc_fake_engine,
+                    mopacc_second_engine,
+                ],
+                kwargs: _rt_kw['EngineRelinkTest'],
+            )
+        endif
         mopacc_upstream_stub = shared_library(
             'mopacc_upstream_stub',
             sources: ['tests/mopacc_upstream_stub.c'],
@@ -3684,6 +3749,40 @@ if get_option('with_tests')
                 kwargs: _rt_kw['EngineAdapterTest'],
             )
         endif
+        relink_engines = []
+        foreach _energy : ['1.0', '2.0']
+            relink_engines += shared_library(
+                'external_relink_engine_' + _energy.split('.')[0],
+                sources: ['tests/external_relink_engine.c'],
+                include_directories: _incdirs,
+                c_args: ['-DRGPOT_ENGINE_BUILD', '-DRELINK_ENERGY=' + _energy],
+                install: false,
+            )
+        endforeach
+        relink_env = environment()
+        relink_env.set(
+            'RGPOT_RELINK_ENGINE_FIRST',
+            relink_engines[0].full_path(),
+        )
+        relink_env.set(
+            'RGPOT_RELINK_ENGINE_SECOND',
+            relink_engines[1].full_path(),
+        )
+        test(
+            'ExternalPotRelinkTest',
+            executable(
+                'external_pot_relink_test',
+                sources: ['tests/ExternalPotRelinkTest.cc'],
+                dependencies: test_deps,
+                include_directories: _incdirs + ['.'],
+                cpp_args: test_args,
+                link_with: _linkto,
+                link_language: 'cpp',
+            ),
+            env: relink_env,
+            depends: relink_engines,
+            kwargs: _rt_kw['ExternalPotRelinkTest'],
+        )
         if host_system == 'linux'
             external_refcount_engine = shared_library(
                 'external_refcount_engine',
@@ -4997,6 +5096,36 @@ if not meson.is_subproject()
             '-DRGPOT_HAS_CPMD_FRONTEND=TRUE',
         ]
     endif
+    # The C ABI of the Rust core: rgpot.h, the C++ handles over it, and the
+    # DLPack header it includes, which stays out of the way of a DLPack
+    # package in the same prefix.
+    _pc_subdirs = ['.']
+    if get_option('with_rust_core')
+        install_headers('../rgpot-core/include/rgpot.h')
+        install_headers(
+            '../rgpot-core/include/dlpack/dlpack.h',
+            subdir: 'rgpot/vendor/dlpack',
+        )
+        install_headers(
+            '../include/rgpot/PotentialHandle.hpp',
+            '../include/rgpot/c_api.hpp',
+            '../include/rgpot/eindir_abi.hpp',
+            '../include/rgpot/errors.hpp',
+            '../include/rgpot/rgpot.hpp',
+            '../include/rgpot/rpc_client.hpp',
+            '../include/rgpot/types.hpp',
+            subdir: 'rgpot',
+        )
+        _pc_subdirs += ['rgpot/vendor']
+        _pc_cflags += ['-DRGPOT_HAS_RUST_CORE']
+        if rpc_enabled
+            _pc_cflags += ['-DRGPOT_HAS_RPC=TRUE', '-DRGPOT_HAS_SCHEMA=TRUE']
+        endif
+        if rgpot_core_archive_installed
+            # After librgpot and before the libraries both need.
+            _pc_libs += ['-lrgpot_core']
+        endif
+    endif
     if (
         get_option('default_library') == 'static'
         or get_option('with_rpc_client_only')
@@ -5014,7 +5143,7 @@ if not meson.is_subproject()
         version: meson.project_version(),
         libraries: _pc_libs,
         requires: _pc_requires,
-        subdirs: ['.'],
+        subdirs: _pc_subdirs,
         extra_cflags: _pc_cflags,
         filebase: 'rgpot',
     )
