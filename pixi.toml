@@ -261,7 +261,7 @@ emacs = ">=30.2,<31"
 pandoc = ">=3.1,<4"
 
 [feature.docs.pypi-dependencies]
-meerkat-stats = { git = "https://github.com/TurtleTech-ehf/meerkat.git", rev = "35ad3c2105af23c9180aa40904c38bb6c639c4ac", extras = ["site"] }
+meerkat-stats = { git = "https://github.com/TurtleTech-ehf/meerkat.git", rev = "03ee850bd60188c44d011b44fc063f2b90c39ed4", extras = ["site"] }
 sphinxcontrib-rust = ">=1.0.0, <2"
 sphinx-rustdoc-postprocess = ">=0.1.0, <0.2"
 
