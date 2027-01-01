@@ -1074,8 +1074,9 @@ TEST_CASE("XTBPot gives no energy for impossible charges",
     for (int j = 0; j < 3; ++j)
       positions(static_cast<size_t>(i), static_cast<size_t>(j)) = frame[i][j];
   const std::vector<int> atmtypes = {57, 9, 9, 9};
+  // An all-zero box evaluates the isolated molecule; a nonzero box enables
+  // 3D periodic GFN1-xTB on xtb < 6.8.0 where the periodic Ewald state is ionic.
   std::array<std::array<double, 3>, 3> box{};
-  box[0][0] = box[1][1] = box[2][2] = 60.0;
   rgpot::XTBConfig cfg;
   cfg.method = rgpot::GFNMethod::GFN1xTB;
   rgpot::XTBPot pot(cfg);

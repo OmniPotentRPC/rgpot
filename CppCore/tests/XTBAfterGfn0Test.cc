@@ -106,7 +106,7 @@ TEST_CASE("GFN2 loaded after GFN0 has the right energy or is refused",
 }
 
 TEST_CASE("GFN0-xTB treats a nonzero box as periodic",
-          "[xtb][gfn0][loaded][periodic]") {
+          "[xtb][gfn0][periodic]") {
   const double edge = 6.0;
   const double box[9] = {edge, 0.0, 0.0, 0.0, edge, 0.0, 0.0, 0.0, edge};
   const double zero[9] = {};

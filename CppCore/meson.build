@@ -4454,6 +4454,15 @@ if get_option('with_tests')
             suite: 'xtb',
         )
         test(
+            'XTBGfn0PeriodicTest',
+            xtb_after_gfn0_test,
+            args: ['[periodic]'],
+            env: xtb_test_env,
+            depends: [xtb_engine],
+            workdir: meson.source_root(),
+            suite: 'xtb',
+        )
+        test(
             'XTBWithoutGfn0FileTest',
             xtb_after_gfn0_test,
             args: ['[no_file]'],
