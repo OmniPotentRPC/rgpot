@@ -18,16 +18,9 @@ struct rgpot::UmaPot::Impl
 		// fields
 	
 		torch::Device :target:`device<doxid-structrgpot_1_1_uma_pot_1_1_impl_1a86a1f8f6b39f5397f2b73c28c8137c59>` {torch::kCPU};
-		torch::ScalarType :target:`dtype<doxid-structrgpot_1_1_uma_pot_1_1_impl_1a975ee695f0f9e7f874d3636ced59facc>` {torch::kFloat32};
-		std::string :target:`pos_dtype_name<doxid-structrgpot_1_1_uma_pot_1_1_impl_1ad861157f0e368a90e4bb98561f696dab>` {"float32"};
-		std::string :target:`model_dtype_name<doxid-structrgpot_1_1_uma_pot_1_1_impl_1a795a923e6bd20d7afd645847c79a3d53>` {"float32"};
-		double :target:`cutoff<doxid-structrgpot_1_1_uma_pot_1_1_impl_1ad6a7397f173834ec078bf5cdbd11cc51>` {6.0};
-		double :target:`molecular_box<doxid-structrgpot_1_1_uma_pot_1_1_impl_1a27f9d11e74dffefc337a2856fff944e0>` {0.0};
-		int :target:`max_neighbors<doxid-structrgpot_1_1_uma_pot_1_1_impl_1a1185dc2d0adb9f26e064d1515e445024>` {300};
-		int64_t :target:`batch_max<doxid-structrgpot_1_1_uma_pot_1_1_impl_1ae8626f2b728fcd963df63079e5a36352>` {0};
-		bool :target:`batch_packed<doxid-structrgpot_1_1_uma_pot_1_1_impl_1ae2bfcb2e6ea2864e62a91a11691ec274>` {false};
-		:ref:`UmaContract<doxid-structrgpot_1_1_uma_contract>` :target:`contract<doxid-structrgpot_1_1_uma_pot_1_1_impl_1a880f33ae27e8a604240b28cd3b5515a8>`;
-		:ref:`UmaCheckpointProvenance<doxid-structrgpot_1_1_uma_checkpoint_provenance>` :target:`provenance<doxid-structrgpot_1_1_uma_pot_1_1_impl_1aa3fdfdd10e4d89edd7e85e1226d66b5d>`;
-		std::unique_ptr<torch::inductor::AOTIModelContainerRunner> :target:`runner<doxid-structrgpot_1_1_uma_pot_1_1_impl_1a83357198cd9430da5f6b30b6a09d9ad2>`;
+		LoadedAoti :target:`main<doxid-structrgpot_1_1_uma_pot_1_1_impl_1a3cdd48aa52e104c9545d23476d78f975>`;
+		LoadedAoti :target:`hvp<doxid-structrgpot_1_1_uma_pot_1_1_impl_1aab978a169ca6ff80ba0e0172dc2e165c>`;
+		std::string :target:`hvp_package_path<doxid-structrgpot_1_1_uma_pot_1_1_impl_1af4062de1b9eb21730fc7bbb5ce32fb93>`;
+		std::string :target:`hvp_model_name<doxid-structrgpot_1_1_uma_pot_1_1_impl_1aa7b10f5fddfcfdd747d0408279a19cf0>` {"model"};
 		std::mutex :target:`mutex<doxid-structrgpot_1_1_uma_pot_1_1_impl_1ae73856e50b723fe45b43ec89e994de98>`;
 	};

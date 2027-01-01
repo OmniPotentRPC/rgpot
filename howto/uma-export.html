@@ -26,27 +26,28 @@
   }
 </style>
     
-  <meta property="og:image" content="https://rgpot.rgoswami.me/_static/preview.png"/>
-    <meta name="twitter:image" content="https://rgpot.rgoswami.me/_static/preview.png">
-
-<!-- Sized PNG icons, apple touch icon, and manifest. html_favicon is favicon.svg. -->
+  <!-- Sized PNG icons, apple touch icon, and manifest. html_favicon is favicon.svg. -->
 <link rel="icon" type="image/png" sizes="16x16" href="../_static/favicons/favicon-16x16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../_static/favicons/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../_static/favicons/android-chrome-192x192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="../_static/favicons/android-chrome-512x512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../_static/favicons/apple-touch-icon.png">
 <link rel="manifest" href="../_static/favicons/site.webmanifest"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="description" content="scripts/export_uma_aoti.py turns a UMA checkpoint into an AOTInductor package (.pt2) that UmaPot and libuma_engine load." />
+<meta name="description" content="scripts/export_uma_aoti.py turns a UMA checkpoint into an AOTInductor package (.pt2) that UmaPot and libuma_engine load. Without --molecular-box and..." />
 <link rel="canonical" href="https://rgpot.rgoswami.me/howto/uma-export.html" />
 <meta property="og:url" content="https://rgpot.rgoswami.me/howto/uma-export.html" />
 <meta property="og:title" content="Export a UMA model with dynamic shapes" />
 <meta name="twitter:title" content="Export a UMA model with dynamic shapes" />
-<meta property="og:description" content="scripts/export_uma_aoti.py turns a UMA checkpoint into an AOTInductor package (.pt2) that UmaPot and libuma_engine load." />
-<meta name="twitter:description" content="scripts/export_uma_aoti.py turns a UMA checkpoint into an AOTInductor package (.pt2) that UmaPot and libuma_engine load." />
+<meta property="og:description" content="scripts/export_uma_aoti.py turns a UMA checkpoint into an AOTInductor package (.pt2) that UmaPot and libuma_engine load. Without --molecular-box and..." />
+<meta name="twitter:description" content="scripts/export_uma_aoti.py turns a UMA checkpoint into an AOTInductor package (.pt2) that UmaPot and libuma_engine load. Without --molecular-box and..." />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="rgpot" />
-<meta name="twitter:card" content="summary" />
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://rgpot.rgoswami.me/#software","name":"rgpot","version":"4.1.1","description":"rgpot is a potential-energy library and Cap'n Proto RPC server for atomistic simulation codes.","url":"https://rgpot.rgoswami.me/","codeRepository":"https://github.com/OmniPotentRPC/rgpot","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://crates.io/crates/rgpot-core","https://pypi.org/project/rgpot/","https://github.com/OmniPotentRPC/rgpot"]},{"@type":"WebPage","@id":"https://rgpot.rgoswami.me/howto/uma-export.html#webpage","name":"Export a UMA model with dynamic shapes","description":"scripts/export_uma_aoti.py turns a UMA checkpoint into an AOTInductor package (.pt2) that UmaPot and libuma_engine load.","url":"https://rgpot.rgoswami.me/howto/uma-export.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://rgpot.rgoswami.me/#website","name":"rgpot","url":"https://rgpot.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://rgpot.rgoswami.me/howto/uma-export.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://rgpot.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Howto","item":"https://rgpot.rgoswami.me/howto.html"},{"@type":"ListItem","position":3,"name":"Export a UMA model with dynamic shapes","item":"https://rgpot.rgoswami.me/howto/uma-export.html"}]}]}</script>
+<meta property="og:image" content="https://rgpot.rgoswami.me/_static/preview.png" />
+<meta name="twitter:image" content="https://rgpot.rgoswami.me/_static/preview.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta property="og:image:alt" content="Export a UMA model with dynamic shapes" />
+<meta name="twitter:image:alt" content="Export a UMA model with dynamic shapes" />
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://rgpot.rgoswami.me/#software","name":"rgpot","version":"4.3.1","description":"rgpot is a potential-energy library and Cap'n Proto RPC server for atomistic simulation codes.","url":"https://rgpot.rgoswami.me/","codeRepository":"https://github.com/OmniPotentRPC/rgpot","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://crates.io/crates/rgpot-core","https://pypi.org/project/rgpot/","https://github.com/OmniPotentRPC/rgpot"]},{"@type":"WebPage","@id":"https://rgpot.rgoswami.me/howto/uma-export.html#webpage","name":"Export a UMA model with dynamic shapes","description":"scripts/export_uma_aoti.py turns a UMA checkpoint into an AOTInductor package (.pt2) that UmaPot and libuma_engine load. Without --molecular-box and...","url":"https://rgpot.rgoswami.me/howto/uma-export.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://rgpot.rgoswami.me/#website","name":"rgpot","url":"https://rgpot.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://rgpot.rgoswami.me/howto/uma-export.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://rgpot.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Howto","item":"https://rgpot.rgoswami.me/howto.html"},{"@type":"ListItem","position":3,"name":"Export a UMA model with dynamic shapes","item":"https://rgpot.rgoswami.me/howto/uma-export.html"}]}]}</script>
 <script defer src="https://antics-api.turtletech.us/antics.js" data-token="e1dd6884b0249e42f0db087e1510fe0e" data-errors="true"></script>
 <script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
 <script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
@@ -913,6 +914,7 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#run-it">Run it</a></li>
 <li><a class="reference internal" href="#checkpoint-provenance">Checkpoint provenance</a></li>
+<li><a class="reference internal" href="#analytic-hessian-vector-product-export-hvp">Analytic Hessian-vector product (<code class="docutils literal notranslate"><span class="pre">--export-hvp</span></code>)</a></li>
 <li><a class="reference internal" href="#bounds">Bounds</a></li>
 <li><a class="reference internal" href="#composition">Composition</a></li>
 <li><a class="reference internal" href="#validation">Validation</a></li>
@@ -1058,6 +1060,25 @@ NumPy) and with <code class="docutils literal notranslate"><span class="pre">scr
 <p>Packages exported before these keys still load.
 <code class="docutils literal notranslate"><span class="pre">checkpointProvenance()</span></code> leaves every field unset for them, and
 <code class="docutils literal notranslate"><span class="pre">checkpoint_provenance</span></code> reports each key as <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+</section>
+<section id="analytic-hessian-vector-product-export-hvp">
+<h2>Analytic Hessian-vector product (<code class="docutils literal notranslate"><span class="pre">--export-hvp</span></code>)<a class="headerlink" href="#analytic-hessian-vector-product-export-hvp" title="Link to this heading">#</a></h2>
+<p>Pass <code class="docutils literal notranslate"><span class="pre">--export-hvp</span></code> to export a companion AOTInductor HVP package alongside the
+energy-and-force package.
+By default it is written to <code class="docutils literal notranslate"><span class="pre">&lt;stem&gt;.hvp.pt2</span></code> beside <code class="docutils literal notranslate"><span class="pre">--out</span></code>, which <code class="docutils literal notranslate"><span class="pre">UmaPot</span></code> and
+<code class="docutils literal notranslate"><span class="pre">libuma_engine</span></code> auto-discover without extra configuration; pass <code class="docutils literal notranslate"><span class="pre">--hvp-out</span></code> to
+choose another path.
+<code class="docutils literal notranslate"><span class="pre">--hvp-ad-mode</span></code> chooses between forward-over-reverse (<code class="docutils literal notranslate"><span class="pre">jvp</span></code>),
+reverse-over-reverse (<code class="docutils literal notranslate"><span class="pre">vjp</span></code>), and <code class="docutils literal notranslate"><span class="pre">auto</span></code> (default: try <code class="docutils literal notranslate"><span class="pre">jvp</span></code>, fall back to <code class="docutils literal notranslate"><span class="pre">vjp</span></code>
+when an operator lacks a forward-mode rule).
+Before the sidecar is kept, it is checked against centered finite differences of
+forces on every validation geometry.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nb">export</span><span class="w"> </span><span class="nv">RGPOT_UMA_CHECKPOINT</span><span class="o">=</span>path/to/uma-s-1p1.pt
+</span><span data-line="2">pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>umaexport<span class="w"> </span>export-uma-aoti<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
+</span><span data-line="3"><span class="w">    </span>--atoms<span class="w"> </span>path/to/geometry.xyz<span class="w"> </span>--task<span class="w"> </span>omol<span class="w"> </span>--charge<span class="w"> </span><span class="m">0</span><span class="w"> </span>--spin<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="4"><span class="w">    </span>--dtype<span class="w"> </span>float64<span class="w"> </span>--out<span class="w"> </span>uma-omol.pt2<span class="w"> </span>--export-hvp
+</span></pre></div>
+</div>
 </section>
 <section id="bounds">
 <h2>Bounds<a class="headerlink" href="#bounds" title="Link to this heading">#</a></h2>
@@ -1271,7 +1292,7 @@ A float64 <code class="docutils literal notranslate"><span class="pre">--merge-m
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e6a937a4"></script>
+      <script src="../_static/documentation_options.js?v=0503a316"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

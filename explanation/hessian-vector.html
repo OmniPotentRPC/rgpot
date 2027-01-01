@@ -26,27 +26,28 @@
   }
 </style>
     
-  <meta property="og:image" content="https://rgpot.rgoswami.me/_static/preview.png"/>
-    <meta name="twitter:image" content="https://rgpot.rgoswami.me/_static/preview.png">
-
-<!-- Sized PNG icons, apple touch icon, and manifest. html_favicon is favicon.svg. -->
+  <!-- Sized PNG icons, apple touch icon, and manifest. html_favicon is favicon.svg. -->
 <link rel="icon" type="image/png" sizes="16x16" href="../_static/favicons/favicon-16x16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../_static/favicons/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../_static/favicons/android-chrome-192x192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="../_static/favicons/android-chrome-512x512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../_static/favicons/apple-touch-icon.png">
 <link rel="manifest" href="../_static/favicons/site.webmanifest"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="description" content="This page explains why a potential handle computes Hessian-vector products itself and keeps a cached centre, how it reports the scheme that answered, and" />
+<meta name="description" content="This page explains why a potential handle computes Hessian-vector products itself and keeps a cached centre, how it reports the scheme that answered" />
 <link rel="canonical" href="https://rgpot.rgoswami.me/explanation/hessian-vector.html" />
 <meta property="og:url" content="https://rgpot.rgoswami.me/explanation/hessian-vector.html" />
 <meta property="og:title" content="Hessian-vector products" />
 <meta name="twitter:title" content="Hessian-vector products" />
-<meta property="og:description" content="This page explains why a potential handle computes Hessian-vector products itself and keeps a cached centre, how it reports the scheme that answered, and" />
-<meta name="twitter:description" content="This page explains why a potential handle computes Hessian-vector products itself and keeps a cached centre, how it reports the scheme that answered, and" />
+<meta property="og:description" content="This page explains why a potential handle computes Hessian-vector products itself and keeps a cached centre, how it reports the scheme that answered" />
+<meta name="twitter:description" content="This page explains why a potential handle computes Hessian-vector products itself and keeps a cached centre, how it reports the scheme that answered" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="rgpot" />
-<meta name="twitter:card" content="summary" />
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://rgpot.rgoswami.me/#software","name":"rgpot","version":"4.1.1","description":"rgpot is a potential-energy library and Cap'n Proto RPC server for atomistic simulation codes.","url":"https://rgpot.rgoswami.me/","codeRepository":"https://github.com/OmniPotentRPC/rgpot","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://crates.io/crates/rgpot-core","https://pypi.org/project/rgpot/","https://github.com/OmniPotentRPC/rgpot"]},{"@type":"WebPage","@id":"https://rgpot.rgoswami.me/explanation/hessian-vector.html#webpage","name":"Hessian-vector products","description":"This page explains why a potential handle computes Hessian-vector products itself and keeps a cached centre, how it reports the scheme that answered, and","url":"https://rgpot.rgoswami.me/explanation/hessian-vector.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://rgpot.rgoswami.me/#website","name":"rgpot","url":"https://rgpot.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://rgpot.rgoswami.me/explanation/hessian-vector.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://rgpot.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Explanation","item":"https://rgpot.rgoswami.me/explanation.html"},{"@type":"ListItem","position":3,"name":"Hessian-vector products","item":"https://rgpot.rgoswami.me/explanation/hessian-vector.html"}]}]}</script>
+<meta property="og:image" content="https://rgpot.rgoswami.me/_static/preview.png" />
+<meta name="twitter:image" content="https://rgpot.rgoswami.me/_static/preview.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta property="og:image:alt" content="Hessian-vector products" />
+<meta name="twitter:image:alt" content="Hessian-vector products" />
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://rgpot.rgoswami.me/#software","name":"rgpot","version":"4.3.1","description":"rgpot is a potential-energy library and Cap'n Proto RPC server for atomistic simulation codes.","url":"https://rgpot.rgoswami.me/","codeRepository":"https://github.com/OmniPotentRPC/rgpot","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://crates.io/crates/rgpot-core","https://pypi.org/project/rgpot/","https://github.com/OmniPotentRPC/rgpot"]},{"@type":"WebPage","@id":"https://rgpot.rgoswami.me/explanation/hessian-vector.html#webpage","name":"Hessian-vector products","description":"This page explains why a potential handle computes Hessian-vector products itself and keeps a cached centre, how it reports the scheme that answered","url":"https://rgpot.rgoswami.me/explanation/hessian-vector.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://rgpot.rgoswami.me/#website","name":"rgpot","url":"https://rgpot.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://rgpot.rgoswami.me/explanation/hessian-vector.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://rgpot.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Explanation","item":"https://rgpot.rgoswami.me/explanation.html"},{"@type":"ListItem","position":3,"name":"Hessian-vector products","item":"https://rgpot.rgoswami.me/explanation/hessian-vector.html"}]}]}</script>
 <script defer src="https://antics-api.turtletech.us/antics.js" data-token="e1dd6884b0249e42f0db087e1510fe0e" data-errors="true"></script>
 <script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
 <script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
@@ -1082,7 +1083,12 @@ advertises in <code class="docutils literal notranslate"><span class="pre">caps(
 <code class="docutils literal notranslate"><span class="pre">NWChemPot</span></code> has both analytic hooks for Hartree-Fock and density functional
 theory.
 Its product comes from a whole Hessian that it keeps for the last geometry, so
-the first product at a geometry is the expensive one.</p>
+the first product at a geometry is the expensive one.
+<code class="docutils literal notranslate"><span class="pre">MetatomicPot</span></code> advertises <code class="docutils literal notranslate"><span class="pre">analyticHvp</span></code> and evaluates <code class="docutils literal notranslate"><span class="pre">hessianVectorImpl</span></code> via
+libtorch second-order autograd through a differentiable neighbour-vector graph.
+<code class="docutils literal notranslate"><span class="pre">UmaPot</span></code> advertises <code class="docutils literal notranslate"><span class="pre">analyticHvp</span></code> when an AOTInductor HVP package is embedded in
+the <code class="docutils literal notranslate"><span class="pre">.pt2</span></code> archive, placed beside it as <code class="docutils literal notranslate"><span class="pre">&lt;stem&gt;.hvp.pt2</span></code>, or named in
+<code class="docutils literal notranslate"><span class="pre">UmaConfig::hvp_model_path</span></code>.</p>
 </section>
 <section id="the-scheme-that-ran">
 <h2>The scheme that ran<a class="headerlink" href="#the-scheme-that-ran" title="Link to this heading">#</a></h2>
@@ -1251,7 +1257,7 @@ The Python module uses it.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e6a937a4"></script>
+      <script src="../_static/documentation_options.js?v=0503a316"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -37,6 +37,7 @@ UMA / OMol calculator: neighbour query + AOTI package. :ref:`More...<details-cla
 		UmaPot& :target:`operator=<doxid-classrgpot_1_1_uma_pot_1a71b69e63cef0f518023d3be5d351b912>`(const UmaPot&);
 		void :target:`forceImpl<doxid-classrgpot_1_1_uma_pot_1aded12525fdbb0d25eefdcd9d9c23f159>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		void :ref:`forceBatchImpl<doxid-classrgpot_1_1_uma_pot_1adba21af630a10ae2db55f615b0fdc445>`(const :ref:`ForceBatch<doxid-structrgpot_1_1_force_batch>`& batch) const;
+		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_uma_pot_1a5594f0a1a2677e32ef9052c8d5dd9d1e>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv_out) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_uma_pot_1a019bb20075a03501bca579f1000da723>`() const;
 		const :ref:`UmaConfig<doxid-structrgpot_1_1_uma_config>`& :target:`config<doxid-classrgpot_1_1_uma_pot_1aa19325e9a74bb5c0b2f11705b20e6f03>`() const;
 		void :target:`setChargeSpin<doxid-classrgpot_1_1_uma_pot_1a58c1104e4bb45668135c173868eb83be>`(int charge, int spin);
@@ -68,6 +69,16 @@ Methods
 	void forceBatchImpl(const :ref:`ForceBatch<doxid-structrgpot_1_1_force_batch>`& batch) const
 
 One AOTI call per chunk of up to the package's batch_max same-composition systems (a NEB band). Band packages carry only the batched graph, so a lone system is padded to two.
+
+.. index:: pair: function; hessianVectorImpl
+.. _doxid-classrgpot_1_1_uma_pot_1a5594f0a1a2677e32ef9052c8d5dd9d1e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianVectorImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv_out) const
+
+Exact analytic Hessian-vector product H v evaluated through a compiled AOTInductor HVP graph (embedded ``hvp`` model, sibling ``<stem>.hvp.pt2``, or ``:ref:`UmaConfig::hvp_model_path <doxid-structrgpot_1_1_uma_config_1aec3a5e5b867df36f6efaa32fa09ae916>```).
 
 .. index:: pair: function; caps
 .. _doxid-classrgpot_1_1_uma_pot_1a019bb20075a03501bca579f1000da723:

@@ -3385,6 +3385,26 @@ Packages exported before these keys still load.
 `checkpointProvenance()` leaves every field unset for them, and
 `checkpoint_provenance` reports each key as `None`.
 
+### Analytic Hessian-vector product (`--export-hvp`)
+
+Pass `--export-hvp` to export a companion AOTInductor HVP package alongside the
+energy-and-force package.
+By default it is written to `<stem>.hvp.pt2` beside `--out`, which `UmaPot` and
+`libuma_engine` auto-discover without extra configuration; pass `--hvp-out` to
+choose another path.
+`--hvp-ad-mode` chooses between forward-over-reverse (`jvp`),
+reverse-over-reverse (`vjp`), and `auto` (default: try `jvp`, fall back to `vjp`
+when an operator lacks a forward-mode rule).
+Before the sidecar is kept, it is checked against centered finite differences of
+forces on every validation geometry.
+
+```bash
+export RGPOT_UMA_CHECKPOINT=path/to/uma-s-1p1.pt
+pixi run -e umaexport export-uma-aoti -- \
+    --atoms path/to/geometry.xyz --task omol --charge 0 --spin 1 \
+    --dtype float64 --out uma-omol.pt2 --export-hvp
+```
+
 ### Bounds
 
 | Symbol   | Inputs that share it                      | Default range            | Option        |
@@ -5878,7 +5898,7 @@ Enable the generic loader, not a potlibc-specific feature.
 # [[cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine"))]([cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine")))]
 ```toml
 [dependencies]
-rgpot-core = { version = "4.1.1", features = ["engine"] }
+rgpot-core = { version = "4.3.1", features = ["engine"] }
 ```
 # [[end]([end)]
 
@@ -6079,7 +6099,7 @@ Enable the generic loader, not an engine-specific feature.
 # [[cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine"))]([cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine")))]
 ```toml
 [dependencies]
-rgpot-core = { version = "4.1.1", features = ["engine"] }
+rgpot-core = { version = "4.3.1", features = ["engine"] }
 ```
 # [[end]([end)]
 
@@ -13318,11 +13338,16 @@ Every row is a field of `UmaConfig` in `CppCore/rgpot/UmaPot/UmaConfig.hpp`.
 | `cutoff`         | 6.0    | Angstrom | `UmaConfig::cutoff`         |
 | `max_neighbors`  | 300    | none     | `UmaConfig::max_neighbors`  |
 | `cache_dir`      | empty  | path     | `UmaConfig::cache_dir`      |
+| `hvp_model_path` | empty  | path     | `UmaConfig::hvp_model_path` |
 
 The weights are in the checkpoint, and the package records which checkpoint it
 came from (`UmaPot::checkpointProvenance`). rgpot holds no copy of them.
 An empty `cache_dir` means `$RGPOT_CACHE_DIR`, then `$XDG_CACHE_HOME/rgpot`,
 then `.rgpot-cache` in the working directory.
+When an HVP AOTInductor package is supplied via `hvp_model_path`, an embedded
+`hvp` entry in `model_path`, or a sibling `<stem>.hvp.pt2` file, `UmaPot`
+advertises `caps().analyticHvp = true` and evaluates `hessianVectorImpl`
+through that compiled graph.
 
 #### Example
 
@@ -17322,6 +17347,11 @@ advertises in `caps()`: `hessianVectorImpl` for `analyticHvp`,
 theory.
 Its product comes from a whole Hessian that it keeps for the last geometry, so
 the first product at a geometry is the expensive one.
+`MetatomicPot` advertises `analyticHvp` and evaluates `hessianVectorImpl` via
+libtorch second-order autograd through a differentiable neighbour-vector graph.
+`UmaPot` advertises `analyticHvp` when an AOTInductor HVP package is embedded in
+the `.pt2` archive, placed beside it as `<stem>.hvp.pt2`, or named in
+`UmaConfig::hvp_model_path`.
 
 ### The scheme that ran
 
@@ -28163,6 +28193,10 @@ explicit MetatomicPot(const MetatomicConfig &config);
 The device is chosen by `metatomic_torch::pick_device` from the model's
 supported devices and `device`.
 `TorchDeterminismPolicy::Strict` changes process-global libtorch flags.
+`caps()` advertises `analyticHvp = true`.
+`hessianVectorImpl` evaluates the exact second-derivative product `H v` with
+libtorch reverse-over-reverse autograd through a differentiable neighbour-vector
+graph, rather than finite differences.
 The build option is
 `-Dwith_metatomic=true`; the class is not linked into `librgpot` when `-Dwith_python=true`.
 
@@ -28293,7 +28327,9 @@ That figure is the test's parity pin, not a value from the paper.
   (default `omol`), `device` (default `cpu`), `charge` (default 0), `spin`
   (integer from 0 to 100, default 1), `cutoff` (default 6.0),
   `max_neighbors` (default 300), `cache_dir` (default empty; the root of the
-  persistent cache the package is unpacked into).
+  persistent cache the package is unpacked into), `hvp_model_path` (default
+  empty; optional AOTInductor `.pt2` package for analytic Hessian-vector
+  products).
 - Units :: `cutoff` in Angstrom; `charge` in elementary charges; the other
   fields have no unit.
 - Outputs :: a plain struct read by `UmaPot`.
@@ -28354,6 +28390,12 @@ explicit UmaPot(const UmaConfig &config);
 
 The build option is
 `-Dwith_metatomic=true`; the class is not linked into `librgpot` when `-Dwith_python=true`.
+When `model_path` carries an embedded `hvp` model, a sibling `<stem>.hvp.pt2`
+archive exists beside `model_path`, or `UmaConfig::hvp_model_path` is set,
+`caps()` advertises `analyticHvp = true` and `hessianVectorImpl` evaluates the
+compiled AOTInductor HVP graph.
+Otherwise `caps().analyticHvp` is false and `hessianVectorImpl` throws
+`std::logic_error`.
 
 #### `rgpot::UmaPot::config`
 
@@ -46139,11 +46181,6 @@ source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
-## Unreleased
-
-Keep `AotiPublicationTest` writers active until a concurrent read completes.
-Apply the same synchronization to `AotiPublicationStressTest`.
-
 ---
 
 # Citing rgpot
@@ -46883,9 +46920,9 @@ The `pull_request` trigger in `.github/workflows/ci-orchestrator.yml` reads:
 
 ```yaml
 pull_request:
+  types: [opened, synchronize, reopened, closed]
   branches: [main, develop]
   paths-ignore:
-    - docs/**
     - '**/*.md'
     - newsfragments/**
     - LICENSE
@@ -46895,7 +46932,7 @@ The workflow skips a pull request whose files all match these patterns.
 Such a pull request runs neither the `towncrier` job nor the `prek` job.
 The `prek` job runs the fragment checker.
 Any other pull request runs the `towncrier` job, so it needs a fragment.
-This covers code, build files and CI files such as the workflows.
+This covers code, `docs/`, build files and CI files such as the workflows.
 The job runs `potctl ci towncrier-check --compare-with <base sha>`.
 That command runs `towncrier check`, which fails without a new fragment.
 `towncrier check` passes without one when the pull request changes

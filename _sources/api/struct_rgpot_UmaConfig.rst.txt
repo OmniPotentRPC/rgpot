@@ -29,6 +29,7 @@ UMA / OMol calculator configuration. :ref:`More...<details-structrgpot_1_1_uma_c
 		double :ref:`cutoff<doxid-structrgpot_1_1_uma_config_1a63261db84609cde3f7c77d4919a21a59>` = 6.0;
 		int :target:`max_neighbors<doxid-structrgpot_1_1_uma_config_1a87b174d24b7b36ff0a4261a6c11e338e>` = 300;
 		std::string :ref:`cache_dir<doxid-structrgpot_1_1_uma_config_1a9135172f5cb84f1dda7be99e6e5adf3f>`;
+		std::string :ref:`hvp_model_path<doxid-structrgpot_1_1_uma_config_1aec3a5e5b867df36f6efaa32fa09ae916>`;
 	};
 .. _details-structrgpot_1_1_uma_config:
 
@@ -61,4 +62,14 @@ Cutoff in angstrom. The package's embedded ``:ref:`cutoff <doxid-structrgpot_1_1
 	std::string cache_dir
 
 Root of the persistent cache the package is unpacked into, under ``aoti/<sha256 of the .pt2>.model/``. Empty means ``$RGPOT_CACHE_DIR``, then ``$XDG_CACHE_HOME/rgpot``, then ``.rgpot-cache`` in the working directory. Nothing is written to the system temporary directory.
+
+.. index:: pair: variable; hvp_model_path
+.. _doxid-structrgpot_1_1_uma_config_1aec3a5e5b867df36f6efaa32fa09ae916:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string hvp_model_path
+
+Optional AOTInductor ``.pt2`` carrying the analytic Hessian-vector product graph exported by ``scripts/export_uma_aoti.py --export-hvp``. When empty, ``:ref:`UmaPot <doxid-classrgpot_1_1_uma_pot>``` auto-discovers an embedded ``hvp`` model inside ``model_path`` or a sibling ``<stem>.hvp.pt2`` next to ``model_path``.
 

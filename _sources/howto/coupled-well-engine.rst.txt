@@ -176,7 +176,7 @@ Enable the generic loader, not an engine-specific feature.
 .. code:: toml
 
     [dependencies]
-    rgpot-core = { version = "4.1.1", features = ["engine"] }
+    rgpot-core = { version = "4.3.1", features = ["engine"] }
 
 ``rgpot_core::engine::CoupledWellConfig`` is the typed create message.
 It is

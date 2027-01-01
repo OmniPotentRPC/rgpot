@@ -191,7 +191,7 @@ Enable the generic loader, not a potlibc-specific feature.
 .. code:: toml
 
     [dependencies]
-    rgpot-core = { version = "4.1.1", features = ["engine"] }
+    rgpot-core = { version = "4.3.1", features = ["engine"] }
 
 ``rgpot_core::engine::PotlibcConfig`` is the typed create message.
 It is

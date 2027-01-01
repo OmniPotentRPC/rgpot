@@ -1292,8 +1292,8 @@ Overview
 	#define :target:`NWCHEMC_ABI_VERSION<doxid-nwchem__c__abi_8h_1a735bbfe20e860e22d592e7461bc1aaa9>`
 	#define :target:`NWCHEMC_PRE_SYMBOL_GENERATION<doxid-nwchem__c__abi_8h_1a9547b3735c11c5f8b93ca64007063e5c>`
 	#define :ref:`ORCAC_ABI_VERSION<doxid-orcac_8h_1ac780f36327f3bdb2e190ba8a474f13e0>`
-	#define :target:`POCKETFFT_CACHE_SIZE<doxid-pocketfft_8hpp_1a9e604bcf20603d70b62b233d3f306714>`
 	#define :target:`POCKETFFT_CACHE_SIZE<doxid-_fast_d4_8cc_1a9e604bcf20603d70b62b233d3f306714>`
+	#define :target:`POCKETFFT_CACHE_SIZE<doxid-pocketfft_8hpp_1a9e604bcf20603d70b62b233d3f306714>`
 	#define :target:`POCKETFFT_CACHE_SIZE<doxid-_electro_8cc_1a9e604bcf20603d70b62b233d3f306714>`
 	#define :target:`POCKETFFT_NAMESPACE<doxid-pocketfft_8hpp_1ab5d5182333b962e7f38a1c2511ce2586>`
 	#define :target:`POCKETFFT_NOINLINE<doxid-pocketfft_8hpp_1a7020984e0ca1d6e565629ca6e7c1a7e0>`
@@ -1321,9 +1321,9 @@ Overview
 	#define :target:`RGPOT_ARCH_UNKNOWN<doxid-_cxx_layout_8hpp_1a0f3ef228caa3d0444772e2b810d06e4e>`
 	#define :ref:`RGPOT_BORN_IMAGES<doxid-_born_images_8cc_1a22cbf1c377c131dd71a88aef13e190c3>`
 	#define :ref:`RGPOT_BUCK_IMAGES<doxid-_buckingham_images_8cc_1a46f482fa23a6f8d1fc4b925c4bf24a9d>`
-	#define :target:`RGPOT_BUILD_REVISION<doxid-_engine_table_8cc_1a5e60ed30b6a3d29a16c142695d7a5c0d>`
 	#define :target:`RGPOT_BUILD_REVISION<doxid-_x_t_b_engine_abi_8cc_1a5e60ed30b6a3d29a16c142695d7a5c0d>`
 	#define :target:`RGPOT_BUILD_REVISION<doxid-_handshake_8hpp_1a5e60ed30b6a3d29a16c142695d7a5c0d>`
+	#define :target:`RGPOT_BUILD_REVISION<doxid-_engine_table_8cc_1a5e60ed30b6a3d29a16c142695d7a5c0d>`
 	#define :target:`RGPOT_BUILD_VERSION<doxid-_handshake_8hpp_1a5d41ef1b9d934d21f189be192110ee09>`
 	#define :target:`RGPOT_CALC_API<doxid-calculator__mpi__abi_8h_1a2949c2ad7b529357d92b6e79dc6cd5fd>`
 	#define :ref:`RGPOT_COINCIDENT_COLD<doxid-_coincident_8hpp_1ad68861766048b3bd972e0f27aabe9225>`
@@ -1438,6 +1438,7 @@ Overview
 	#define :target:`VERB<doxid-_e_m_t_8cpp_1aada213ebc99d6c8aa948ea8f765d1868>`(x)
 	#define :ref:`XXH_FORCE_MEMORY_ACCESS<doxid-_potential_cache_8cc_1a04b48241beb7c34e5929d328cf5cc71a>`
 	#define :target:`XXH_INLINE_ALL<doxid-_potential_cache_8cc_1a5a61b869708b770ad75e3e063a2f9273>`
+	#define :target:`rgpot_pair_gupta_exp<doxid-gupta_8c_1a1f710da7c0d63931c703c4abcfd3e604>`
 	#define :target:`rgpot_pair_morse_exp<doxid-cambridge__morse_8c_1a0dcce5a3a8dc657134b4d611ba5e1d95>`
 
 .. _details-global:

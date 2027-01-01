@@ -30,6 +30,7 @@ Overview
 		MetatomicPot& :target:`operator=<doxid-classrgpot_1_1_metatomic_pot_1aa2f36d3e7b3deef3421e10ac45f46bef>`(const MetatomicPot&);
 		void :target:`forceImpl<doxid-classrgpot_1_1_metatomic_pot_1a85936bb9b3fc63fee08f34ae1e02ad5c>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		void :ref:`forceBatchImpl<doxid-classrgpot_1_1_metatomic_pot_1a91a7f1d987a2b25bb473f5550b300bfc>`(const :ref:`ForceBatch<doxid-structrgpot_1_1_force_batch>`& batch) const;
+		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_metatomic_pot_1a0dcc978a241959e02a8e63661d585eec>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv_out) const;
 		void :ref:`setChargeSpin<doxid-classrgpot_1_1_metatomic_pot_1a4862f5d490e057346139894157675440>`(int charge, int spin);
 		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_metatomic_pot_1a07e40012c9e7f6ca216f53a4957ff2c7>`() const;
 		bool :ref:`readsCharge<doxid-classrgpot_1_1_metatomic_pot_1ad9d83dad90235c59b18a960ff9cd40f0>`() const;
@@ -55,6 +56,16 @@ Methods
 	void forceBatchImpl(const :ref:`ForceBatch<doxid-structrgpot_1_1_force_batch>`& batch) const
 
 One model forward over the batch when no orientation average is on. Rotations stay on the per-system path, which owns that average.
+
+.. index:: pair: function; hessianVectorImpl
+.. _doxid-classrgpot_1_1_metatomic_pot_1a0dcc978a241959e02a8e63661d585eec:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianVectorImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv_out) const
+
+Exact Hessian-vector product H v via Torch higher-order autograd (reverse-over-reverse through differentiable neighbour pair vectors).
 
 .. index:: pair: function; setChargeSpin
 .. _doxid-classrgpot_1_1_metatomic_pot_1a4862f5d490e057346139894157675440:
