@@ -41,6 +41,19 @@ namespace {
 // The C API version is 1.0.0 up to 6.7.1 and 2.0.0 from 6.8.0 on.
 bool beforeXtb68() { return xtb_getAPIVersion() < 20000; }
 
+bool methodSupportsPeriodic(GFNMethod method) {
+  switch (method) {
+  case GFNMethod::GFNFF:
+  case GFNMethod::GFN0xTB:
+    return true;
+  case GFNMethod::GFN1xTB:
+    return beforeXtb68();
+  case GFNMethod::GFN2xTB:
+    return false;
+  }
+  return false;
+}
+
 bool numbersDiffer(const std::vector<int> &stored, const int *atmnrs,
                    size_t n) {
   if (stored.size() != n)
@@ -91,41 +104,29 @@ double maxBoxMove(bool has_previous, const double previous[9],
   return std::sqrt(furthest2);
 }
 
-// An axis is periodic when its lattice vector (a row of the row-major box)
-// has nonzero length. GFN2-xTB needs multipoles, which libxtb does not
-// provide under periodic boundary conditions, so it always sees an isolated
-// system. A null or all-zero box gives an isolated molecule for every method.
+// Methods with native periodic support (GFN-FF, GFN0-xTB, and GFN1-xTB on
+// xtb before 6.8.0) run 3D periodic for any nonsingular box and isolated (0D)
+// for a null or all-zero box. Partial 1D/2D boxes are refused because
+// libxtb's GFN-FF corrupts heap memory on mixed periodicity and GFN0/GFN1
+// require a positive 3D cell volume. Methods without native periodic support
+// (GFN2-xTB, and GFN1-xTB from xtb 6.8.0 on) always see an isolated system.
 void periodicityFromBox(const double *box, GFNMethod method, bool periodic[3]) {
   periodic[0] = periodic[1] = periodic[2] = false;
-  if (!box || method == GFNMethod::GFN2xTB)
+  if (!box || !methodSupportsPeriodic(method))
     return;
+  bool any_nonzero = false;
   for (int i = 0; i < 9; ++i) {
     if (!std::isfinite(box[i]))
       throw std::invalid_argument("XTBPot: the cell must be finite");
+    any_nonzero = any_nonzero || box[i] != 0.0;
   }
-  int count = 0;
-  int active[3] = {0, 0, 0};
-  for (int axis = 0; axis < 3; ++axis) {
-    const double *v = box + 3 * axis;
-    periodic[axis] = v[0] * v[0] + v[1] * v[1] + v[2] * v[2] > 0.0;
-    if (periodic[axis])
-      active[count++] = axis;
-  }
-  if (count == 3 && !(cellVolume(box) > 0.0)) {
+  if (!any_nonzero)
+    return;
+  if (!(cellVolume(box) > 0.0)) {
     throw std::invalid_argument(
         "XTBPot: the cell is singular; pass an all-zero box for a molecule");
   }
-  if (count == 2) {
-    const double *a = box + 3 * active[0];
-    const double *b = box + 3 * active[1];
-    const double cx = a[1] * b[2] - a[2] * b[1];
-    const double cy = a[2] * b[0] - a[0] * b[2];
-    const double cz = a[0] * b[1] - a[1] * b[0];
-    if (!(cx * cx + cy * cy + cz * cz > 0.0)) {
-      throw std::invalid_argument(
-          "XTBPot: the periodic cell vectors are collinear");
-    }
-  }
+  periodic[0] = periodic[1] = periodic[2] = true;
 }
 
 // Translates the atoms so their centroid sits at the cell center, then folds
@@ -601,7 +602,7 @@ uint64_t XTBPot::paramsKey() const noexcept {
 
 FusedSettingsSpec XTBPot::fusedSettings() const {
   FusedSettingsSpec spec;
-  spec.periodic = m_config.method != GFNMethod::GFN2xTB ? 7u : 0u;
+  spec.periodic = caps().periodic ? 7u : 0u;
   spec.spin = m_config.uhf;
   spec.sccMaxIterations = static_cast<unsigned>(m_config.max_iterations);
   spec.charge = m_config.charge;
@@ -723,7 +724,8 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     double charge = m_config.charge;
     int uhf = m_config.uhf;
     m_mol = xtb_newMolecule(m_env, &intN, in.atmnrs, m_pos_bohr.data(), &charge,
-                            &uhf, box_bohr, periodicity);
+                            &uhf, any_periodic ? box_bohr : nullptr,
+                            periodicity);
     if (!m_mol) {
       // The refusal leaves the environment in an error state that shifts
       // the forces of the next single point.
@@ -742,7 +744,8 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     }
     m_initialized = true;
   } else {
-    xtb_updateMolecule(m_env, m_mol, m_pos_bohr.data(), box_bohr);
+    xtb_updateMolecule(m_env, m_mol, m_pos_bohr.data(),
+                       any_periodic ? box_bohr : nullptr);
     if (!reuse && m_has_wavefunction)
       freshResults();
   }

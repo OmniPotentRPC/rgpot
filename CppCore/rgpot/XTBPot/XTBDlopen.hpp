@@ -53,8 +53,7 @@ public:
   [[nodiscard]] bool available() const noexcept { return m_pot != nullptr; }
 
   [[nodiscard]] PotCaps caps() const noexcept {
-    return {.reentrancy = Reentrancy::PerInstance,
-            .periodic = m_config.method != GFNMethod::GFN2xTB};
+    return {.reentrancy = Reentrancy::PerInstance, .periodic = m_periodic};
   }
 
   /**
@@ -143,6 +142,7 @@ private:
   set_rescue_fn m_set_rescue{nullptr};
   reused_fn m_rescue{nullptr};
   revision_fn m_revision{nullptr};
+  bool m_periodic{false};
 };
 
 } // namespace rgpot

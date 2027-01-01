@@ -130,6 +130,10 @@ RGPOT_XTB_API int rgpot_xtb_scc_rescue(const RgpotXtbPot *pot);
  * The pointer refers to static storage. */
 RGPOT_XTB_API const char *rgpot_xtb_source_revision(void);
 
+/** 1 when the engine handle supports periodic boundary conditions for its
+ * configured method and linked libxtb version, 0 otherwise or for NULL. */
+RGPOT_XTB_API int rgpot_xtb_is_periodic(const RgpotXtbPot *pot);
+
 #ifdef __cplusplus
 }
 #endif

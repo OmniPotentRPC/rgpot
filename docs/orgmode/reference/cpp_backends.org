@@ -1484,7 +1484,8 @@ explicit TBLitePot(const TBLiteConfig &config);
   result cannot be created.
   A force throws =std::runtime_error= on a tblite structure, calculator,
   geometry update or SCF error.
-  A singular cell throws =std::invalid_argument=; an all-zero box is a molecule.
+  A non-finite or singular cell throws =std::invalid_argument=; a null or
+  all-zero box is a molecule (=kCellOptional = true=).
 
 The first force builds the structure and the calculator from that call's atoms.
 Later forces of the same atoms only update the geometry.
@@ -1574,12 +1575,17 @@ explicit XTBPot(const XTBConfig &config);
   eV/Angstrom, stress in eV/Angstrom^3.
   The class sends positions and cell in bohr and converts the Hartree energy and
   the Hartree/bohr gradient.
-  The molecule is created non-periodic in all three directions, so libxtb
-  returns a zero virial.
+  GFN-FF and GFN0-xTB, and GFN1-xTB on libxtb before 6.8.0 (API below 20000),
+  report =caps().periodic = true= and evaluate a positive-volume box with 3D
+  periodic boundary conditions and a null or all-zero box as an isolated
+  molecule (=kCellOptional = true=).
+  GFN2-xTB and GFN1-xTB on libxtb 6.8.0 and newer report
+  =caps().periodic = false= and evaluate an isolated molecule.
   =caps().stress= is false.
   A force call clears =has_stress= and the tensor before it runs.
-  A request then throws =std::invalid_argument= instead of reporting that zero,
-  and a later failure leaves both clear.
+  A stress request, or a non-finite, singular or partial-periodicity box on a
+  periodic method, throws =std::invalid_argument=, and a later failure leaves
+  both clear.
 - Outputs :: a potential that calls the linked libxtb C API.
 - Errors :: =std::runtime_error= from the constructor when the xtb environment,
   calculator or results cannot be created.
@@ -1763,7 +1769,7 @@ void setMaxIterations(int iterations);
   temperature, SCC iteration budget and, as the engine build, the libxtb API
   version, the method and =-turned= when the molecule goes to xtb in the rotated
   frame that an xtb before 6.8.0 needs.
-  The potential is non-periodic, so =periodic= is 0.
+  =periodic= is 7 when =caps().periodic= is true and 0 otherwise.
   =PotentialHandle::from_impl= installs them as the key of the fused cache.
 - Errors :: none.
 
@@ -1880,8 +1886,12 @@ void forceImpl(const ForceInput &in, ForceOut *out) const;
 - Outputs :: =out->energy=, =out->F= and =out->variance= from =rgpot_xtb_force=.
   A successful call sets =out->has_stress= to 0 and zeros =out->stress=.
   The engine does not compute a stress.
+  =caps().periodic= follows =rgpot_xtb_is_periodic= when the engine exports it,
+  and is false for an older engine.
   A failed call throws before that write.
-- Errors :: =rgpot::SccNotConverged= when =rgpot_xtb_force= returns
+- Errors :: =std::invalid_argument= on a stress request, a non-finite or
+  singular box on a periodic method, or =RGPOT_XTB_RC_INVALID_ARGUMENT=;
+  =rgpot::SccNotConverged= when =rgpot_xtb_force= returns
   =RGPOT_XTB_RC_SCC_NOT_CONVERGED=, =rgpot::Gfn2AfterGfn0= for =RGPOT_XTB_RC_GFN2_AFTER_GFN0=,
   and =std::runtime_error= with the return code for any other nonzero value.
 

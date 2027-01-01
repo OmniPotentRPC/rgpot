@@ -6,6 +6,7 @@
 #include "rgpot/abi/EngineDlopen.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -83,6 +84,7 @@ XTBDlopen::XTBDlopen(const XTBDlopenConfig &config) : m_config(config.xtb) {
   m_set_rescue = lib.sym_optional<set_rescue_fn>("rgpot_xtb_set_scc_rescue");
   m_rescue = lib.sym_optional<reused_fn>("rgpot_xtb_scc_rescue");
   m_revision = lib.sym_optional<revision_fn>("rgpot_xtb_source_revision");
+  auto is_periodic = lib.sym_optional<reused_fn>("rgpot_xtb_is_periodic");
   if (!abi_fn || !m_create || !m_destroy || !m_force || !m_reset ||
       !m_set_warm || !m_warm_move || !m_set_min_gap || !m_min_gap ||
       !m_reused) {
@@ -112,6 +114,7 @@ XTBDlopen::XTBDlopen(const XTBDlopenConfig &config) : m_config(config.xtb) {
   if (!m_pot) {
     throw std::runtime_error(std::string("XTBDlopen: create failed: ") + err);
   }
+  m_periodic = is_periodic ? is_periodic(m_pot) != 0 : false;
   m_set_warm(m_pot, config.xtb.warm_move);
   m_set_min_gap(m_pot, config.xtb.warm_min_gap);
   if (!config.xtb.scc_rescue)
@@ -193,7 +196,7 @@ XTBDlopen::~XTBDlopen() {
 
 FusedSettingsSpec XTBDlopen::fusedSettings() const {
   FusedSettingsSpec spec;
-  spec.periodic = m_config.method != GFNMethod::GFN2xTB ? 7u : 0u;
+  spec.periodic = m_periodic ? 7u : 0u;
   spec.spin = m_config.uhf;
   spec.sccMaxIterations = static_cast<unsigned>(m_config.max_iterations);
   spec.charge = m_config.charge;
@@ -220,10 +223,25 @@ void XTBDlopen::forceImpl(const ForceInput &in, ForceOut *out) const {
   }
   if (!m_force || !m_pot)
     throw std::runtime_error("XTBDlopen: engine not available");
-  const bool check_periodic =
-      m_config.method != GFNMethod::GFN2xTB && in.box != nullptr;
+  bool periodic_box = false;
+  if (m_periodic && in.box != nullptr) {
+    bool any_nonzero = false;
+    for (int i = 0; i < 9; ++i) {
+      if (!std::isfinite(in.box[i]))
+        throw std::invalid_argument("XTBDlopen: the cell must be finite");
+      any_nonzero = any_nonzero || in.box[i] != 0.0;
+    }
+    if (any_nonzero) {
+      if (!(cellVolume(in.box) > 0.0)) {
+        throw std::invalid_argument(
+            "XTBDlopen: the cell is singular; pass an all-zero box for a "
+            "molecule");
+      }
+      periodic_box = true;
+    }
+  }
   nlist::requireSeparateAtoms(
-      in.pos, in.nAtoms, check_periodic ? in.box : nullptr,
+      in.pos, in.nAtoms, periodic_box ? in.box : nullptr,
       "XTBDlopen: the force is undefined for coincident atoms");
   const double zero_box[9] = {};
   const double *box = in.box ? in.box : zero_box;

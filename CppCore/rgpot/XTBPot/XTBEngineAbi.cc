@@ -127,6 +127,12 @@ int rgpot_xtb_scc_rescue(const RgpotXtbPot *pot) {
 
 const char *rgpot_xtb_source_revision(void) { return RGPOT_BUILD_REVISION; }
 
+int rgpot_xtb_is_periodic(const RgpotXtbPot *pot) {
+  if (!pot || !pot->pot)
+    return 0;
+  return pot->pot->caps().periodic ? 1 : 0;
+}
+
 int rgpot_xtb_force(RgpotXtbPot *pot, long nAtoms, const double *positions,
                     const int *atomicNrs, double *forces, double *energy,
                     double *variance, const double *box) {

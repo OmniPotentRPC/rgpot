@@ -122,12 +122,16 @@ public:
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
 
   /// Native handles are per-instance; concurrent use needs one instance
-  /// per thread. GFN0-xTB, GFN1-xTB and GFN-FF derive per-axis periodicity
-  /// from nonzero rows of the box; GFN2-xTB runs isolated because libxtb
-  /// lacks multipoles under periodic boundary conditions.
+  /// per thread. GFN0-xTB and GFN-FF run 3D periodic with a positive-volume
+  /// box, and GFN1-xTB does as well on libxtb before 6.8.0 (API < 20000).
+  /// xtb 6.8.0 removed native periodic GFN1-xTB, and GFN2-xTB always runs
+  /// isolated because libxtb lacks multipoles under periodic boundaries.
   [[nodiscard]] PotCaps caps() const noexcept override {
-    return {.reentrancy = Reentrancy::PerInstance,
-            .periodic = m_config.method != GFNMethod::GFN2xTB};
+    const bool periodic =
+        m_config.method == GFNMethod::GFNFF ||
+        m_config.method == GFNMethod::GFN0xTB ||
+        (m_config.method == GFNMethod::GFN1xTB && xtb_getAPIVersion() < 20000);
+    return {.reentrancy = Reentrancy::PerInstance, .periodic = periodic};
   }
 
 private:

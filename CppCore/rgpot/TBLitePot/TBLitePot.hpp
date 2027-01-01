@@ -23,6 +23,9 @@ struct TBLiteConfig {
 
 class TBLitePot : public Potential<TBLitePot> {
 public:
+  /// Accepts a periodic cell or a null/all-zero box (isolated molecule).
+  static constexpr bool kCellOptional = true;
+
   TBLitePot();
   explicit TBLitePot(const TBLiteConfig &config);
   ~TBLitePot();

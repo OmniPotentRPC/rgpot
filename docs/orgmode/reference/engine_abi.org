@@ -1645,7 +1645,7 @@ int rgpot_xtb_reused_wavefunction(const RgpotXtbPot *pot);
 - Outputs :: 1 when =XTBPot::reusedWavefunction= is true, else 0; 0 for NULL.
 - Errors :: none.
 
-The four entries below are optional: an engine built before them lacks them, and
+The five entries below are optional: an engine built before them lacks them, and
 =XTBDlopen= probes them with =dlsym=, so =RGPOT_XTB_ABI_VERSION= stays 1.
 
 *** =rgpot_xtb_last_eval_flags=
@@ -1701,6 +1701,19 @@ const char *rgpot_xtb_source_revision(void);
 - Units :: none.
 - Outputs :: the source revision the engine was built from, or the empty string;
   static storage.
+- Errors :: none.
+
+*** =rgpot_xtb_is_periodic=
+
+#+attr_rgpot: signature
+#+begin_src c
+int rgpot_xtb_is_periodic(const RgpotXtbPot *pot);
+#+end_src
+
+- Inputs :: =pot=, a handle or NULL.
+- Units :: none.
+- Outputs :: 1 when =XTBPot::caps().periodic= is true for the handle's method
+  and linked libxtb version, 0 otherwise or for NULL.
 - Errors :: none.
 
 ** Metatomic table

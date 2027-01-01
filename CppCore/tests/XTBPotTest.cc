@@ -1125,9 +1125,10 @@ TEST_CASE("XTBPot forces are the slope of the energy for bonds on an axis",
   // before 6.8.0 no GFN2 can be loaded after it. XTBAfterGfn0Test covers that.
   const auto method =
       GENERATE(rgpot::GFNMethod::GFN1xTB, rgpot::GFNMethod::GFN2xTB);
-  // GFN2-xTB is non-periodic, so a 2 A box narrower than the molecule must
-  // not matter. GFN1-xTB derives periodicity from nonzero box rows, so an
-  // all-zero box tests the isolated molecule and 60 A tests a periodic cell.
+  // GFN2-xTB is always non-periodic, so a 2 A box narrower than the molecule
+  // must not matter. GFN1-xTB is periodic on xtb < 6.8.0 (so 0 A tests the
+  // isolated molecule and 60 A tests a periodic cell) and non-periodic on
+  // xtb >= 6.8.0 (where both run isolated).
   const double edge = method == rgpot::GFNMethod::GFN2xTB
                           ? GENERATE(60.0, 2.0)
                           : GENERATE(60.0, 0.0);
@@ -1285,25 +1286,23 @@ PeriodicEval eval_periodic(const Pot &pot, const std::array<double, 9> &pos,
 
 TEST_CASE("XTBPot and XTBDlopen advertise periodicity per method",
           "[xtb][linked][dlopen][periodic]") {
-  {
-    rgpot::XTBConfig cfg;
-    cfg.method = rgpot::GFNMethod::GFN2xTB;
-    rgpot::XTBPot linked(cfg);
-    CHECK_FALSE(linked.caps().periodic);
-    CHECK_FALSE(linked.caps().stress);
-    rgpot::XTBDlopen dl(dlopen_cfg(cfg));
-    CHECK_FALSE(dl.caps().periodic);
-    CHECK_FALSE(dl.caps().stress);
-  }
-  for (auto method : {rgpot::GFNMethod::GFN1xTB, rgpot::GFNMethod::GFNFF}) {
+  const bool gfn1_periodic = xtb_getAPIVersion() < 20000;
+  const std::pair<rgpot::GFNMethod, bool> cases[] = {
+      {rgpot::GFNMethod::GFN2xTB, false},
+      {rgpot::GFNMethod::GFN1xTB, gfn1_periodic},
+      {rgpot::GFNMethod::GFNFF, true},
+  };
+  for (const auto &[method, expect_periodic] : cases) {
     rgpot::XTBConfig cfg;
     cfg.method = method;
     rgpot::XTBPot linked(cfg);
-    CHECK(linked.caps().periodic);
+    CHECK(linked.caps().periodic == expect_periodic);
     CHECK_FALSE(linked.caps().stress);
+    CHECK(linked.fusedSettings().periodic == (expect_periodic ? 7u : 0u));
     rgpot::XTBDlopen dl(dlopen_cfg(cfg));
-    CHECK(dl.caps().periodic);
+    CHECK(dl.caps().periodic == expect_periodic);
     CHECK_FALSE(dl.caps().stress);
+    CHECK(dl.fusedSettings().periodic == (expect_periodic ? 7u : 0u));
   }
 }
 
@@ -1312,6 +1311,7 @@ TEST_CASE("XTBPot and XTBDlopen treat a nonzero box as periodic",
   const auto method =
       GENERATE(rgpot::GFNMethod::GFN1xTB, rgpot::GFNMethod::GFNFF);
   PeriodicFixture fx;
+  const std::array<double, 9> zero{};
   rgpot::XTBConfig cfg;
   cfg.method = method;
   cfg.accuracy = 0.01;
@@ -1321,6 +1321,18 @@ TEST_CASE("XTBPot and XTBDlopen treat a nonzero box as periodic",
   imaged[8] -= kPeriodicEdge; // and one lattice vector along -z
 
   rgpot::XTBPot pot(cfg);
+  rgpot::XTBDlopen dl(dlopen_cfg(cfg));
+  if (!pot.caps().periodic) {
+    // xtb >= 6.8.0 removed native periodic GFN1-xTB: both zero and nonzero
+    // boxes evaluate the isolated molecule.
+    const auto iso = eval_periodic(pot, fx.pos, fx.z, zero.data());
+    const auto boxed = eval_periodic(pot, fx.pos, fx.z, fx.box.data());
+    const auto dl_boxed = eval_periodic(dl, fx.pos, fx.z, fx.box.data());
+    CHECK_THAT(boxed.energy, WithinAbs(iso.energy, 1e-6));
+    CHECK_THAT(dl_boxed.energy, WithinAbs(iso.energy, 1e-6));
+    return;
+  }
+
   const auto base = eval_periodic(pot, fx.pos, fx.z, fx.box.data());
   const auto shifted = eval_periodic(pot, imaged, fx.z, fx.box.data());
   CHECK(base.has_stress == 0);
@@ -1330,7 +1342,6 @@ TEST_CASE("XTBPot and XTBDlopen treat a nonzero box as periodic",
   }
 
   // dlopen engine matches linked XTBPot on both original and shifted images.
-  rgpot::XTBDlopen dl(dlopen_cfg(cfg));
   const auto dl_base = eval_periodic(dl, fx.pos, fx.z, fx.box.data());
   const auto dl_shifted = eval_periodic(dl, imaged, fx.z, fx.box.data());
   CHECK(dl_base.has_stress == 0);
@@ -1342,19 +1353,25 @@ TEST_CASE("XTBPot and XTBDlopen treat a nonzero box as periodic",
   }
 }
 
-TEST_CASE("XTBPot periodic GFN1 forces match central differences on axis bonds",
+TEST_CASE("XTBPot periodic forces match central differences on axis bonds",
           "[xtb][linked][periodic][axis]") {
-  // Water with one O-H bond along +x inside a 6 A periodic cell: tests that
-  // xtb < 6.8 rotation rotates both coordinates and lattice vectors cleanly.
+  // Water with one O-H bond along +x inside a 6 A periodic cell: verifies
+  // periodic gradients on GFN-FF and, on xtb < 6.8.0, that GFN1-xTB rotates
+  // both coordinates and lattice vectors cleanly.
+  const auto method =
+      GENERATE(rgpot::GFNMethod::GFNFF, rgpot::GFNMethod::GFN1xTB);
   rgpot::XTBConfig cfg;
-  cfg.method = rgpot::GFNMethod::GFN1xTB;
+  cfg.method = method;
   cfg.accuracy = 0.01;
+  rgpot::XTBPot pot(cfg);
+  if (!pot.caps().periodic)
+    return;
+
   const std::array<double, 9> box{kPeriodicEdge, 0.0, 0.0, 0.0, kPeriodicEdge,
                                   0.0,           0.0, 0.0, kPeriodicEdge};
   std::array<double, 9> pos{1.0, 1.0, 1.0, 1.96, 1.0, 1.0, 0.76, 1.93, 1.0};
   const std::array<int, 3> z{8, 1, 1};
 
-  rgpot::XTBPot pot(cfg);
   const auto base = eval_periodic(pot, pos, z, box.data());
   const double h = 1e-3;
   for (size_t i = 0; i < 9; ++i) {
@@ -1364,7 +1381,7 @@ TEST_CASE("XTBPot periodic GFN1 forces match central differences on axis bonds",
     pos[i] = orig - h;
     const double down = eval_periodic(pot, pos, z, box.data()).energy;
     pos[i] = orig;
-    INFO("component " << i);
+    INFO("method " << static_cast<int>(method) << " component " << i);
     CHECK_THAT(base.forces[i], WithinAbs(-(up - down) / (2.0 * h), 1e-3));
   }
 }
@@ -1372,7 +1389,7 @@ TEST_CASE("XTBPot periodic GFN1 forces match central differences on axis bonds",
 TEST_CASE("XTBPot switches between periodic, resized, and isolated boxes",
           "[xtb][linked][periodic]") {
   const auto method =
-      GENERATE(rgpot::GFNMethod::GFN1xTB, rgpot::GFNMethod::GFNFF);
+      GENERATE(rgpot::GFNMethod::GFNFF, rgpot::GFNMethod::GFN1xTB);
   PeriodicFixture fx;
   const std::array<double, 9> zero{};
   const std::array<double, 9> wider{8.0, 0.0, 0.0, 0.0, 8.0,
@@ -1382,6 +1399,8 @@ TEST_CASE("XTBPot switches between periodic, resized, and isolated boxes",
   cfg.method = method;
   cfg.accuracy = 0.01;
   rgpot::XTBPot session(cfg);
+  if (!session.caps().periodic)
+    return;
 
   const auto eval_fresh = [&](const double *box) {
     rgpot::XTBPot fresh(cfg);
@@ -1413,52 +1432,66 @@ TEST_CASE("XTBPot switches between periodic, resized, and isolated boxes",
   }
 }
 
-TEST_CASE("XTBPot refuses singular, non-finite, stress, and coincident periodic inputs",
-          "[xtb][linked][periodic][stress]") {
+TEST_CASE("XTBPot and XTBDlopen refuse singular, non-finite, stress, and coincident periodic inputs",
+          "[xtb][linked][dlopen][periodic][stress]") {
+  const auto method =
+      GENERATE(rgpot::GFNMethod::GFNFF, rgpot::GFNMethod::GFN1xTB);
   PeriodicFixture fx;
   rgpot::XTBConfig cfg;
-  cfg.method = rgpot::GFNMethod::GFN1xTB;
-  rgpot::XTBPot pot(cfg);
+  cfg.method = method;
+  rgpot::XTBPot linked(cfg);
+  if (!linked.caps().periodic)
+    return;
+  rgpot::XTBDlopen dl(dlopen_cfg(cfg));
 
-  auto check_refused_invalid = [&](const std::array<double, 9> &box,
-                                   bool stress) {
+  auto check_all_refusals = [&](const auto &pot) {
+    auto check_refused_invalid = [&](const std::array<double, 9> &box,
+                                     bool stress) {
+      std::array<double, 9> forces{};
+      rgpot::ForceOut out{};
+      out.F = forces.data();
+      out.has_stress = 7;
+      std::fill(out.stress, out.stress + 9, 3.0);
+      rgpot::ForceInput in{3, fx.pos.data(), fx.z.data(), box.data()};
+      in.compute_stress = stress;
+      CHECK_THROWS_AS(pot.forceImpl(in, &out), std::invalid_argument);
+      CHECK(out.has_stress == 0);
+      for (double s : out.stress)
+        CHECK(s == 0.0);
+    };
+
+    // Singular 3D box (repeated row)
+    check_refused_invalid({6.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 0.0, 6.0}, false);
+    // Partial 2D box (zero third row)
+    check_refused_invalid({6.0, 0.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 0.0}, false);
+    // Partial 1D box (two zero rows)
+    check_refused_invalid({6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, false);
+    // Collinear 2D box
+    check_refused_invalid({6.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 0.0, 0.0}, false);
+    // Non-finite box entry
+    check_refused_invalid({std::numeric_limits<double>::quiet_NaN(), 0.0, 0.0,
+                           0.0, 6.0, 0.0, 0.0, 0.0, 6.0},
+                          false);
+    // Stress requested on periodic box
+    check_refused_invalid(fx.box, true);
+
+    // Coincident periodic image (second atom shifted onto first atom's image)
+    auto overlap = fx.pos;
+    overlap[3] = fx.pos[0] + kPeriodicEdge;
+    overlap[4] = fx.pos[1];
+    overlap[5] = fx.pos[2];
     std::array<double, 9> forces{};
     rgpot::ForceOut out{};
     out.F = forces.data();
-    out.has_stress = 7;
-    std::fill(out.stress, out.stress + 9, 3.0);
-    rgpot::ForceInput in{3, fx.pos.data(), fx.z.data(), box.data()};
-    in.compute_stress = stress;
-    CHECK_THROWS_AS(pot.forceImpl(in, &out), std::invalid_argument);
-    CHECK(out.has_stress == 0);
-    for (double s : out.stress)
-      CHECK(s == 0.0);
+    CHECK_THROWS_AS(
+        pot.forceImpl({3, overlap.data(), fx.z.data(), fx.box.data()}, &out),
+        std::domain_error);
+
+    // Instance remains usable after every refusal.
+    const auto valid = eval_periodic(pot, fx.pos, fx.z, fx.box.data());
+    CHECK(std::isfinite(valid.energy));
   };
 
-  // Singular 3D box (repeated row)
-  check_refused_invalid({6.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 0.0, 6.0}, false);
-  // Collinear 2D box
-  check_refused_invalid({6.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 0.0, 0.0}, false);
-  // Non-finite box entry
-  check_refused_invalid({std::numeric_limits<double>::quiet_NaN(), 0.0, 0.0,
-                         0.0, 6.0, 0.0, 0.0, 0.0, 6.0},
-                        false);
-  // Stress requested on periodic GFN1
-  check_refused_invalid(fx.box, true);
-
-  // Coincident periodic image (second atom shifted onto first atom's image)
-  auto overlap = fx.pos;
-  overlap[3] = fx.pos[0] + kPeriodicEdge;
-  overlap[4] = fx.pos[1];
-  overlap[5] = fx.pos[2];
-  std::array<double, 9> forces{};
-  rgpot::ForceOut out{};
-  out.F = forces.data();
-  CHECK_THROWS_AS(
-      pot.forceImpl({3, overlap.data(), fx.z.data(), fx.box.data()}, &out),
-      std::domain_error);
-
-  // Instance remains usable after every refusal.
-  const auto valid = eval_periodic(pot, fx.pos, fx.z, fx.box.data());
-  CHECK(std::isfinite(valid.energy));
+  check_all_refusals(linked);
+  check_all_refusals(dl);
 }

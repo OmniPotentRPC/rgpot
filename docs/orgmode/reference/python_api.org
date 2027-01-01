@@ -2278,10 +2278,16 @@ rgpot.XTBDlopen(engine_path='', method='GFN2-xTB', accuracy=1.0, electronic_temp
   Calling it with =positions=, =atom_types= and =box= returns
   =(energy, forces, variance)= as in the conventions.
   Calls on one object are serialized.
-  The molecule is open: a call does not read =box=, and =caps()= reports
-  =periodic= and =stress= false.
-  For GFN1-xTB or GFN2-xTB on a periodic cell use a =potserv= that has tblite,
-  as =TBLiteGFN1= or =TBLiteGFN2=, with =rgpot.ase.RgpotRpcCalculator=.
+  =caps()= reports =stress= false and reports =periodic= and =cell_optional=
+  true for GFN-FF and GFN0-xTB, and for GFN1-xTB when the engine links libxtb
+  before 6.8.0 (C API below 20000); on those methods a positive-volume =box=
+  runs 3D periodic, an all-zero =box= runs an isolated molecule, and a singular
+  or non-finite =box= raises =ValueError=.
+  GFN2-xTB (and GFN1-xTB on libxtb 6.8.0 and newer) runs open and reports
+  =periodic= and =cell_optional= false.
+  For periodic GFN1-xTB on libxtb 6.8.0+ or periodic GFN2-xTB, use a =potserv=
+  that has tblite, as =TBLiteGFN1= or =TBLiteGFN2=, with
+  =rgpot.ase.RgpotRpcCalculator=.
 - Errors :: an unknown =method= raises =ValueError=.
   No engine library, an ABI mismatch, a failed create, or =scc_rescue= false
   with an engine that cannot switch the rescue off raise =RuntimeError=.

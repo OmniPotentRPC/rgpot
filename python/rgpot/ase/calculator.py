@@ -141,11 +141,10 @@ def _has_tail_correction(config: object) -> bool:
 # image itself, and a short cell is not tiled. A cell narrower than twice
 # a positive value is tiled for a minimum-image kernel. A 0.0 entry means
 # no wider cell is needed: the kernel sums every image itself (D2Pot,
-# D4Pot, MEAMPot), is not periodic (D3Pot, MullerBrownPot, XTBDlopen, whose
-# xtb molecule is open in all three directions), has no cutoff
+# D4Pot, MEAMPot), is not periodic (D3Pot, MullerBrownPot), has no cutoff
 # (WaterHPot), is defined by a single minimum image (D2CpmdPot), or hands
 # the geometry to an engine that owns the neighbour search (IPIPot,
-# LammpsPot). A class in neither this table nor one of the three published
+# LammpsPot, XTBDlopen). A class in neither this table nor one of the three published
 # forms has no known cutoff, and ``_kernel_cutoff`` raises for it.
 _KERNEL_CUTOFF_ANGSTROM = {
     "SWPot": 1.8 * 2.0951,
@@ -581,6 +580,8 @@ class _Geometry:
         name: str,
         open_reach: float,
         tile_short_cells: bool = True,
+        cell_optional: bool = False,
+        want_stress: bool = False,
     ) -> None:
         pos = _as_f64(positions, "positions").reshape(-1, 3)
         num = np.ascontiguousarray(np.asarray(numbers, dtype=np.int32))
@@ -594,7 +595,10 @@ class _Geometry:
                 f"{name} with tail_correction=True requires 3D periodic "
                 "boundary conditions (pbc=True)"
             )
-        box = _kernel_box(pos, user_cell, flags, open_reach)
+        if cell_optional and not bool(flags.any()) and not want_stress:
+            box = np.zeros((3, 3), dtype=np.float64)
+        else:
+            box = _kernel_box(pos, user_cell, flags, open_reach)
         user_volume = _cell_volume(user_cell)
         self.volume = user_volume if user_volume > 0.0 else _cell_volume(box)
         self.n_atoms = int(pos.shape[0])
@@ -610,7 +614,7 @@ class _Geometry:
         self.box = np.ascontiguousarray(box)
         # Kernel stress is -W / V(kernel cell); ASE's is -W / V(caller).
         # A periodic kernel cell is copies times the caller's cell.
-        if bool(flags.all()):
+        if bool(flags.all()) or self.volume == 0.0:
             self._stress_scale = 1.0
         else:
             self._stress_scale = _cell_volume(self.box) / (self.copies * self.volume)
@@ -773,6 +777,7 @@ class RgpotCalculator(Calculator):
         self._open_reach = _open_reach(pot, self._cutoff)
         self._caps = _caps(pot)
         self._kernel_periodic = bool(self._caps.get("periodic", True))
+        self._cell_optional = bool(self._caps.get("cell_optional", False))
         cfg = pot.config() if callable(getattr(pot, "config", None)) else {}
         self._tail_correction = _has_tail_correction(cfg)
         self._name = type(pot).__name__
@@ -950,7 +955,9 @@ class RgpotCalculator(Calculator):
         asks for the virial, ``stresses`` (N, 6). A call that can skip
         the virial does not return a zero ``stresses`` array.
         """
-        geom = self._geometry(positions, numbers, cell, pbc)
+        geom = self._geometry(
+            positions, numbers, cell, pbc, want_stress=compute_stress
+        )
         if per_atom and self._per_atom:
             evaluate_per_atom = self._potential.evaluate_per_atom
             asked = compute_stress and _supports_compute_stress(evaluate_per_atom)
@@ -976,7 +983,15 @@ class RgpotCalculator(Calculator):
         )
         return geom.finish(raw)
 
-    def _geometry(self, positions: Any, numbers: Any, cell: Any, pbc: Any) -> _Geometry:
+    def _geometry(
+        self,
+        positions: Any,
+        numbers: Any,
+        cell: Any,
+        pbc: Any,
+        *,
+        want_stress: bool = False,
+    ) -> _Geometry:
         return _Geometry(
             positions,
             numbers,
@@ -988,6 +1003,8 @@ class RgpotCalculator(Calculator):
             self._name,
             self._open_reach,
             tile_short_cells=self._tile_short_cells,
+            cell_optional=self._cell_optional,
+            want_stress=want_stress,
         )
 
     def _finite_difference_stress(self, atoms: Atoms) -> np.ndarray:
@@ -1059,7 +1076,17 @@ class RgpotCalculator(Calculator):
         # into BatchInput before it detaches, so the Atoms objects are not
         # mutated and are not read again.
         geoms = [
-            self._geometry(atoms.positions, atoms.numbers, atoms.cell.array, atoms.pbc)
+            self._geometry(
+                atoms.positions,
+                atoms.numbers,
+                atoms.cell.array,
+                atoms.pbc,
+                want_stress=(
+                    "stress" in wanted
+                    and self._analytic_stress
+                    and int(atoms.cell.rank) == 3
+                ),
+            )
             for atoms in frames_list
         ]
         batch = getattr(self._potential, "evaluate_batch", None)

@@ -8,6 +8,7 @@
 #include "rgpot/units.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <stdexcept>
@@ -279,9 +280,17 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
         "energies of tblite are not smooth under strain");
   }
   // tblite divides by the volume of any lattice it gets and ends the process
-  // for a flat one.
-  const bool periodic =
-      std::any_of(in.box, in.box + 9, [](double x) { return x != 0.0; });
+  // for a flat one. A null or all-zero box evaluates an isolated molecule.
+  bool periodic = false;
+  if (in.box != nullptr) {
+    for (int i = 0; i < 9; ++i) {
+      if (!std::isfinite(in.box[i])) {
+        clearStress(out);
+        throw std::invalid_argument("TBLitePot: the cell must be finite");
+      }
+      periodic = periodic || in.box[i] != 0.0;
+    }
+  }
   if (periodic && !(cellVolume(in.box) > 0.0)) {
     clearStress(out);
     throw std::invalid_argument(
@@ -299,9 +308,11 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
     m_pos_bohr[i] = in.pos[i] * ANGSTROM_TO_BOHR;
   }
 
-  double box_bohr[9];
-  for (int i = 0; i < 9; ++i) {
-    box_bohr[i] = in.box[i] * ANGSTROM_TO_BOHR;
+  double box_bohr[9] = {};
+  if (periodic) {
+    for (int i = 0; i < 9; ++i) {
+      box_bohr[i] = in.box[i] * ANGSTROM_TO_BOHR;
+    }
   }
   const double *lattice = periodic ? box_bohr : nullptr;
 

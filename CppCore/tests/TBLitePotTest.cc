@@ -13,6 +13,7 @@
 #include <exception>
 #include <stdexcept>
 #include <iostream>
+#include <limits>
 #include <vector>
 
 #include "rgpot/TBLitePot/TBLitePot.hpp"
@@ -134,24 +135,34 @@ TEST_CASE("TBLitePot answers another system or cell as a new one does",
 }
 
 TEST_CASE("TBLitePot computes a molecule without a cell", "[tblite]") {
+  static_assert(rgpot::TBLitePot::kCellOptional);
   rgpot::TBLiteConfig config;
   config.method = rgpot::TBLiteMethod::GFN1;
   const rgpot::TBLitePot pot(config);
-  const auto energy = [&pot](const std::array<double, 9> &box) {
+  const auto energy_ptr = [&pot](const double *box, bool expect_stress) {
     std::array<double, 9> forces{};
     rgpot::ForceOut out{};
     out.F = forces.data();
-    rgpot::ForceInput in{3, water_pos, water_atmnrs, box.data()};
+    rgpot::ForceInput in{3, water_pos, water_atmnrs, box};
     in.compute_stress = true;
     pot.forceImpl(in, &out);
-    CHECK(out.has_stress == (box[0] != 0.0));
+    CHECK(out.has_stress == (expect_stress ? 1 : 0));
     return out.energy;
   };
+  const auto energy = [&](const std::array<double, 9> &box) {
+    return energy_ptr(box.data(), box[0] != 0.0);
+  };
   const std::array<double, 9> wide{60, 0, 0, 0, 60, 0, 0, 0, 60};
-  CHECK_THAT(energy({}), Catch::Matchers::WithinAbs(energy(wide), 1e-3));
-  // Two equal vectors, then one vector alone.
+  const double e_zero = energy({});
+  const double e_null = energy_ptr(nullptr, false);
+  CHECK_THAT(e_zero, Catch::Matchers::WithinAbs(energy(wide), 1e-3));
+  CHECK_THAT(e_null, Catch::Matchers::WithinAbs(e_zero, 1e-8));
+  // Two equal vectors, one vector alone, and non-finite entry.
   CHECK_THROWS_AS(energy({9, 0, 0, 9, 0, 0, 0, 0, 9}), std::invalid_argument);
   CHECK_THROWS_AS(energy({0, 0, 0, 0, 0, 0, 0, 0, 9}), std::invalid_argument);
+  CHECK_THROWS_AS(
+      energy({std::numeric_limits<double>::quiet_NaN(), 0, 0, 0, 9, 0, 0, 0, 9}),
+      std::invalid_argument);
   CHECK_THAT(energy({}), Catch::Matchers::WithinAbs(energy(wide), 1e-3));
 }
 
@@ -584,5 +595,8 @@ TEST_CASE("TBLitePot refuses two atoms on one point", "[tblite][coincident]") {
   water.positions[3] = 0.96;
   REQUIRE(std::isfinite(coincident::evaluate(pot, water).energy));
   water.positions[3] = 0.0;
+  coincident::requireRefused(pot, water, 0, 1);
+  // Coincident periodic image along +x
+  water.positions[3] = water.box[0];
   coincident::requireRefused(pot, water, 0, 1);
 }

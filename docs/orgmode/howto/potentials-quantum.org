@@ -96,10 +96,17 @@ Every element the method is parametrized for is accepted, by atomic number.
 These are the steps the source takes in =CppCore/rgpot/XTBPot/XTBPot.cc=:
 
 - Positions and the cell are multiplied by =ANGSTROM_TO_BOHR=.
-  The molecule is built with all three periodicity flags false, so the cell does
-  not enter the energy.
-- With an xtb before 6.8.0, GFN1-xTB and GFN2-xTB get the molecule in a fixed
-  rotated frame, and the forces are rotated back.
+  GFN-FF and GFN0-xTB, and GFN1-xTB on libxtb before 6.8.0 (C API below 20000),
+  run 3D periodic when the box has positive volume and isolated when the box is
+  null or all zero; a non-finite, singular or mixed-periodicity box throws
+  =std::invalid_argument=.
+  GFN2-xTB (which requires multipoles unavailable under periodic boundary
+  conditions in libxtb) and GFN1-xTB from xtb 6.8.0 onward (where native
+  periodic GFN1-xTB was removed upstream in favour of tblite) always run
+  isolated and ignore the cell.
+- With an xtb before 6.8.0, GFN1-xTB and GFN2-xTB get the molecule (and, for
+  periodic GFN1-xTB, the lattice vectors) in a fixed rotated frame, and the
+  forces are rotated back.
   Those versions leave a pair of orbitals with zero overlap out of the gradient,
   so a bond along x, y or z had a force that was wrong by up to several
   eV/Angstrom.
@@ -118,15 +125,17 @@ These are the steps the source takes in =CppCore/rgpot/XTBPot/XTBPot.cc=:
 - Energy in eV is the Hartree energy times =HARTREE_TO_EV=.
 - Forces are the gradient times =NEG_GRAD_TO_FORCE=.
 - A call with =ForceInput::compute_stress= set throws =std::invalid_argument=.
-  The molecule is built with every periodicity flag false, and xtb returns a
-  zero virial for it, so the kernel does not publish a stress.
+  libxtb returns no usable virial for isolated molecules or periodic GFN
+  methods, so the kernel does not publish a stress.
   The call clears =has_stress= and the tensor first, so a force-only call, a
   refused request and a later failure all leave both clear.
 - The first force builds the molecule and loads the parametrization.
-  A later force with the same atomic numbers only updates the geometry.
-  A change of composition builds the molecule again.
+  A later force with the same atomic numbers and boundary conditions only
+  updates the geometry.
+  A change of composition or a switch between isolated and periodic boundaries
+  builds the molecule again.
 - The previous self-consistent wavefunction is the next guess while no atom
-  moved by more than
+  moved by more than =warm_move=, no lattice vector moved by more than
   =warm_move= and the HOMO-LUMO gap is at least =warm_min_gap=.
   Otherwise the results object is replaced, so the energy does not depend on the
   call history.
@@ -299,8 +308,8 @@ The source in =CppCore/rgpot/TBLitePot/TBLitePot.cc= does this:
 
 - Positions and the cell go to tblite in bohr.
   The structure is periodic along all three vectors of the cell.
-  An all-zero box gives a molecule, and a singular cell throws
-  =std::invalid_argument=.
+  A null or all-zero box gives a molecule (=kCellOptional = true=), and a
+  non-finite or singular cell throws =std::invalid_argument=.
 - The temperature goes to tblite in Hartree, as
   =electronic_temperature= times =KB_HARTREE=.
 - Energy in eV is the Hartree energy times =HARTREE_TO_EV=.

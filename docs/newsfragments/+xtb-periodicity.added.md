@@ -1,0 +1,1 @@
+Enable 3D periodic boundary conditions in XTBPot and XTBDlopen for GFN-FF, GFN0-xTB, and libxtb < 6.8.0 GFN1-xTB (with optional rgpot_xtb_is_periodic C ABI probing), declare kCellOptional on TBLitePot with null-box support, and send an all-zero box from RgpotCalculator for non-periodic cell-optional evaluations.

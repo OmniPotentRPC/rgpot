@@ -113,13 +113,14 @@ def test_the_ase_calculator_refuses_a_periodic_cell(pbc):
 
 
 @needs_engine
-@pytest.mark.parametrize("method", ["GFN1-xTB", "GFN-FF"])
+@pytest.mark.parametrize("method", ["GFN-FF", "GFN1-xTB"])
 def test_periodic_methods_support_pbc_and_image_invariance(method):
     pot = rgpot.XTBDlopen(engine_path=ENGINE, method=method, accuracy=0.01)
     caps = pot.caps()
-    assert caps["periodic"] is True
-    assert caps["cell_optional"] is True
     assert caps["stress"] is False
+    if method == "GFN-FF":
+        assert caps["periodic"] is True
+    assert caps["cell_optional"] is caps["periodic"]
 
     edge = 6.0
     cell = np.diag([edge, edge, edge])
@@ -132,6 +133,20 @@ def test_periodic_methods_support_pbc_and_image_invariance(method):
     shifted[2, 0] += edge
     shifted[2, 2] -= edge
 
+    ase = pytest.importorskip("ase")
+    from rgpot.ase import RgpotCalculator
+
+    if not caps["periodic"]:
+        # xtb >= 6.8.0 removed native periodic GFN1-xTB.
+        e_iso, _, _ = pot(pos, WATER_Z, zero)
+        e_box, _, _ = pot(pos, WATER_Z, cell)
+        assert e_box == pytest.approx(e_iso, abs=1e-6)
+        atoms = ase.Atoms(WATER_Z, pos, cell=cell, pbc=True)
+        atoms.calc = RgpotCalculator(pot)
+        with pytest.raises(ValueError, match="no periodic boundaries.*TBLiteGFN1"):
+            atoms.get_potential_energy()
+        return
+
     e_iso, _, _ = pot(pos, WATER_Z, zero)
     e_per, f_per, _ = pot(pos, WATER_Z, cell)
     e_img, f_img, _ = pot(shifted, WATER_Z, cell)
@@ -139,12 +154,14 @@ def test_periodic_methods_support_pbc_and_image_invariance(method):
     assert e_img == pytest.approx(e_per, abs=1e-6)
     assert np.allclose(f_img, f_per, atol=1e-5)
 
-    ase = pytest.importorskip("ase")
-    from rgpot.ase import RgpotCalculator
-
     atoms = ase.Atoms(WATER_Z, pos, cell=cell, pbc=True)
     atoms.calc = RgpotCalculator(pot)
     assert atoms.get_potential_energy() == pytest.approx(e_per, abs=1e-6)
+
+    # pbc=False on a cell_optional periodic method evaluates the isolated
+    # molecule directly (all-zero box) rather than a 100 A periodic cell.
+    atoms.pbc = False
+    assert atoms.get_potential_energy() == pytest.approx(e_iso, abs=1e-6)
 
 
 def revision_is_valid(revision):
