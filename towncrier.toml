@@ -1,7 +1,7 @@
 [tool.towncrier]
 name = "rgpot"
 # [[[cog import rgpot_version as v; cog.outl(f'version = "{v.VERSION}"')]]]
-version = "4.1.1"
+version = "4.2.0"
 # [[[end]]]
 directory = "docs/newsfragments"
 template = "ci/release-notes.md"
