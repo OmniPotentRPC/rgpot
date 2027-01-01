@@ -12749,10 +12749,11 @@ A force is minus the gradient, so a gradient in Hartree/bohr is multiplied by
 | `ORCA`        | `ORCAPot`     | the `orca` executable      | `-Dwith_orca=true`    |
 | `QMC`         | `QMCPot`      | `libqmcpackc` and QMCPACK  | none                  |
 | `GPR`         | `GPRPot`      | `libgpridge`               | none                  |
+| `KIM`         | `KIMPot`      | `libkim-api`, OpenKIM model | `-Dwith_kim=true`    |
 
 The defaults in `meson_options.txt` are false for `with_xtb`,
 `with_tblite`, `with_metatomic`, `with_uma`, `with_skala`,
-`with_orca` and `with_rpc`, and `disabled` for `with_cp2k`.
+`with_orca`, `with_kim` and `with_rpc`, and `disabled` for `with_cp2k`.
 `with_uma` builds `UmaPot` and the UMA plugin against torch alone without the metatensor and metatomic packages, while `with_metatomic`
 enables both.
 `with_skala` and `with_cp2k` also need `with_rpc`.
@@ -14777,6 +14778,92 @@ The crate needs its features `engine` and `schema`;
   Stat.
   Data Anal. 56, 4215 (2012), doi:10.1016/j.csda.2012.04.020: what a jitter does
   to an interpolant.
+
+### `KIM` OpenKIM portable models through libkim-api
+
+#### What it is
+
+`KIMPot` (`CppCore/rgpot/KIMPot/KIMPot.hpp`) evaluates any installed OpenKIM
+portable model through `libkim-api`, which it links at build time when
+`-Dwith_kim=true` (Meson) or `-DRGPOT_WITH_KIM=ON` (CMake) is set.
+There is no dlopen frontend, no Python class and no `rgpot-eval` or
+`pair_coeff` name.
+The class entry is under "OpenKIM" in
+[C++ engine-backed potentials](https://rgpot.rgoswami.me/reference/cpp_backends.html).
+
+#### Functional form
+
+The installed OpenKIM portable model owns the interatomic potential formula and
+parameters.
+The source in `CppCore/rgpot/KIMPot/KIMPot.cc` wraps the KIM API simulator
+interface as follows:
+
+- `KIM::Model::Create` requests Angstrom and eV units and inspects `GetUnits` to
+  convert positions, cutoffs, energy, forces and stress whenever a model fixes
+  another length or energy unit.
+- Open clusters (null or all-zero cell), 2D slabs, 1D wires and 3D periodic
+  cells are handled via `nlist::ClosedInput` and cell reduction on periodic axes
+  only; open axes never wrap or generate ghost images.
+- Ghost atoms are generated out to the maximum of the influence distance and
+  the largest cutoff plus the largest non-contributing cutoff, and full
+  symmetric neighbour lists are built in model length units for every cutoff
+  the model requests.
+- For 3D periodic cells with `ForceInput::compute_stress` set, the Cauchy stress
+  is computed from the raw contributing and ghost particle forces through the
+  exact ghost-atom virial identity divided by the cell volume.
+  Open, slab and wire calls leave `has_stress` at 0.
+
+#### Parameters
+
+Every row is a field of `KIMConfig`, declared in
+`CppCore/rgpot/KIMPot/KIMPot.hpp`.
+
+| Parameter    | Value | Unit | Set in                  |
+|--------------|-------|------|-------------------------|
+| `model_name` | empty | none | `KIMConfig::model_name` |
+
+#### Example
+
+Build with `libkim-api` visible to `pkg-config`:
+
+```bash
+meson setup bbdir -Dwith_kim=true
+meson compile -C bbdir
+```
+
+The program evaluates an argon dimer with an installed OpenKIM Lennard-Jones
+model.
+It compiles only in a build with `with_kim` on.
+
+```cpp
+#include <cstdio>
+
+#include "rgpot/KIMPot/KIMPot.hpp"
+
+int main() {
+  rgpot::KIMPot pot(
+      "LennardJones612_UniversalShifted__MO_959249795837_003");
+
+  const double pos[6] = {0.0, 0.0, 0.0, 3.8, 0.0, 0.0};
+  const int z[2] = {18, 18};
+  double forces[6] = {};
+  rgpot::ForceInput in{2, pos, z, nullptr};
+  rgpot::ForceOut out{};
+  out.F = forces;
+  pot.forceImpl(in, &out);
+  std::printf("E = %.6f eV\n", out.energy);
+  return 0;
+}
+```
+
+#### Literature
+
+- Tadmor, Elliott, Sethna, Miller and Becker, JOM 63(7), 17 (2011),
+  doi:10.1007/s11837-011-0102-6: the Knowledgebase of Interatomic Models (KIM)
+  portable model API.
+- Wales and Doye, J. Phys. Chem. A 101, 5111 (1997),
+  doi:10.1021/jp970984n: the icosahedral LJ13 benchmark minimum used in
+  `KIMPotTest`.
 
 ### `Engine` an engine library over the generic C ABI
 
@@ -18411,6 +18498,14 @@ and `configure()` applies `PotentialConfig.d4` to rebuild its `D4Pot` (refusing
 unknown functionals with dftd4's message and other arms by name); `d4` is also a
 builtin term in `PotentialConfig.composite` and `libcomposite_engine`.
 Other `potserv` backends refuse the `d4` arm by name.
+
+- `KIMPot` (`PotType::KIM`, `CppCore/rgpot/KIMPot/`, `-Dwith_kim=true`) ::
+  OpenKIM portable interatomic models evaluated through `libkim-api`.
+`KIMConfig` holds the installed OpenKIM model identifier (`model_name`).
+`KIMPot` negotiates length and energy units with the model, builds multi-cutoff
+full neighbour lists over open clusters, slabs, wires and 3D periodic cells,
+and computes the exact Cauchy stress for 3D periodic cells from the ghost-atom
+virial identity when `ForceInput::compute_stress` is set.
 
 - `ExprPot` (`-Dwith_expr=true`) :: Energy as an expression over named child
   potentials.
@@ -22769,7 +22864,7 @@ A force-only call does none of that work.
   `MEAM`, `ORCA`, `Engine` and `ORCAC` follow `D2Cpmd`, `LepsCollinear` follows
   `ORCAC`, `QMC` follows `LepsCollinear`, `Buckingham` follows `QMC`, `Born`
   follows `Buckingham`, `Mie` follows `Born`, `StillingerWeber` follows `Mie`,
-  `GPR` follows `StillingerWeber`, and `QSC` follows `GPR`.
+  `GPR` follows `StillingerWeber`, `QSC` follows `GPR`, and `KIM` follows `QSC`.
 - Errors :: none.
 
 Every enumerator is declared in every build; whether the potential behind it is
@@ -26218,7 +26313,7 @@ After the `.so` names the CP2K, CPMD, MOPAC and NWChem lists also try the
 macOS, and on Windows try `xtb_engine.dll` and `libxtb_engine.dll`
 (`metatomic_engine.dll` and `libmetatomic_engine.dll`) in place of the `.so`
 name.
-`TBLitePot` and `XTBPot` link `libtblite` and `libxtb` at build time.
+`TBLitePot`, `XTBPot` and `KIMPot` link `libtblite`, `libxtb` and `libkim-api` at build time.
 `MetatomicPot` and `UmaPot` link libtorch.
 `XTBDlopen` and `MetatomicDlopen` are in every `librgpot` and need neither;
 their engine libraries carry the C ABIs in
@@ -29225,6 +29320,116 @@ int main() {
   particle, and `potential_energy` and `kinetic_energy`.
   The velocities are those at the time of the positions, and `kinetic_energy` is
   computed from them.
+- Errors :: none.
+
+### OpenKIM
+
+The KIM API portable model interface is Tadmor, Elliott, Sethna, Miller and
+Becker, JOM 63(7), 17 (2011), doi:10.1007/s11837-011-0102-6.
+`KIMPotTest` checks the Wales and Doye, J. Phys. Chem. A 101, 5111 (1997),
+doi:10.1021/jp970984n icosahedral LJ13 minimum (-44.326801419 reduced units)
+through `ex_model_Ar_P_LJ` (after removing its 78-pair cutoff shift) alongside
+finite-difference force and Cauchy stress checks on open clusters, 2D slabs,
+1D wires, triclinic cells, narrow cells and multi-cutoff models.
+
+#### `rgpot::KIMConfig`
+
+- Inputs :: `model_name`, the installed OpenKIM portable model identifier
+  (string, empty by default).
+- Units :: none.
+- Outputs :: a plain struct read by `rgpot::KIMPot`.
+- Errors :: `rgpot::KIMPot` throws `std::invalid_argument` when `model_name` is
+  empty.
+
+#### `rgpot::KIMPot`
+
+```cpp
+explicit KIMPot(KIMConfig config);
+explicit KIMPot(std::string model_name);
+```
+
+- Inputs :: `config`, an `rgpot::KIMConfig`, or `model_name`, the installed
+  OpenKIM portable model identifier.
+- Units :: positions and cell vectors in Angstrom, energy in eV, forces in
+  eV/Angstrom, Cauchy stress in eV/Angstrom^3.
+  `KIMPot` requests Angstrom and eV from `KIM::Model::Create`, reads the
+  accepted length and energy units from `GetUnits`, and converts coordinates,
+  neighbour cutoffs, energy, forces and Cauchy stress when a model specifies
+  fixed units (bohr, nm, cm, m, Hartree, kcal/mol, J, erg or amu A^2/ps^2).
+  A call with a null or all-zero cell evaluates an open cluster; a partially
+  zero cell evaluates a slab or wire without wrapping open axes; a 3D periodic
+  cell constructs ghost atoms up to the influence distance plus non-contributing
+  cutoff and computes the exact Cauchy stress from the ghost-atom virial
+  identity when `ForceInput::compute_stress` is set.
+  Open, slab and wire calls leave `has_stress` at 0.
+- Outputs :: a potential that evaluates the loaded OpenKIM portable model
+  through `libkim-api`.
+- Errors :: `std::invalid_argument` from the constructor when `model_name` is
+  empty, and `std::runtime_error` when `KIM::Model::Create` fails, the model
+  uses unsupported units, or required KIM compute arguments or callbacks are
+  unsupported.
+  A force call throws `std::invalid_argument` on null positions/types/output,
+  non-finite inputs, singular or non-zero-axis degenerate cells, or an atomic
+  number the model does not support, and `std::runtime_error` on a KIM compute
+  error.
+
+The build options are `-Dwith_kim=true` (Meson) and `-DRGPOT_WITH_KIM=ON`
+(CMake).
+
+#### `rgpot::KIMPot::paramsKey`
+
+```cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the model identifier, accepted KIM length
+  and energy unit names, influence distance and neighbour-list cutoffs.
+- Errors :: none.
+
+#### `rgpot::KIMPot::config`
+
+```cpp
+[[nodiscard]] const KIMConfig &config() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the `rgpot::KIMConfig` used to construct this instance.
+- Errors :: none.
+
+#### `rgpot::KIMPot::modelName`
+
+```cpp
+[[nodiscard]] const std::string &modelName() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the OpenKIM portable model identifier string.
+- Errors :: none.
+
+#### `rgpot::KIMPot::influenceDistance`
+
+```cpp
+[[nodiscard]] double influenceDistance() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: Angstrom.
+- Outputs :: the model influence distance converted to Angstrom.
+- Errors :: none.
+
+#### `rgpot::KIMPot::cutoffs`
+
+```cpp
+[[nodiscard]] const std::vector<double> &cutoffs() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: Angstrom.
+- Outputs :: the model neighbour-list cutoff distances converted to Angstrom.
 - Errors :: none.
 
 ### Construction from a PotentialConfig
@@ -32264,6 +32469,7 @@ A `feature` option takes `enabled`, `disabled` or `auto`.
 | `with_xckernel` | boolean | `false` | Build the in-process libxckernel XC kernel (`XcKernel`, generated C ABI; not a Potential). |
 | `with_dftd3` | boolean | `false` | Link s-dftd3 (installed, or the s-dftd3 wrap built static) and build `D3Pot`. Needs a Fortran compiler. |
 | `with_dftd4` | boolean | `false` | Link dftd4 (installed, or the dftd4 wrap built static) and build `D4Pot`. Needs a Fortran compiler. |
+| `with_kim` | boolean | `false` | Link `libkim-api` and build `KIMPot` for installed OpenKIM portable models. |
 | `lapack` | combo | `auto` | LAPACK vendor for the dftd4 wrap and the nested multicharge wrap. Choices: `auto`, `mkl`, `mkl-rt`, `openblas`, `netlib`, `custom`. |
 | `gfortran_runtime` | combo | `auto` | How a C or C++ link names the gfortran runtime. The compiler file is used only when gfortran prints an absolute path. Otherwise `auto` falls back to the linker name and the toolchain search path resolves it. `compiler-file` is that gfortran probe only and errors when the absolute path is missing. Other Fortran compilers use find_library. `linker-name` passes `-lgfortran` for a driver that already searches the compiler library directory. |
 | `with_expr` | boolean | `false` | Compile the vendored OpenMM Lepton (`third_party/lepton`) and build `ExprPot`. |
@@ -32336,6 +32542,7 @@ Pass a Boolean option as `-DNAME=ON` or `-DNAME=OFF` to `cmake`.
 | `RGPOT_WITH_EAM_TABLE` | BOOL | OFF | EAM and Finnis-Sinclair potentials read from LAMMPS tables. |
 | `RGPOT_WITH_ORCA` | BOOL | OFF | `ORCAPot`, as Meson's `with_orca`. Enabling it on Windows is a configure error. |
 | `RGPOT_WITH_CBE` | BOOL | OFF | Link `potlibc` and build the CBE (CH5 2008) H + CH4 frontend. potlibc must provide `potlibc_gradient_jet`. |
+| `RGPOT_WITH_KIM` | BOOL | OFF | Link `libkim-api` and build `KIMPot`, as Meson's `with_kim`. |
 | `RGPOT_WITH_MDI` | BOOL | OFF | Build the optional `rgpot-mdi` compatibility frontend, as Meson's `with_mdi`. It builds `rgpot-core` with cargo and the Cargo feature `mdi`, which Meson does through `with_rust_core`, and needs the official MDI Library at runtime. `rgpot-mdi` and `rgpot-eval` are not built on Windows or with `RGPOT_RPC_CLIENT_ONLY`. The test `mdi_concrete_potentials` runs when python can import `mdi`. |
 | `RGPOT_NEIGHBOUR_LIBS` | BOOL | ON | Install the `linkcell` and `minimage` libraries beside `librgpot`, as Meson's `neighbour_libs=auto`. OFF installs neither. |
 | `RGPOT_BUILD_TESTS` | BOOL | ON when rgpot is the top-level project, else OFF | Build the tests. |
@@ -43263,8 +43470,8 @@ no LAMMPS pair style.
 (`PotType::Skala`), `NWChemPot` (`PotType::NWChem`), `CPMDPot`
 (`PotType::CPMD`), `CP2KPot` (`PotType::CP2K`), `MOPACPot` (`PotType::MOPAC`),
 `ORCAPot` (`PotType::ORCA`), `ORCACPot` (`PotType::ORCAC`), `QMCPot`
-(`PotType::QMC`) and `GPRPot` (`PotType::GPR`) are quantum or machine-learning
-backends.
+(`PotType::QMC`), `GPRPot` (`PotType::GPR`) and `KIMPot` (`PotType::KIM`) are
+quantum, machine-learning or external-repository backends.
 
 ---
 
@@ -46180,6 +46387,10 @@ This org file is a Sphinx/docs entry point only and must not diverge as a second
 source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
+
+## Unreleased
+
+Added the optional OpenKIM backend (`rgpot::KIMPot`, `PotType::KIM`) linking `libkim-api` behind `-Dwith_kim=true` (Meson) and `-DRGPOT_WITH_KIM=ON` (CMake), supporting open clusters, slabs, wires, arbitrary periodic cells with ghost atoms, multi-cutoff neighbour lists, model unit conversion and Cauchy stress.
 
 ---
 
