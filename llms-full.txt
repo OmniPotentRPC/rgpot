@@ -46287,7 +46287,7 @@ The keys of `UmaPot`, `MetatomicPot` and of the `uma` and `metatomic` engines na
 They held only the path, so a new model at the same path gave the old model's energies.
 The key of `UmaPot` also holds `cutoff` and `max_neighbors`, which decide the energy when the package names none.
 Entries stored under the old keys are not used any more, and these energies are computed again.
-`UmaPot` throws when its model file was replaced between its construction and its first call.
+`UmaPot` throws when its model file, or the package with its Hessian products, was replaced between its construction and its first use.
 
 On Windows, a LAMMPS, GROMACS or OpenMM engine library whose link was re-pointed, or whose file was replaced, while the first engine is loaded now gives an error that says how to load the new one, as on Linux and macOS.
 It kept answering with the first engine without a message.
@@ -46303,11 +46303,11 @@ The macOS jobs now build `potctl` themselves.
 On macOS, `potctl` gives every Meson program the run path of the pixi libraries.
 `MinImageIsaVariants` and `nlist_rust` no longer fail on a Mac with System Integrity Protection, which drops `DYLD_*` when a test starts through `/bin/sh`.
 
-Cambridge Morse returns the same bits in 31 to 43 percent less time than in 4.1.1 on a CPU with AVX2.
+Cambridge Morse returns the same bits in 48 percent less time from C and 32 percent less from Rust than in 4.3.1 on a CPU with AVX2.
 That is the sum over all pairs of a cluster in `librgpot` and `rgpot-pair`.
-On one x86-64 machine, the energy and the forces of 80 atoms take 32 µs from C in place of 47 µs, and 25 µs from Rust in place of 43 µs.
-On a CPU without FMA, C takes about a sixth of the time of 4.1.1 with glibc.
-A CPU with FMA but without AVX2, such as some older AMD processors, needs a little more time: 59 µs in place of 54 µs from C.
+On one x86-64 machine, the energy and the forces of 80 atoms take 24 µs from C in place of 47 µs, and 25 µs from Rust in place of 37 µs.
+On a CPU without FMA, C takes about a seventh of the time of 4.3.1 with glibc.
+A CPU with FMA but without AVX2, such as some older AMD processors, needs a little more time from C: 63 µs in place of 58 µs.
 
 `rgpot::lr::CoulombPot` with `CoulombMethod::SPME` and `stress = false` has
 no data race on its timing record any more.
