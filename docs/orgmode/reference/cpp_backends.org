@@ -2324,10 +2324,10 @@ explicit UmaPot(const UmaConfig &config);
 
 The build option is
 =-Dwith_metatomic=true=; the class is not linked into =librgpot= when =-Dwith_python=true=.
-When =model_path= carries an embedded =hvp= model, a sibling =<stem>.hvp.pt2=
-archive exists beside =model_path=, or =UmaConfig::hvp_model_path= is set,
-=caps()= advertises =analyticHvp = true= and =hessianVectorImpl= evaluates the
-compiled AOTInductor HVP graph.
+When
+=model_path= carries an embedded =hvp= model, a sibling =<stem>.hvp.pt2= archive exists beside =model_path=,
+or =UmaConfig::hvp_model_path= is set, =caps()= advertises =analyticHvp = true=
+and =hessianVectorImpl= evaluates the compiled AOTInductor HVP graph.
 Otherwise =caps().analyticHvp= is false and =hessianVectorImpl= throws
 =std::logic_error=.
 
