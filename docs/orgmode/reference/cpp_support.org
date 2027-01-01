@@ -1632,3 +1632,122 @@ arrays, the friction in inverse time and the time step in time.
   It throws =std::runtime_error= when the constraints are degenerate, the
   constraint solve or the position iteration does not converge, the walls cannot
   return the state inside, or the potential energy or a force is not finite.
+
+** Degrees-of-freedom maps
+
+=CppCore/rgpot/DofMap.hpp= defines coordinate maps and Jacobian-transpose
+pullbacks in namespace =rgpot::dof= for optimizers and structure searches that
+vary reduced or generalized coordinates while calling any =rgpot::PotentialBase=
+through its unchanged Cartesian =forceBatch= interface.
+
+*** =rgpot::dof::SiteGeometry=
+
+- Inputs :: none; a struct returned by =VariableCellMap::forward=.
+- Units :: Angstrom for =positions= and =box=.
+- Outputs :: Cartesian site positions =(N, 3)=, row-major 3x3 cell matrix =box=,
+  and =has_box= indicating whether the map owns the cell.
+- Errors :: none.
+
+*** =rgpot::dof::DofEvaluation=
+
+- Inputs :: none; a struct returned by a map's =evaluate= member.
+- Units :: eV for =energy=, eV^2 for =variance=, Angstrom for =site_positions=
+  and =box=, eV/Angstrom for =site_forces=, eV/Angstrom^3 for =stress=, and the
+  conjugate gradient units of the map for =gradient=.
+- Outputs :: potential energy, reduced gradient =dE/dq=, optional variance,
+  evaluated Cartesian sites and unconstrained forces, cell matrix, and Cauchy
+  stress when =has_stress= is true.
+- Errors :: none.
+
+*** =rgpot::dof::RigidBody=
+
+- Inputs :: =atom_indices=, system atom indices belonging to one rigid body;
+  =local_positions=, body-frame offsets =d_a=.
+  =RigidBody::fromPositions(indices, positions, masses = {})= builds a body and
+  its initial pivot centre (mass-weighted centre of mass when =masses= is
+  non-empty, geometric centroid otherwise).
+- Units :: Angstrom for =local_positions= and the pivot centre; positive mass
+  units for =masses=.
+- Outputs :: one rigid-body definition placing atom =atom_indices[k]= at
+  =centre + R(rotvec) * local_positions[k]=.
+- Errors :: =fromPositions= throws =std::invalid_argument= for an empty or
+  duplicate index list, out-of-range atom indices, non-finite coordinates, or
+  non-positive or mismatched =masses=.
+
+*** =rgpot::dof::RigidBodyForces=
+
+- Inputs :: none; a struct returned by =RigidBodiesMap::pullbackBodyForces= and
+  =RigidBodiesMap::evaluateBodies=.
+- Units :: eV/Angstrom for =forces= and =free_gradients=, eV for spatial
+  =torques=, and eV/rad for =rotvec_gradients=.
+- Outputs :: per-body net forces, spatial torques =sum_a (R d_a) x F_a=, exact
+  rotation-vector gradients =dE/dtheta = -J_L(theta)^T tau=, and gradients on
+  free ungrouped Cartesian coordinates.
+- Errors :: none.
+
+*** =rgpot::dof::FreeAtomsMap=
+
+- Inputs :: =FreeAtomsMap(n_atoms)= with the atom count.
+  =pack(positions)=, =forward(q)=, =pullback(forces)=, and
+  =evaluate(pot, q, atmnrs, box, compute_stress = false)= map between =(N, 3)=
+  Cartesian positions/forces and flat vectors of length =3 * n_atoms=.
+- Units :: Angstrom for coordinates, eV for energy, eV/Angstrom for forces and
+  gradients.
+- Outputs :: identity forward map and negative-force pullback =dE/dq = -F=,
+  giving bit-for-bit identical energy and forces to calling =PotentialBase=
+  directly.
+- Errors :: throws =std::invalid_argument= on shape mismatch, non-finite
+  coordinates, or mismatched =atmnrs= length.
+
+*** =rgpot::dof::FrozenAtomsMap=
+
+- Inputs :: =FrozenAtomsMap(reference_positions, fixed)= where =fixed= is
+  per-atom per-axis (=std::vector<std::array<std::uint8_t, 3>>=, matching
+  =readcon='s =fixed[3]=) or per-atom (=std::vector<std::uint8_t>=).
+  Supports reduced-coordinate =pack=, =forward=, =pullback=, and =evaluate=, and
+  full-size =projectForces=, =projectGradient=, and =evaluateProjected=.
+- Units :: Angstrom for positions, eV for energy, eV/Angstrom for forces and
+  gradients.
+- Outputs :: reduced gradient of length =nDof()= on free directions, or a full
+  =(N, 3)= force/gradient array with exact =0.0= on every frozen direction and
+  identical unconstrained potential energy.
+- Errors :: throws =std::invalid_argument= for shape mismatch, non-finite
+  reference or active coordinates, or mismatched =atmnrs= length.
+
+*** =rgpot::dof::RigidBodiesMap=
+
+- Inputs :: =RigidBodiesMap(n_atoms, bodies)= or
+  =RigidBodiesMap(reference_positions, bodies, fixed_ungrouped = {})=.
+  Each rigid body owns 6 coordinates =(centre, rotvec)=; ungrouped atoms may be
+  free or frozen via =fixed_ungrouped=.
+  Static helpers =rotationMatrix(rotvec)= and =leftJacobian(rotvec)= compute
+  =exp([theta]_x)= and =J_L(theta)= smoothly through =theta = 0=.
+- Units :: Angstrom for centres and ungrouped positions, radians for rotation
+  vectors, eV/Angstrom for forces, eV for torques, eV/rad for rotation-vector
+  gradients.
+- Outputs :: =forward= places all sites at =c + R(theta) d_a=;
+  =pullbackBodyForces= and =pullback= return net forces, spatial torques, and
+  exact =dE/dtheta = -J_L(theta)^T tau= plus ungrouped gradients;
+  =evaluateBodies= and =evaluate= run a potential and return pulled-back results.
+- Errors :: throws =std::invalid_argument= for empty bodies, duplicate or
+  out-of-range atom indices, mismatched =local_positions= or =fixed_ungrouped=
+  lengths, non-finite coordinates, or wrong vector lengths.
+
+*** =rgpot::dof::VariableCellMap=
+
+- Inputs :: =VariableCellMap(n_atoms)= or
+  =VariableCellMap(reference_positions, reference_box, fixed_sites = {},
+  fixed_cell = {})=.
+  Active coordinates pack free fractional site components =s= (=r_i = s_i H=)
+  followed by free entries of the row-major 3x3 cell matrix =H=.
+- Units :: dimensionless for fractional coordinates =s=, Angstrom for =H= and
+  positions, eV for =dE/ds=, eV/Angstrom for =dE/dH=, eV/Angstrom^3 for Cauchy
+  stress.
+- Outputs :: =forward= returns =SiteGeometry= with Cartesian sites and cell;
+  =pullback(q, forces, stress)= computes =dE/ds_i = -F_i H^T= and
+  =dE/dH = |det(H)| H^{-T} sigma=; =evaluate= enables stress whenever
+  =nFreeCellDof() > 0= and pulls back forces and stress.
+- Errors :: throws =std::invalid_argument= for singular or non-finite cells,
+  shape mismatches, or non-finite inputs; =evaluate= throws
+  =std::runtime_error= when cell DOFs are free and the potential reports no
+  stress.

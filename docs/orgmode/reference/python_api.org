@@ -2936,3 +2936,503 @@ rgpot.ase.available_kinds()
   or without the =Pot= suffix, ignoring =_=, =-=, =.= and spaces, and
   =lennardjones= names =LJPot=.
 - Errors :: none.
+
+** Degrees-of-freedom maps
+
+Coordinate maps and Jacobian-transpose pullbacks for optimizers and structure
+searches. Each map evaluates any =rgpot= potential (via =.evaluate(...)=) or
+Python callable returning =(energy, forces[, variance])= while keeping
+unconstrained Cartesian callers unchanged.
+
+*** =rgpot.FreeAtomsMap=
+
+#+attr_rgpot: signature
+#+begin_src python
+rgpot.FreeAtomsMap(n_atoms)
+#+end_src
+
+- Inputs :: =n_atoms=, the number of atoms in the system.
+- Units :: none.
+- Outputs :: identity degrees-of-freedom map over =3 * n_atoms= Cartesian site
+  coordinates.
+- Errors :: =TypeError= or =ValueError= on invalid =n_atoms=.
+
+*** =rgpot.FreeAtomsMap.n_atoms=
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of atoms in the system.
+- Errors :: none.
+
+*** =rgpot.FreeAtomsMap.n_dof=
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of active degrees of freedom (=3 * n_atoms=).
+- Errors :: none.
+
+*** =rgpot.FreeAtomsMap.pack=
+
+#+attr_rgpot: signature
+#+begin_src python
+pack(positions)
+#+end_src
+
+- Inputs :: =positions=, C-contiguous float64 array of shape =(n_atoms, 3)=.
+- Units :: Angstrom.
+- Outputs :: flattened 1D float64 array of length =n_dof=.
+- Errors :: =ValueError= on shape mismatch or non-finite values; =TypeError= if
+  not a C-contiguous float64 array.
+
+*** =rgpot.FreeAtomsMap.forward=
+
+#+attr_rgpot: signature
+#+begin_src python
+forward(q)
+#+end_src
+
+- Inputs :: =q=, 1D C-contiguous float64 array of length =n_dof=.
+- Units :: Angstrom.
+- Outputs :: =(n_atoms, 3)= Cartesian site positions.
+- Errors :: =ValueError= on length mismatch or non-finite values.
+
+*** =rgpot.FreeAtomsMap.pullback=
+
+#+attr_rgpot: signature
+#+begin_src python
+pullback(forces)
+#+end_src
+
+- Inputs :: =forces=, C-contiguous float64 array of shape =(n_atoms, 3)=.
+- Units :: eV/Angstrom.
+- Outputs :: flattened 1D gradient =dE/dq = -forces= of length =n_dof=.
+- Errors :: =ValueError= on shape mismatch.
+
+*** =rgpot.FreeAtomsMap.evaluate=
+
+#+attr_rgpot: signature
+#+begin_src python
+evaluate(potential, q, atom_types, box, compute_stress=False)
+#+end_src
+
+- Inputs :: =potential= (an =rgpot= potential or callable), active coordinates
+  =q= of length =n_dof=, =atom_types=, 3x3 cell =box=, and optional
+  =compute_stress=.
+- Units :: Angstrom in; eV, eV/Angstrom, eV^2, and eV/Angstrom^3 out.
+- Outputs :: dict with =energy=, =gradient=, =variance=, =positions=, =forces=,
+  =box=, and =stress= (or =None=).
+- Errors :: =ValueError=, =TypeError=, or errors raised by =potential=.
+
+*** =rgpot.FrozenAtomsMap=
+
+#+attr_rgpot: signature
+#+begin_src python
+rgpot.FrozenAtomsMap(reference_positions, fixed)
+#+end_src
+
+- Inputs :: =reference_positions= of shape =(n_atoms, 3)= and boolean or integer
+  mask =fixed= of shape =(n_atoms,)= (per atom) or =(n_atoms, 3)= (per atom and
+  axis, matching =readcon='s =fixed[3]=).
+- Units :: Angstrom for =reference_positions=.
+- Outputs :: coordinate map pinning frozen directions to =reference_positions=.
+- Errors :: =ValueError= or =TypeError= on shape, dtype, or non-finite inputs.
+
+*** =rgpot.FrozenAtomsMap.n_atoms=
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of atoms in the system.
+- Errors :: none.
+
+*** =rgpot.FrozenAtomsMap.n_dof=
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of free Cartesian coordinate components.
+- Errors :: none.
+
+*** =rgpot.FrozenAtomsMap.reference_positions=
+
+- Inputs :: none; a read-only property.
+- Units :: Angstrom.
+- Outputs :: =(n_atoms, 3)= float64 copy of the reference positions.
+- Errors :: none.
+
+*** =rgpot.FrozenAtomsMap.fixed_mask=
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: =(n_atoms, 3)= boolean mask where =True= marks a frozen direction.
+- Errors :: none.
+
+*** =rgpot.FrozenAtomsMap.pack=
+
+#+attr_rgpot: signature
+#+begin_src python
+pack(positions)
+#+end_src
+
+- Inputs :: =positions=, C-contiguous float64 array of shape =(n_atoms, 3)=.
+- Units :: Angstrom.
+- Outputs :: 1D float64 array of length =n_dof= holding the free components.
+- Errors :: =ValueError= on shape mismatch or non-finite values.
+
+*** =rgpot.FrozenAtomsMap.forward=
+
+#+attr_rgpot: signature
+#+begin_src python
+forward(q)
+#+end_src
+
+- Inputs :: =q=, 1D C-contiguous float64 array of length =n_dof=.
+- Units :: Angstrom.
+- Outputs :: =(n_atoms, 3)= Cartesian positions with frozen directions kept at
+  =reference_positions=.
+- Errors :: =ValueError= on length mismatch or non-finite values.
+
+*** =rgpot.FrozenAtomsMap.pullback=
+
+#+attr_rgpot: signature
+#+begin_src python
+pullback(forces)
+#+end_src
+
+- Inputs :: =forces=, C-contiguous float64 array of shape =(n_atoms, 3)=.
+- Units :: eV/Angstrom.
+- Outputs :: reduced 1D gradient =dE/dq= of length =n_dof= on free axes.
+- Errors :: =ValueError= on shape mismatch.
+
+*** =rgpot.FrozenAtomsMap.project_forces=
+
+#+attr_rgpot: signature
+#+begin_src python
+project_forces(forces)
+#+end_src
+
+- Inputs :: =forces=, C-contiguous float64 array of shape =(n_atoms, 3)=.
+- Units :: eV/Angstrom.
+- Outputs :: copy of =forces= with exact =0.0= on every frozen direction.
+- Errors :: =ValueError= on shape mismatch.
+
+*** =rgpot.FrozenAtomsMap.project_gradient=
+
+#+attr_rgpot: signature
+#+begin_src python
+project_gradient(gradient)
+#+end_src
+
+- Inputs :: =gradient=, C-contiguous float64 array of shape =(n_atoms, 3)=.
+- Units :: eV/Angstrom.
+- Outputs :: copy of =gradient= with exact =0.0= on every frozen direction.
+- Errors :: =ValueError= on shape mismatch.
+
+*** =rgpot.FrozenAtomsMap.evaluate=
+
+#+attr_rgpot: signature
+#+begin_src python
+evaluate(potential, q, atom_types, box, compute_stress=False)
+#+end_src
+
+- Inputs :: =potential=, reduced coordinates =q= of length =n_dof=,
+  =atom_types=, 3x3 =box=, and optional =compute_stress=.
+- Units :: Angstrom in; eV, eV/Angstrom, eV^2, and eV/Angstrom^3 out.
+- Outputs :: dict with unconstrained =energy=, reduced 1D =gradient= of length
+  =n_dof=, =variance=, =positions=, =forces=, =box=, and =stress=.
+- Errors :: =ValueError=, =TypeError=, or errors raised by =potential=.
+
+*** =rgpot.FrozenAtomsMap.evaluate_projected=
+
+#+attr_rgpot: signature
+#+begin_src python
+evaluate_projected(potential, positions, atom_types, box, compute_stress=False)
+#+end_src
+
+- Inputs :: =potential=, full =(n_atoms, 3)= =positions=, =atom_types=, 3x3
+  =box=, and optional =compute_stress=.
+- Units :: Angstrom in; eV, eV/Angstrom, eV^2, and eV/Angstrom^3 out.
+- Outputs :: dict with the same unconstrained =energy= and a full =(n_atoms, 3)=
+  =gradient= whose entries are exact =0.0= on every frozen direction.
+- Errors :: =ValueError=, =TypeError=, or errors raised by =potential=.
+
+*** =rgpot.RigidBody=
+
+#+attr_rgpot: signature
+#+begin_src python
+rgpot.RigidBody(atom_indices, local_positions)
+#+end_src
+
+- Inputs :: =atom_indices=, sequence or 1D integer array of system atom indices;
+  =local_positions=, float64 array of shape =(k, 3)= giving body-frame offsets.
+- Units :: Angstrom for =local_positions=.
+- Outputs :: one rigid-body definition for =RigidBodiesMap=.
+- Errors :: =ValueError= or =TypeError= on empty, negative, or mismatched
+  inputs.
+
+*** =rgpot.RigidBody.from_positions=
+
+#+attr_rgpot: signature
+#+begin_src python
+from_positions(atom_indices, positions, masses=None)
+#+end_src
+
+- Inputs :: =atom_indices=, full =(N, 3)= Cartesian =positions=, and optional 1D
+  positive =masses= of length =len(atom_indices)=.
+- Units :: Angstrom for =positions= and returned pivot; positive mass units for
+  =masses=.
+- Outputs :: =(body, centre)= tuple where =centre= is the mass-weighted centre
+  of mass (or geometric centroid when =masses= is =None=).
+- Errors :: =ValueError= or =TypeError= for empty, duplicate, out-of-range,
+  non-finite, or non-positive inputs.
+
+*** =rgpot.RigidBody.atom_indices=
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: list of system atom indices belonging to this rigid body.
+- Errors :: none.
+
+*** =rgpot.RigidBody.local_positions=
+
+- Inputs :: none; a read-only property.
+- Units :: Angstrom.
+- Outputs :: =(k, 3)= float64 array of body-frame offsets.
+- Errors :: none.
+
+*** =rgpot.RigidBodiesMap=
+
+#+attr_rgpot: signature
+#+begin_src python
+rgpot.RigidBodiesMap(reference_positions, bodies, fixed_ungrouped=None)
+#+end_src
+
+- Inputs :: =(n_atoms, 3)= =reference_positions=, sequence of =RigidBody=
+  objects =bodies=, and optional freeze mask =fixed_ungrouped= for atoms not in
+  any rigid body.
+- Units :: Angstrom for =reference_positions=.
+- Outputs :: rigid-body degrees-of-freedom map with 6 coordinates
+  =(centre, rotvec)= per body plus free ungrouped Cartesian components.
+- Errors :: =ValueError= or =TypeError= for overlapping bodies, out-of-range
+  indices, or non-finite coordinates.
+
+*** =rgpot.RigidBodiesMap.rotation_matrix=
+
+#+attr_rgpot: signature
+#+begin_src python
+rotation_matrix(rotvec)
+#+end_src
+
+- Inputs :: =rotvec=, 1D float64 array of length 3.
+- Units :: radians.
+- Outputs :: 3x3 SO(3) rotation matrix =exp([rotvec]_x)=.
+- Errors :: =ValueError= on shape mismatch.
+
+*** =rgpot.RigidBodiesMap.left_jacobian=
+
+#+attr_rgpot: signature
+#+begin_src python
+left_jacobian(rotvec)
+#+end_src
+
+- Inputs :: =rotvec=, 1D float64 array of length 3.
+- Units :: radians.
+- Outputs :: 3x3 SO(3) left Jacobian =J_L(rotvec)=.
+- Errors :: =ValueError= on shape mismatch.
+
+*** =rgpot.RigidBodiesMap.n_atoms=
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: total number of atoms in the system.
+- Errors :: none.
+
+*** =rgpot.RigidBodiesMap.n_bodies=
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of rigid bodies.
+- Errors :: none.
+
+*** =rgpot.RigidBodiesMap.n_free_ungrouped=
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of free ungrouped Cartesian coordinate components.
+- Errors :: none.
+
+*** =rgpot.RigidBodiesMap.n_dof=
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: total degrees of freedom (=6 * n_bodies + n_free_ungrouped=).
+- Errors :: none.
+
+*** =rgpot.RigidBodiesMap.pack=
+
+#+attr_rgpot: signature
+#+begin_src python
+pack(centres, rotvecs, positions=None)
+#+end_src
+
+- Inputs :: =(n_bodies, 3)= =centres=, =(n_bodies, 3)= =rotvecs=, and optional
+  =(n_atoms, 3)= =positions= supplying free ungrouped coordinates.
+- Units :: Angstrom for =centres= and =positions=, radians for =rotvecs=.
+- Outputs :: 1D float64 coordinate vector of length =n_dof=.
+- Errors :: =ValueError= on shape mismatch or non-finite values.
+
+*** =rgpot.RigidBodiesMap.forward=
+
+#+attr_rgpot: signature
+#+begin_src python
+forward(q)
+#+end_src
+
+- Inputs :: =q=, 1D float64 coordinate vector of length =n_dof=.
+- Units :: Angstrom for centres and ungrouped sites, radians for rotation
+  vectors; Angstrom out.
+- Outputs :: =(n_atoms, 3)= Cartesian site positions.
+- Errors :: =ValueError= on length mismatch or non-finite values.
+
+*** =rgpot.RigidBodiesMap.pullback_body_forces=
+
+#+attr_rgpot: signature
+#+begin_src python
+pullback_body_forces(q, forces)
+#+end_src
+
+- Inputs :: =q= of length =n_dof= and =(n_atoms, 3)= Cartesian =forces=.
+- Units :: Angstrom and radians for =q=, eV/Angstrom for =forces=; eV/Angstrom
+  for =forces= and =free_gradients=, eV for =torques=, eV/rad for
+  =rotvec_gradients=.
+- Outputs :: dict with per-body =forces=, spatial =torques=, exact
+  =rotvec_gradients= (=dE/dtheta = -J_L(theta)^T tau=), and =free_gradients=.
+- Errors :: =ValueError= on shape mismatch or non-finite values.
+
+*** =rgpot.RigidBodiesMap.pullback=
+
+#+attr_rgpot: signature
+#+begin_src python
+pullback(q, forces)
+#+end_src
+
+- Inputs :: =q= of length =n_dof= and =(n_atoms, 3)= Cartesian =forces=.
+- Units :: eV/Angstrom on translational and ungrouped components, eV/rad on
+  rotation-vector components.
+- Outputs :: flat 1D gradient =dE/dq= of length =n_dof=.
+- Errors :: =ValueError= on shape mismatch or non-finite values.
+
+*** =rgpot.RigidBodiesMap.evaluate=
+
+#+attr_rgpot: signature
+#+begin_src python
+evaluate(potential, q, atom_types, box, compute_stress=False)
+#+end_src
+
+- Inputs :: =potential=, active vector =q= of length =n_dof=, =atom_types=, 3x3
+  =box=, and optional =compute_stress=.
+- Units :: Angstrom and radians in; eV, eV/Angstrom, eV, and eV/rad out.
+- Outputs :: dict with =energy=, =gradient=, =variance=, =positions=, =forces=,
+  =box=, =stress=, =body_forces=, =body_torques=, and =body_rotvec_gradients=.
+- Errors :: =ValueError=, =TypeError=, or errors raised by =potential=.
+
+*** =rgpot.VariableCellMap=
+
+#+attr_rgpot: signature
+#+begin_src python
+rgpot.VariableCellMap(reference_positions, reference_box, fixed_sites=None, fixed_cell=None)
+#+end_src
+
+- Inputs :: =(n_atoms, 3)= =reference_positions=, invertible 3x3
+  =reference_box=, optional site freeze mask =fixed_sites= of shape =(n_atoms,)=
+  or =(n_atoms, 3)=, and optional cell freeze mask =fixed_cell= of shape
+  =(3, 3)= or =(9,)=.
+- Units :: Angstrom for =reference_positions= and =reference_box=.
+- Outputs :: variable-cell map over fractional site coordinates =s=
+  (=r_i = s_i H=) and row-major 3x3 cell matrix =H=.
+- Errors :: =ValueError= or =TypeError= for singular or non-finite cell, shape
+  mismatch, or invalid mask.
+
+*** =rgpot.VariableCellMap.n_atoms=
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of atoms in the system.
+- Errors :: none.
+
+*** =rgpot.VariableCellMap.n_free_site_dof=
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of active fractional site coordinate components.
+- Errors :: none.
+
+*** =rgpot.VariableCellMap.n_free_cell_dof=
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of active cell matrix components.
+- Errors :: none.
+
+*** =rgpot.VariableCellMap.n_dof=
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: total degrees of freedom (=n_free_site_dof + n_free_cell_dof=).
+- Errors :: none.
+
+*** =rgpot.VariableCellMap.pack=
+
+#+attr_rgpot: signature
+#+begin_src python
+pack(positions, box)
+#+end_src
+
+- Inputs :: =(n_atoms, 3)= Cartesian =positions= and invertible 3x3 =box=.
+- Units :: Angstrom in; dimensionless fractional coordinates and Angstrom cell
+  entries out.
+- Outputs :: 1D float64 active coordinate vector of length =n_dof=.
+- Errors :: =ValueError= for singular cell, shape mismatch, or non-finite
+  values.
+
+*** =rgpot.VariableCellMap.forward=
+
+#+attr_rgpot: signature
+#+begin_src python
+forward(q)
+#+end_src
+
+- Inputs :: =q=, 1D float64 active coordinate vector of length =n_dof=.
+- Units :: dimensionless fractional coordinates and Angstrom cell entries in;
+  Angstrom out.
+- Outputs :: =(positions, box)= tuple with =(n_atoms, 3)= Cartesian sites and
+  3x3 cell matrix.
+- Errors :: =ValueError= for length mismatch, non-finite values, or singular
+  cell.
+
+*** =rgpot.VariableCellMap.pullback=
+
+#+attr_rgpot: signature
+#+begin_src python
+pullback(q, forces, stress)
+#+end_src
+
+- Inputs :: =q= of length =n_dof=, =(n_atoms, 3)= Cartesian =forces=, and 3x3
+  Cauchy =stress=.
+- Units :: eV/Angstrom for =forces=, eV/Angstrom^3 for =stress=; eV on
+  fractional site components and eV/Angstrom on cell components out.
+- Outputs :: flat 1D gradient =(dE/ds, dE/dH)= of length =n_dof=.
+- Errors :: =ValueError= on shape mismatch, non-finite inputs, or singular cell.
+
+*** =rgpot.VariableCellMap.evaluate=
+
+#+attr_rgpot: signature
+#+begin_src python
+evaluate(potential, q, atom_types)
+#+end_src
+
+- Inputs :: =potential=, active coordinate vector =q= of length =n_dof=, and
+  =atom_types=.
+- Units :: eV, eV, eV/Angstrom, eV^2, and eV/Angstrom^3 out.
+- Outputs :: dict with =energy=, exact pulled-back =gradient= =(dE/ds, dE/dH)=,
+  =variance=, =positions=, =forces=, =box=, and =stress=.
+- Errors :: =RuntimeError= when =n_free_cell_dof > 0= and =potential= returns no
+  stress; =ValueError=, =TypeError=, or potential errors otherwise.

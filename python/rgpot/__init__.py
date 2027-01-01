@@ -47,6 +47,11 @@ atomic_number = _core.atomic_number
 unit_conversion_factor = _core.unit_conversion_factor
 evaluate_lj = _core.evaluate_lj
 neighbor_list = _core.neighbor_list
+FreeAtomsMap = _core.FreeAtomsMap
+FrozenAtomsMap = _core.FrozenAtomsMap
+RigidBody = _core.RigidBody
+RigidBodiesMap = _core.RigidBodiesMap
+VariableCellMap = _core.VariableCellMap
 XTBDlopen = _core.XTBDlopen
 SccNotConverged = _core.SccNotConverged
 EVAL_SCC_RESCUED = _core.EVAL_SCC_RESCUED
@@ -255,6 +260,11 @@ __all__ = [
     "WaterHPot",
     "evaluate_lj",
     "neighbor_list",
+    "FreeAtomsMap",
+    "FrozenAtomsMap",
+    "RigidBody",
+    "RigidBodiesMap",
+    "VariableCellMap",
     "XTBDlopen",
     "SccNotConverged",
     "EVAL_SCC_RESCUED",

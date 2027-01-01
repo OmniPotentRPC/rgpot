@@ -1733,3 +1733,207 @@ def rgpot_openmm_potential(u0: float = 1.0, cutoff: float = 8.0, psi: float = 1.
     """
     Shifted 12-6 Lennard-Jones. Nanometres and kJ/mol are stored once. An empty engine_path evaluates in process. A path is a library whose rgpot_md_native_force uses those units, such as libopenmm_engine.so.
     """
+
+class FreeAtomsMap:
+    def __init__(self, n_atoms: int) -> None:
+        """
+        Identity degrees-of-freedom map on 3*n_atoms Cartesian site coordinates.
+        """
+
+    @property
+    def n_atoms(self) -> int:
+        """Number of atoms in the system."""
+
+    @property
+    def n_dof(self) -> int:
+        """Number of active degrees of freedom (3 * n_atoms)."""
+
+    def pack(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """
+        Flatten (n_atoms, 3) Cartesian positions into a 1D coordinate vector of length n_dof.
+        """
+
+    def forward(self, q: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """
+        Unpack a 1D coordinate vector of length n_dof into (n_atoms, 3) Cartesian positions.
+        """
+
+    def pullback(self, forces: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """
+        Pull back (n_atoms, 3) Cartesian forces into dE/dq = -forces flattened to length n_dof.
+        """
+
+    def evaluate(self, potential: object, q: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], compute_stress: bool = False) -> dict:
+        """
+        Evaluate a potential through the identity map and return energy, gradient, variance, site positions, site forces, box and stress.
+        """
+
+class FrozenAtomsMap:
+    def __init__(self, reference_positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], fixed: object) -> None:
+        """
+        Frozen-atom coordinate map. fixed has shape (n_atoms,) for per-atom masks or (n_atoms, 3) for per-atom per-axis masks (matching readcon's fixed[3]).
+        """
+
+    @property
+    def n_atoms(self) -> int:
+        """Number of atoms in the system."""
+
+    @property
+    def n_dof(self) -> int:
+        """Number of free Cartesian coordinate components."""
+
+    @property
+    def reference_positions(self) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """Reference (n_atoms, 3) Cartesian positions for frozen directions."""
+
+    @property
+    def fixed_mask(self) -> Annotated[NDArray[numpy.bool], dict(order='C')]:
+        """Boolean (n_atoms, 3) mask where True marks a frozen direction."""
+
+    def pack(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """
+        Extract the n_dof free Cartesian coordinates from (n_atoms, 3) positions.
+        """
+
+    def forward(self, q: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """
+        Scatter n_dof free coordinates onto reference_positions, keeping frozen directions fixed.
+        """
+
+    def pullback(self, forces: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """
+        Pull back (n_atoms, 3) Cartesian forces into the reduced dE/dq gradient of length n_dof.
+        """
+
+    def project_forces(self, forces: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """
+        Return a copy of (n_atoms, 3) forces with exact 0.0 on every frozen direction.
+        """
+
+    def project_gradient(self, gradient: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """
+        Return a copy of an (n_atoms, 3) gradient with exact 0.0 on every frozen direction.
+        """
+
+    def evaluate(self, potential: object, q: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], compute_stress: bool = False) -> dict:
+        """
+        Evaluate a potential at reduced free coordinates q and return the unconstrained energy with reduced gradient of length n_dof.
+        """
+
+    def evaluate_projected(self, potential: object, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], compute_stress: bool = False) -> dict:
+        """
+        Evaluate a potential at full (n_atoms, 3) positions and return the same energy with an (n_atoms, 3) gradient that is exact 0.0 on every frozen direction.
+        """
+
+class RigidBody:
+    def __init__(self, atom_indices: object, local_positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> None:
+        """
+        Definition of one rigid body from system atom indices and (k, 3) body-frame offsets in Angstrom.
+        """
+
+    @staticmethod
+    def from_positions(atom_indices: object, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], masses: object | None = None) -> tuple:
+        """
+        Construct a RigidBody and its initial pivot centre (mass-weighted centre of mass when masses is given, geometric centroid otherwise).
+        """
+
+    @property
+    def atom_indices(self) -> list[int]:
+        """System atom indices belonging to this rigid body."""
+
+    @property
+    def local_positions(self) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """Body-frame offsets d_a with shape (k, 3) in Angstrom."""
+
+class RigidBodiesMap:
+    def __init__(self, reference_positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], bodies: Sequence[RigidBody], fixed_ungrouped: object | None = None) -> None:
+        """
+        Rigid-body degrees-of-freedom map: 6 coordinates (centre, rotvec) per rigid body plus any free ungrouped site coordinates.
+        """
+
+    @staticmethod
+    def rotation_matrix(rotvec: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """SO(3) exponential map R(theta) = exp([theta]_x), shape (3, 3)."""
+
+    @staticmethod
+    def left_jacobian(rotvec: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """SO(3) left Jacobian J_L(theta), shape (3, 3)."""
+
+    @property
+    def n_atoms(self) -> int:
+        """Total number of atoms in the system."""
+
+    @property
+    def n_bodies(self) -> int:
+        """Number of rigid bodies."""
+
+    @property
+    def n_free_ungrouped(self) -> int:
+        """Number of free ungrouped Cartesian coordinate components."""
+
+    @property
+    def n_dof(self) -> int:
+        """Total degrees of freedom (6 * n_bodies + n_free_ungrouped)."""
+
+    def pack(self, centres: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], rotvecs: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], positions: object | None = None) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """
+        Pack body centres (n_bodies, 3), rotation vectors (n_bodies, 3) and optional (n_atoms, 3) ungrouped positions into a flat vector.
+        """
+
+    def forward(self, q: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """
+        Place all rigid-body and ungrouped atoms at Cartesian sites (n_atoms, 3).
+        """
+
+    def pullback_body_forces(self, q: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], forces: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> dict:
+        """
+        Pull back site forces into per-body net forces, spatial torques, exact dE/dtheta rotation-vector gradients and free ungrouped gradients.
+        """
+
+    def pullback(self, q: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], forces: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """Pull back site forces into the flat gradient dE/dq of length n_dof."""
+
+    def evaluate(self, potential: object, q: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], compute_stress: bool = False) -> dict:
+        """
+        Evaluate a potential at rigid-body coordinates q and return energy, flat gradient dE/dq, body_forces, body_torques, body_rotvec_gradients, site positions, site forces, box and stress.
+        """
+
+class VariableCellMap:
+    def __init__(self, reference_positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], reference_box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], fixed_sites: object | None = None, fixed_cell: object | None = None) -> None:
+        """
+        Variable-cell degrees-of-freedom map over fractional site coordinates s (r_i = s_i H) and row-major 3x3 cell H.
+        """
+
+    @property
+    def n_atoms(self) -> int:
+        """Number of atoms in the system."""
+
+    @property
+    def n_free_site_dof(self) -> int:
+        """Number of active fractional site coordinate components."""
+
+    @property
+    def n_free_cell_dof(self) -> int:
+        """Number of active cell matrix components."""
+
+    @property
+    def n_dof(self) -> int:
+        """Total degrees of freedom (n_free_site_dof + n_free_cell_dof)."""
+
+    def pack(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """
+        Pack Cartesian (n_atoms, 3) positions and (3, 3) cell matrix into active fractional-site and cell variables.
+        """
+
+    def forward(self, q: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> tuple:
+        """Map active (s, H) variables to Cartesian (positions, box)."""
+
+    def pullback(self, q: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], forces: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], stress: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:
+        """
+        Pull back (n_atoms, 3) forces and (3, 3) Cauchy stress into (dE/ds, dE/dH).
+        """
+
+    def evaluate(self, potential: object, q: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object) -> dict:
+        """
+        Evaluate a potential with stress enabled and pull back forces and Cauchy stress into exact (dE/ds, dE/dH).
+        """

@@ -29,6 +29,7 @@
 
 #include "rgbind/rgbind.hpp"
 
+#include "dof_bind.hpp"
 #include "pot_holder.hpp"
 
 #include "rgpot/D2Pot/D2CpmdPot.hpp"
@@ -2002,4 +2003,6 @@ NB_MODULE(_core, m) {
       "An empty engine_path evaluates in process. A path is a library "
       "whose rgpot_md_native_force uses those units, such as "
       "libopenmm_engine.so.");
+
+  rgpot::pybind::bind_dof(m);
 }
