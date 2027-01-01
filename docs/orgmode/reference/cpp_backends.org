@@ -1873,6 +1873,20 @@ The destructor destroys the engine object and closes the library.
   constructed =XTBDlopen=.
 - Errors :: none.
 
+*** =rgpot::XTBDlopen::caps=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] PotCaps caps() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a =PotCaps= with =Reentrancy::PerInstance=, =periodic= set from
+  =rgpot_xtb_is_periodic= when the loaded engine exports it (false for an older
+  engine), and =stress= false.
+- Errors :: none; the method is =noexcept=.
+
 *** =rgpot::XTBDlopen::forceImpl=
 
 #+attr_rgpot: signature

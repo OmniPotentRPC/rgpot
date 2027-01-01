@@ -12788,10 +12788,17 @@ Every element the method is parametrized for is accepted, by atomic number.
 These are the steps the source takes in `CppCore/rgpot/XTBPot/XTBPot.cc`:
 
 - Positions and the cell are multiplied by `ANGSTROM_TO_BOHR`.
-  The molecule is built with all three periodicity flags false, so the cell does
-  not enter the energy.
-- With an xtb before 6.8.0, GFN1-xTB and GFN2-xTB get the molecule in a fixed
-  rotated frame, and the forces are rotated back.
+  GFN-FF and GFN0-xTB, and GFN1-xTB on libxtb before 6.8.0 (C API below 20000),
+  run 3D periodic when the box has positive volume and isolated when the box is
+  null or all zero; a non-finite, singular or mixed-periodicity box throws
+  `std::invalid_argument`.
+  GFN2-xTB (which requires multipoles unavailable under periodic boundary
+  conditions in libxtb) and GFN1-xTB from xtb 6.8.0 onward (where native
+  periodic GFN1-xTB was removed upstream in favour of tblite) always run
+  isolated and ignore the cell.
+- With an xtb before 6.8.0, GFN1-xTB and GFN2-xTB get the molecule (and, for
+  periodic GFN1-xTB, the lattice vectors) in a fixed rotated frame, and the
+  forces are rotated back.
   Those versions leave a pair of orbitals with zero overlap out of the gradient,
   so a bond along x, y or z had a force that was wrong by up to several
   eV/Angstrom.
@@ -12810,15 +12817,17 @@ These are the steps the source takes in `CppCore/rgpot/XTBPot/XTBPot.cc`:
 - Energy in eV is the Hartree energy times `HARTREE_TO_EV`.
 - Forces are the gradient times `NEG_GRAD_TO_FORCE`.
 - A call with `ForceInput::compute_stress` set throws `std::invalid_argument`.
-  The molecule is built with every periodicity flag false, and xtb returns a
-  zero virial for it, so the kernel does not publish a stress.
+  libxtb returns no usable virial for isolated molecules or periodic GFN
+  methods, so the kernel does not publish a stress.
   The call clears `has_stress` and the tensor first, so a force-only call, a
   refused request and a later failure all leave both clear.
 - The first force builds the molecule and loads the parametrization.
-  A later force with the same atomic numbers only updates the geometry.
-  A change of composition builds the molecule again.
+  A later force with the same atomic numbers and boundary conditions only
+  updates the geometry.
+  A change of composition or a switch between isolated and periodic boundaries
+  builds the molecule again.
 - The previous self-consistent wavefunction is the next guess while no atom
-  moved by more than
+  moved by more than `warm_move`, no lattice vector moved by more than
   `warm_move` and the HOMO-LUMO gap is at least `warm_min_gap`.
   Otherwise the results object is replaced, so the energy does not depend on the
   call history.
@@ -12987,8 +12996,8 @@ The source in `CppCore/rgpot/TBLitePot/TBLitePot.cc` does this:
 
 - Positions and the cell go to tblite in bohr.
   The structure is periodic along all three vectors of the cell.
-  An all-zero box gives a molecule, and a singular cell throws
-  `std::invalid_argument`.
+  A null or all-zero box gives a molecule (`kCellOptional = true`), and a
+  non-finite or singular cell throws `std::invalid_argument`.
 - The temperature goes to tblite in Hartree, as
   `electronic_temperature` times `KB_HARTREE`.
 - Energy in eV is the Hartree energy times `HARTREE_TO_EV`.
@@ -20863,10 +20872,16 @@ rgpot.XTBDlopen(engine_path='', method='GFN2-xTB', accuracy=1.0, electronic_temp
   Calling it with `positions`, `atom_types` and `box` returns
   `(energy, forces, variance)` as in the conventions.
   Calls on one object are serialized.
-  The molecule is open: a call does not read `box`, and `caps()` reports
-  `periodic` and `stress` false.
-  For GFN1-xTB or GFN2-xTB on a periodic cell use a `potserv` that has tblite,
-  as `TBLiteGFN1` or `TBLiteGFN2`, with `rgpot.ase.RgpotRpcCalculator`.
+  `caps()` reports `stress` false and reports `periodic` and `cell_optional`
+  true for GFN-FF and GFN0-xTB, and for GFN1-xTB when the engine links libxtb
+  before 6.8.0 (C API below 20000); on those methods a positive-volume `box`
+  runs 3D periodic, an all-zero `box` runs an isolated molecule, and a singular
+  or non-finite `box` raises `ValueError`.
+  GFN2-xTB (and GFN1-xTB on libxtb 6.8.0 and newer) runs open and reports
+  `periodic` and `cell_optional` false.
+  For periodic GFN1-xTB on libxtb 6.8.0+ or periodic GFN2-xTB, use a `potserv`
+  that has tblite, as `TBLiteGFN1` or `TBLiteGFN2`, with
+  `rgpot.ase.RgpotRpcCalculator`.
 - Errors :: an unknown `method` raises `ValueError`.
   No engine library, an ABI mismatch, a failed create, or `scc_rescue` false
   with an engine that cannot switch the rescue off raise `RuntimeError`.
@@ -27592,7 +27607,8 @@ explicit TBLitePot(const TBLiteConfig &config);
   result cannot be created.
   A force throws `std::runtime_error` on a tblite structure, calculator,
   geometry update or SCF error.
-  A singular cell throws `std::invalid_argument`; an all-zero box is a molecule.
+  A non-finite or singular cell throws `std::invalid_argument`; a null or
+  all-zero box is a molecule (`kCellOptional = true`).
 
 The first force builds the structure and the calculator from that call's atoms.
 Later forces of the same atoms only update the geometry.
@@ -27680,12 +27696,17 @@ explicit XTBPot(const XTBConfig &config);
   eV/Angstrom, stress in eV/Angstrom^3.
   The class sends positions and cell in bohr and converts the Hartree energy and
   the Hartree/bohr gradient.
-  The molecule is created non-periodic in all three directions, so libxtb
-  returns a zero virial.
+  GFN-FF and GFN0-xTB, and GFN1-xTB on libxtb before 6.8.0 (API below 20000),
+  report `caps().periodic = true` and evaluate a positive-volume box with 3D
+  periodic boundary conditions and a null or all-zero box as an isolated
+  molecule (`kCellOptional = true`).
+  GFN2-xTB and GFN1-xTB on libxtb 6.8.0 and newer report
+  `caps().periodic = false` and evaluate an isolated molecule.
   `caps().stress` is false.
   A force call clears `has_stress` and the tensor before it runs.
-  A request then throws `std::invalid_argument` instead of reporting that zero,
-  and a later failure leaves both clear.
+  A stress request, or a non-finite, singular or partial-periodicity box on a
+  periodic method, throws `std::invalid_argument`, and a later failure leaves
+  both clear.
 - Outputs :: a potential that calls the linked libxtb C API.
 - Errors :: `std::runtime_error` from the constructor when the xtb environment,
   calculator or results cannot be created.
@@ -27858,7 +27879,7 @@ void setMaxIterations(int iterations);
   temperature, SCC iteration budget and, as the engine build, the libxtb API
   version, the method and `-turned` when the molecule goes to xtb in the rotated
   frame that an xtb before 6.8.0 needs.
-  The potential is non-periodic, so `periodic` is 0.
+  `periodic` is 7 when `caps().periodic` is true and 0 otherwise.
   `PotentialHandle::from_impl` installs them as the key of the fused cache.
 - Errors :: none.
 
@@ -27956,6 +27977,19 @@ The destructor destroys the engine object and closes the library.
   constructed `XTBDlopen`.
 - Errors :: none.
 
+#### `rgpot::XTBDlopen::caps`
+
+```cpp
+[[nodiscard]] PotCaps caps() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a `PotCaps` with `Reentrancy::PerInstance`, `periodic` set from
+  `rgpot_xtb_is_periodic` when the loaded engine exports it (false for an older
+  engine), and `stress` false.
+- Errors :: none; the method is `noexcept`.
+
 #### `rgpot::XTBDlopen::forceImpl`
 
 ```cpp
@@ -27968,8 +28002,12 @@ void forceImpl(const ForceInput &in, ForceOut *out) const;
 - Outputs :: `out->energy`, `out->F` and `out->variance` from `rgpot_xtb_force`.
   A successful call sets `out->has_stress` to 0 and zeros `out->stress`.
   The engine does not compute a stress.
+  `caps().periodic` follows `rgpot_xtb_is_periodic` when the engine exports it,
+  and is false for an older engine.
   A failed call throws before that write.
-- Errors :: `rgpot::SccNotConverged` when `rgpot_xtb_force` returns
+- Errors :: `std::invalid_argument` on a stress request, a non-finite or
+  singular box on a periodic method, or `RGPOT_XTB_RC_INVALID_ARGUMENT`;
+  `rgpot::SccNotConverged` when `rgpot_xtb_force` returns
   `RGPOT_XTB_RC_SCC_NOT_CONVERGED`, `rgpot::Gfn2AfterGfn0` for `RGPOT_XTB_RC_GFN2_AFTER_GFN0`,
   and `std::runtime_error` with the return code for any other nonzero value.
 
@@ -37821,7 +37859,7 @@ int rgpot_xtb_reused_wavefunction(const RgpotXtbPot *pot);
 - Outputs :: 1 when `XTBPot::reusedWavefunction` is true, else 0; 0 for NULL.
 - Errors :: none.
 
-The four entries below are optional: an engine built before them lacks them, and
+The five entries below are optional: an engine built before them lacks them, and
 `XTBDlopen` probes them with `dlsym`, so `RGPOT_XTB_ABI_VERSION` stays 1.
 
 #### `rgpot_xtb_last_eval_flags`
@@ -37873,6 +37911,18 @@ const char *rgpot_xtb_source_revision(void);
 - Units :: none.
 - Outputs :: the source revision the engine was built from, or the empty string;
   static storage.
+- Errors :: none.
+
+#### `rgpot_xtb_is_periodic`
+
+```c
+int rgpot_xtb_is_periodic(const RgpotXtbPot *pot);
+```
+
+- Inputs :: `pot`, a handle or NULL.
+- Units :: none.
+- Outputs :: 1 when `XTBPot::caps().periodic` is true for the handle's method
+  and linked libxtb version, 0 otherwise or for NULL.
 - Errors :: none.
 
 ### Metatomic table
@@ -46180,6 +46230,10 @@ This org file is a Sphinx/docs entry point only and must not diverge as a second
 source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
+
+## Unreleased
+
+Enable 3D periodic boundary conditions in XTBPot and XTBDlopen for GFN-FF, GFN0-xTB, and libxtb < 6.8.0 GFN1-xTB (with optional rgpot_xtb_is_periodic C ABI probing), declare kCellOptional on TBLitePot with null-box support, and send an all-zero box from RgpotCalculator for non-periodic cell-optional evaluations.
 
 ---
 
