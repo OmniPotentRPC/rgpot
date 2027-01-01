@@ -246,7 +246,7 @@ TEST_CASE("RigidBodiesMap triatomic force and torque match central differences",
   rgpot::LJClusterConfig cfg;
   cfg.u0 = 0.5;
   cfg.cutoff = 8.0;
-  cfg.psi = 1.3;
+  cfg.psi = 1.0;
   cfg.switch_width = 1.5;
   rgpot::LJClusterPot pot(cfg);
 

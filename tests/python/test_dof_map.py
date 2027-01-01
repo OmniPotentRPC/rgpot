@@ -114,7 +114,7 @@ def test_frozen_atoms_map_per_axis_and_per_atom_masks():
     ],
 )
 def test_rigid_triatomic_force_and_torque_vs_central_fd(rotvec):
-    pot = rgpot.LJClusterPot(u0=0.5, cutoff=8.0, psi=1.3, switch_width=1.5)
+    pot = rgpot.LJClusterPot(u0=0.5, cutoff=8.0, psi=1.0, switch_width=1.5)
     pos0 = np.array(
         [
             [0.0, 0.0, 0.0],
