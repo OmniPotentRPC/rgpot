@@ -144,7 +144,8 @@ struct Env {
   long evaluated = 0;
 };
 
-std::array<std::unique_ptr<Env>, kMaxEnvs> g_envs;
+// Never freed: an engine that the host did not destroy stays reachable at exit.
+auto &g_envs = *new std::array<std::unique_ptr<Env>, kMaxEnvs>;
 
 // --- errors -----------------------------------------------------------
 

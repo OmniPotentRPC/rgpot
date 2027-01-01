@@ -135,7 +135,8 @@ struct Engine {
 const Engine *started(const char *library, const void *config, size_t config_len,
                       char *err, size_t err_len) {
   static std::mutex mutex;
-  static std::map<std::pair<std::string, std::string>, Engine> engines;
+  // Never freed: the engines outlive every static and stay reachable at exit.
+  static auto &engines = *new std::map<std::pair<std::string, std::string>, Engine>;
   const std::lock_guard<std::mutex> lock(mutex);
   std::pair<std::string, std::string> key(library, std::string());
   if (config != nullptr) {

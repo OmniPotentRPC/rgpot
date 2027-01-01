@@ -709,10 +709,12 @@ jobs:
             -Dwith_rpc=false \
             -Dwith_cache=false
           meson compile -C bbdir-lsan
-          # MorsePotTest, then every ThreadTeamTest shard. The shards share
+          # MorsePotTest and the engines kept for the process, then every
+          # ThreadTeamTest shard. The shards share
           # suite threadteam. The wildcard is applied after the suite, so a
           # mistyped or empty suite fails instead of selecting nothing.
           meson test -C bbdir-lsan --print-errorlogs MorsePotTest
+          meson test -C bbdir-lsan --print-errorlogs lj_engine
           meson test -C bbdir-lsan --print-errorlogs --suite threadteam \
             'ThreadTeamTest*'
           bash tools/check_lsan_libomp.sh
