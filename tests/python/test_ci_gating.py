@@ -113,6 +113,20 @@ def test_the_macos_wheels_get_the_inputs_of_the_linux_wheels():
 
     def inputs(name: str) -> list[str]:
         lines = jobs[name].split("    with:\n", 1)[1].splitlines()
-        return [line for line in lines if re.match(r"      (?!os:)[a-z]", line)]
+        return [line for line in lines if re.match(r"      (?!os:|on-pull-request:)[a-z]", line)]
 
     assert inputs("py-wheels-macos") == inputs("py-wheels")
+
+
+def test_a_pull_request_audits_a_linux_wheel():
+    text = source_file(ROOT, ".github/workflows/wheels.yml").read_text(encoding="utf-8")
+    jobs = _jobs("wheels.yml")
+    for name in ("py-wheels", "kernel-count"):
+        gate = jobs[name].split("    if: >-\n", 1)[1].split("\n    ru", 1)[0]
+        assert "|| github.event_name == 'pull_request'\n" in gate
+    assert "      on-pull-request: true\n" in jobs["py-wheels"]
+    assert _needs(jobs["isa-audit-linux"]) == {"kernel-count"}
+    assert "    if:" not in jobs["isa-audit-linux"]
+    # The exponential of the Morse clones comes from this header.
+    triggers = text.split("\njobs:\n", 1)[0]
+    assert triggers.count('- "third_party/rgsafemath/**"') == 2
