@@ -2,8 +2,8 @@
 // Copyright 2023--present rgpot developers
 //
 // OpenKIM portable model backend (KIMPot) verification:
-// - Real installed OpenKIM portable models (shifted and unshifted LJ, Fortran
-//   modified LJ, and multi-cutoff Morse/SLJ models).
+// - Real installed OpenKIM portable models (portable LJ, Fortran modified LJ,
+//   and multi-cutoff Morse/SLJ models).
 // - Analytic forces vs central finite differences on open clusters, 2D slabs,
 //   1D wires, orthogonal crystals, sheared triclinic cells and narrow cells
 //   where L < 2 * influenceDistance (multi-image periodic wrapping).
@@ -113,8 +113,7 @@ void checkStressAgainstFd(const rgpot::KIMPot &pot,
   REQUIRE_THAT(base.stress[2], WithinAbs(base.stress[6], 1.0e-13));
   REQUIRE_THAT(base.stress[5], WithinAbs(base.stress[7], 1.0e-13));
 
-  constexpr int kVoigt[6][2] = {
-      {0, 0}, {1, 1}, {2, 2}, {1, 2}, {0, 2}, {0, 1}};
+  constexpr int kVoigt[6][2] = {{0, 0}, {1, 1}, {2, 2}, {1, 2}, {0, 2}, {0, 1}};
   constexpr int kIdx[6] = {0, 4, 8, 5, 2, 1};
 
   auto applyStrain = [&](int a, int b, double eps) {
@@ -207,8 +206,8 @@ TEST_CASE("KIMPot cluster, slab, wire and periodic force FD parity", "[kim]") {
   rgpot::KIMPot pot(kLjShiftedModel);
 
   SECTION("open cluster with null box and zero box") {
-    const std::vector<double> pos = {
-        0.0, 0.0, 0.0, 3.7, 0.2, -0.1, 1.6, 3.3, 0.4, 2.0, 1.2, 3.1};
+    const std::vector<double> pos = {0.0, 0.0, 0.0, 3.7, 0.2, -0.1,
+                                     1.6, 3.3, 0.4, 2.0, 1.2, 3.1};
     const std::vector<int> z = {kAr, kAr, kAr, kAr};
     checkForcesAgainstFd(pot, pos, z, nullptr);
 
@@ -227,8 +226,8 @@ TEST_CASE("KIMPot cluster, slab, wire and periodic force FD parity", "[kim]") {
   SECTION("2D periodic slab clears stress and matches FD forces") {
     const std::array<double, 9> slabBox = {7.4, 0.0, 0.0, 0.6, 7.2,
                                            0.0, 0.0, 0.0, 0.0};
-    const std::vector<double> pos = {
-        0.5, 0.4, -1.2, 4.1, 0.6, 0.3, 2.2, 3.9, 1.5, 5.7, 4.2, -0.4};
+    const std::vector<double> pos = {0.5, 0.4, -1.2, 4.1, 0.6, 0.3,
+                                     2.2, 3.9, 1.5,  5.7, 4.2, -0.4};
     const std::vector<int> z = {kAr, kAr, kAr, kAr};
     const EvalResult r = evalSystem(pot, pos, z, slabBox.data(), true, true);
     REQUIRE(r.hasStress == 0);
@@ -252,9 +251,8 @@ TEST_CASE("KIMPot cluster, slab, wire and periodic force FD parity", "[kim]") {
     // Orthogonal fcc-like 4-atom cell (perturbed to break symmetry).
     const std::array<double, 9> orthoBox = {5.4, 0.0, 0.0, 0.0, 5.5,
                                             0.0, 0.0, 0.0, 5.3};
-    const std::vector<double> pos = {
-        0.10, 0.05, -0.04, 2.75, 2.68, 0.12, 2.62, -0.08, 2.70, 0.04, 2.80,
-        2.59};
+    const std::vector<double> pos = {0.10, 0.05,  -0.04, 2.75, 2.68, 0.12,
+                                     2.62, -0.08, 2.70,  0.04, 2.80, 2.59};
     const std::vector<int> z = {kAr, kAr, kAr, kAr};
     checkForcesAgainstFd(pot, pos, z, orthoBox.data());
     checkStressAgainstFd(pot, pos, z, orthoBox);
@@ -268,8 +266,8 @@ TEST_CASE("KIMPot cluster, slab, wire and periodic force FD parity", "[kim]") {
     }
 
     // Strongly sheared triclinic cell with L < 2 * influenceDistance.
-    const std::array<double, 9> triclinic = {5.2, 0.9, -0.4, 1.4, 5.1,
-                                             0.7, -0.6, 1.1, 5.3};
+    const std::array<double, 9> triclinic = {5.2, 0.9,  -0.4, 1.4, 5.1,
+                                             0.7, -0.6, 1.1,  5.3};
     checkForcesAgainstFd(pot, pos, z, triclinic.data());
     checkStressAgainstFd(pot, pos, z, triclinic);
   }
@@ -293,16 +291,19 @@ TEST_CASE("KIMPot cluster, slab, wire and periodic force FD parity", "[kim]") {
 }
 
 TEST_CASE("KIMPot Wales-Doye LJ13 icosahedral global minimum", "[kim]") {
-  // ex_model_Ar_P_LJ uses unshifted 12-6 LJ with sigma = 3.40 A,
+  // ex_model_Ar_P_LJ uses shifted 12-6 LJ with sigma = 3.40 A,
   // epsilon = 0.0104 eV and cutoff = 8.15 A (2.397 sigma), which encloses
   // every pair of the LJ13 icosahedron (max pair distance 2.135 sigma).
+  // Adding back the 78 pair cutoff shifts recovers the unshifted Wales-Doye
+  // global minimum (-44.326801419 reduced units) while leaving forces zero.
   rgpot::KIMPot pot(kLjArModel);
   constexpr double kSigma = 3.40;
   constexpr double kEpsilon = 0.0104;
   constexpr double kWalesDoyeLj13 = -44.326801419;
+  constexpr double kPairCount = 78.0;
 
   // Regular icosahedron of 12 vertices + 1 central atom; exact radial distance
-  // from centre to vertex minimizing unshifted 12-6 LJ on the Mackay icosahedron.
+  // from centre to vertex minimizing 12-6 LJ on the Mackay icosahedron.
   const double phi = 0.5 * (1.0 + std::sqrt(5.0));
   const double norm = std::sqrt(1.0 + phi * phi);
   // Minimise radial scale r_0 analytically for the 13-atom icosahedron:
@@ -341,9 +342,15 @@ TEST_CASE("KIMPot Wales-Doye LJ13 icosahedral global minimum", "[kim]") {
   }
   const std::vector<int> z(13, kAr);
 
+  REQUIRE(pot.cutoffs().size() == 1);
+  const double rc = pot.cutoffs()[0];
+  const double xCut = kSigma / rc;
+  const double vCutReduced = 4.0 * (std::pow(xCut, 12) - std::pow(xCut, 6));
+
   const EvalResult res = evalSystem(pot, pos, z, nullptr);
-  const double reducedEnergy = res.energy / kEpsilon;
-  REQUIRE_THAT(reducedEnergy, WithinAbs(kWalesDoyeLj13, 1.0e-6));
+  const double unshiftedReduced =
+      (res.energy / kEpsilon) + kPairCount * vCutReduced;
+  REQUIRE_THAT(unshiftedReduced, WithinAbs(kWalesDoyeLj13, 1.0e-8));
   for (double f : res.forces) {
     REQUIRE_THAT(f, WithinAbs(0.0, 1.0e-12));
   }
@@ -352,8 +359,8 @@ TEST_CASE("KIMPot Wales-Doye LJ13 icosahedral global minimum", "[kim]") {
 TEST_CASE("KIMPot multi-cutoff and Fortran portable models", "[kim]") {
   const std::array<double, 9> box = {5.5, 0.4, 0.0, 0.2, 5.4,
                                      0.3, 0.0, 0.1, 5.6};
-  const std::vector<double> pos = {
-      0.1, 0.2, 0.0, 2.8, 2.6, 0.3, 2.6, 0.1, 2.9, 0.3, 2.7, 2.7};
+  const std::vector<double> pos = {0.1, 0.2, 0.0, 2.8, 2.6, 0.3,
+                                   2.6, 0.1, 2.9, 0.3, 2.7, 2.7};
   const std::vector<int> z = {kAr, kAr, kAr, kAr};
 
   SECTION("ex_model_Ar_P_Morse_MultiCutoff") {

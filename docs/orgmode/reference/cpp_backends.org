@@ -3199,9 +3199,9 @@ The KIM API portable model interface is Tadmor, Elliott, Sethna, Miller and
 Becker, JOM 63(7), 17 (2011), doi:10.1007/s11837-011-0102-6.
 =KIMPotTest= checks the Wales and Doye, J. Phys. Chem. A 101, 5111 (1997),
 doi:10.1021/jp970984n icosahedral LJ13 minimum (-44.326801419 reduced units)
-through =ex_model_Ar_P_LJ= alongside finite-difference force and Cauchy stress
-checks on open clusters, 2D slabs, 1D wires, triclinic cells, narrow cells and
-multi-cutoff models.
+through =ex_model_Ar_P_LJ= (after removing its 78-pair cutoff shift) alongside
+finite-difference force and Cauchy stress checks on open clusters, 2D slabs,
+1D wires, triclinic cells, narrow cells and multi-cutoff models.
 
 *** =rgpot::KIMConfig=
 
