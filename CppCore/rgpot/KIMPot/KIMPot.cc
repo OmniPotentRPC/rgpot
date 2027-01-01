@@ -263,8 +263,8 @@ struct KIMPot::Impl {
       maxCutoffModel = std::max(maxCutoffModel, c);
     }
 
-    keepRadiusModel =
-        std::max(rawInfluenceDistance, maxCutoffModel + maxNoncontribCutoffModel);
+    keepRadiusModel = std::max(rawInfluenceDistance,
+                               maxCutoffModel + maxNoncontribCutoffModel);
     keepRadiusAngstrom = keepRadiusModel * modelLengthToAngstrom;
 
     {
@@ -304,25 +304,25 @@ struct KIMPot::Impl {
     }
 
     needParticleEnergy =
-        requireArgumentStatus(
-            KIM::COMPUTE_ARGUMENT_NAME::partialParticleEnergy,
-            "partialParticleEnergy") == KIM::SUPPORT_STATUS::required;
+        requireArgumentStatus(KIM::COMPUTE_ARGUMENT_NAME::partialParticleEnergy,
+                              "partialParticleEnergy") ==
+        KIM::SUPPORT_STATUS::required;
     needVirial =
         requireArgumentStatus(KIM::COMPUTE_ARGUMENT_NAME::partialVirial,
                               "partialVirial") == KIM::SUPPORT_STATUS::required;
     needParticleVirial =
-        requireArgumentStatus(
-            KIM::COMPUTE_ARGUMENT_NAME::partialParticleVirial,
-            "partialParticleVirial") == KIM::SUPPORT_STATUS::required;
+        requireArgumentStatus(KIM::COMPUTE_ARGUMENT_NAME::partialParticleVirial,
+                              "partialParticleVirial") ==
+        KIM::SUPPORT_STATUS::required;
 
     auto queryCallbackStatus = [&](const KIM::ComputeCallbackName &cb,
                                    const char *name) -> KIM::SupportStatus {
       KIM::SupportStatus status;
       const int rc = computeArgs->GetCallbackSupportStatus(cb, &status);
       if (rc != 0) {
-        throw std::runtime_error("KIMPot: failed to query callback status for " +
-                                 std::string(name) + " on model '" +
-                                 config.model_name + "'");
+        throw std::runtime_error(
+            "KIMPot: failed to query callback status for " + std::string(name) +
+            " on model '" + config.model_name + "'");
       }
       return status;
     };
@@ -390,25 +390,27 @@ struct KIMPot::Impl {
 
   int resolveSpeciesCode(int z, std::size_t atomIndex) const {
     if (z < 1 || z > static_cast<int>(elements::symbols.size())) {
-      throw std::invalid_argument(
-          "KIMPot: model '" + config.model_name + "' does not support species " +
-          elements::label(z) + " (atom " + std::to_string(atomIndex) + ")");
+      throw std::invalid_argument("KIMPot: model '" + config.model_name +
+                                  "' does not support species " +
+                                  elements::label(z) + " (atom " +
+                                  std::to_string(atomIndex) + ")");
     }
     const auto uz = static_cast<std::size_t>(z);
     if (!speciesChecked[uz]) {
       int supported = 0;
       int code = 0;
       const std::string sym(elements::symbols[uz - 1]);
-      const int rc =
-          model->GetSpeciesSupportAndCode(KIM::SpeciesName(sym), &supported, &code);
+      const int rc = model->GetSpeciesSupportAndCode(KIM::SpeciesName(sym),
+                                                     &supported, &code);
       speciesChecked[uz] = true;
       speciesSupported[uz] = (rc == 0 && supported != 0);
       speciesCode[uz] = code;
     }
     if (!speciesSupported[uz]) {
-      throw std::invalid_argument(
-          "KIMPot: model '" + config.model_name + "' does not support species " +
-          elements::label(z) + " (atom " + std::to_string(atomIndex) + ")");
+      throw std::invalid_argument("KIMPot: model '" + config.model_name +
+                                  "' does not support species " +
+                                  elements::label(z) + " (atom " +
+                                  std::to_string(atomIndex) + ")");
     }
     return speciesCode[uz];
   }
@@ -427,7 +429,8 @@ struct KIMPot::Impl {
     const double cellSize = maxCutoffModel * kCutoffTol;
     const double invCellSize = 1.0 / cellSize;
 
-    bool useHash = (nTotal > kBruteForceThreshold) && std::isfinite(invCellSize);
+    bool useHash =
+        (nTotal > kBruteForceThreshold) && std::isfinite(invCellSize);
     if (useHash) {
       particleCell.resize(3 * nTotal);
       for (std::size_t p = 0; p < nTotal; ++p) {
@@ -480,11 +483,10 @@ struct KIMPot::Impl {
       hashNext.resize(nTotal);
 
       for (std::size_t p = 0; p < nTotal; ++p) {
-        const std::size_t b =
-            static_cast<std::size_t>(hashCellKey(particleCell[3 * p],
-                                                 particleCell[3 * p + 1],
-                                                 particleCell[3 * p + 2])) &
-            mask;
+        const std::size_t b = static_cast<std::size_t>(hashCellKey(
+                                  particleCell[3 * p], particleCell[3 * p + 1],
+                                  particleCell[3 * p + 2])) &
+                              mask;
         hashNext[p] = hashHead[b];
         hashHead[b] = static_cast<int>(p);
       }
@@ -586,9 +588,8 @@ KIMPot::KIMPot(KIMPot &&other) noexcept = default;
 KIMPot &KIMPot::operator=(KIMPot &&other) noexcept = default;
 
 PotCaps KIMPot::caps() const noexcept {
-  return {.reentrancy = Reentrancy::PerInstance,
-          .periodic = true,
-          .stress = true};
+  return {
+      .reentrancy = Reentrancy::PerInstance, .periodic = true, .stress = true};
 }
 
 uint64_t KIMPot::paramsKey() const noexcept {
@@ -701,8 +702,7 @@ void KIMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
           shells > static_cast<double>(nlist::detail::kMaxImageExtent)) {
         throw std::invalid_argument(
             "KIMPot: image extent on axis " + std::to_string(a) +
-            " exceeds cap " +
-            std::to_string(nlist::detail::kMaxImageExtent));
+            " exceeds cap " + std::to_string(nlist::detail::kMaxImageExtent));
       }
       extent[a] = static_cast<int>(shells);
       const std::int64_t span = 2 * static_cast<std::int64_t>(extent[a]) + 1;
@@ -791,8 +791,8 @@ void KIMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
                 }
               }
               if (impl_->parentIndex.size() >= kMaxTotalParticles) {
-                throw std::invalid_argument(
-                    "KIMPot: total real and padding particle count exceeds cap");
+                throw std::invalid_argument("KIMPot: total real and padding "
+                                            "particle count exceeds cap");
               }
               const double gx = impl_->wrappedPosAngstrom[3 * i] + sx;
               const double gy = impl_->wrappedPosAngstrom[3 * i + 1] + sy;
