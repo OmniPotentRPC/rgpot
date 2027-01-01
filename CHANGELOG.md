@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- towncrier release notes start -->
 
+## [4.3.0] - 2026-12-31
+
+[4.3.0]: https://github.com/OmniPotentRPC/rgpot/tree/v4.3.0
+
+### Added
+
+- Add analytic Hessian-vector product support to `MetatomicPot` (libtorch second-order autograd with differentiable neighbor-vector construction and SO(3) rotation adjoint) and `UmaPot` (compiled AOTInductor HVP packages exported with `scripts/export_uma_aoti.py --export-hvp`, discovered via embedded `hvp` entry, sibling `<stem>.hvp.pt2`, or `UmaConfig::hvp_model_path`), exposed automatically through `rgpot_engine_hvp`, `rgpot_engine_hessian`, and `rgpot_engine_caps`.
+
+
 ## [4.2.0] - 2026-12-31
 
 [4.2.0]: https://github.com/OmniPotentRPC/rgpot/tree/v4.2.0

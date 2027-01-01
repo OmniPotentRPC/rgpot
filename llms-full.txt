@@ -5898,7 +5898,7 @@ Enable the generic loader, not a potlibc-specific feature.
 # [[cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine"))]([cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine")))]
 ```toml
 [dependencies]
-rgpot-core = { version = "4.2.0", features = ["engine"] }
+rgpot-core = { version = "4.3.0", features = ["engine"] }
 ```
 # [[end]([end)]
 
@@ -6099,7 +6099,7 @@ Enable the generic loader, not an engine-specific feature.
 # [[cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine"))]([cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine")))]
 ```toml
 [dependencies]
-rgpot-core = { version = "4.2.0", features = ["engine"] }
+rgpot-core = { version = "4.3.0", features = ["engine"] }
 ```
 # [[end]([end)]
 
