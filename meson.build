@@ -2,7 +2,7 @@ project(
     'rgpot',
     'cpp',
     # [[[cog import rgpot_version as v; cog.outl(f"    version: '{v.VERSION}',")]]]
-    version: '4.1.1',
+    version: '4.2.0',
     # [[[end]]]
     # array.slice(), used for registry command arguments.
     meson_version: '>=1.10',

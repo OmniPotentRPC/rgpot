@@ -22,10 +22,10 @@ typedef struct DLManagedTensorVersioned DLManagedTensorVersioned;
 #endif
 
 /* [[[cog import rgpot_version as v; cog.outl(v.header_macros())]]] */
-#define RGPOT_VERSION "4.1.1"
+#define RGPOT_VERSION "4.2.0"
 #define RGPOT_VERSION_MAJOR 4
-#define RGPOT_VERSION_MINOR 1
-#define RGPOT_VERSION_PATCH 1
+#define RGPOT_VERSION_MINOR 2
+#define RGPOT_VERSION_PATCH 0
 /* [[[end]]] */
 
 /**
