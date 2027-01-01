@@ -5898,7 +5898,7 @@ Enable the generic loader, not a potlibc-specific feature.
 # [[cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine"))]([cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine")))]
 ```toml
 [dependencies]
-rgpot-core = { version = "4.3.0", features = ["engine"] }
+rgpot-core = { version = "4.3.1", features = ["engine"] }
 ```
 # [[end]([end)]
 
@@ -6099,7 +6099,7 @@ Enable the generic loader, not an engine-specific feature.
 # [[cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine"))]([cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine")))]
 ```toml
 [dependencies]
-rgpot-core = { version = "4.3.0", features = ["engine"] }
+rgpot-core = { version = "4.3.1", features = ["engine"] }
 ```
 # [[end]([end)]
 
@@ -46180,10 +46180,6 @@ This org file is a Sphinx/docs entry point only and must not diverge as a second
 source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
-
-## Unreleased
-
-Add analytic Hessian-vector product support to `MetatomicPot` (libtorch second-order autograd with differentiable neighbor-vector construction and SO(3) rotation adjoint) and `UmaPot` (compiled AOTInductor HVP packages exported with `scripts/export_uma_aoti.py --export-hvp`, discovered via embedded `hvp` entry, sibling `<stem>.hvp.pt2`, or `UmaConfig::hvp_model_path`), exposed automatically through `rgpot_engine_hvp`, `rgpot_engine_hessian`, and `rgpot_engine_caps`.
 
 ---
 

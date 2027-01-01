@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- towncrier release notes start -->
 
+## [4.3.1] - 2026-12-31
+
+[4.3.1]: https://github.com/OmniPotentRPC/rgpot/tree/v4.3.1
+
+### Developer
+
+- Allow GCC `.cold` clones of `morse_avx2`, `lj_avx2`, and `gupta_avx2` and runtime-dispatched `rgsafemath` `target("fma")` / `target("avx2,fma")` helpers in `rgpot/isa-allow.toml`.
+
+
 ## [4.3.0] - 2026-12-31
 
 [4.3.0]: https://github.com/OmniPotentRPC/rgpot/tree/v4.3.0
