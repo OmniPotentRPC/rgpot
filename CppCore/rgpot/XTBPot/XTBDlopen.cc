@@ -193,6 +193,7 @@ XTBDlopen::~XTBDlopen() {
 
 FusedSettingsSpec XTBDlopen::fusedSettings() const {
   FusedSettingsSpec spec;
+  spec.periodic = m_config.method != GFNMethod::GFN2xTB ? 7u : 0u;
   spec.spin = m_config.uhf;
   spec.sccMaxIterations = static_cast<unsigned>(m_config.max_iterations);
   spec.charge = m_config.charge;
@@ -212,13 +213,26 @@ void XTBDlopen::forceImpl(const ForceInput &in, ForceOut *out) const {
   // Before a missing engine or a failed call, so a reused tensor cannot
   // survive either throw.
   clearStress(out);
+  if (in.compute_stress) {
+    throw std::invalid_argument(
+        "XTBDlopen does not compute stress: libxtb returns no virial for "
+        "isolated molecules or periodic GFN methods");
+  }
   if (!m_force || !m_pot)
     throw std::runtime_error("XTBDlopen: engine not available");
-  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
-                              "XTBDlopen: the force is undefined for coincident atoms");
+  const bool check_periodic =
+      m_config.method != GFNMethod::GFN2xTB && in.box != nullptr;
+  nlist::requireSeparateAtoms(
+      in.pos, in.nAtoms, check_periodic ? in.box : nullptr,
+      "XTBDlopen: the force is undefined for coincident atoms");
+  const double zero_box[9] = {};
+  const double *box = in.box ? in.box : zero_box;
   double var = 0.0;
   int rc = m_force(m_pot, static_cast<long>(in.nAtoms), in.pos, in.atmnrs,
-                   out->F, &out->energy, &var, in.box);
+                   out->F, &out->energy, &var, box);
+  if (rc == RGPOT_XTB_RC_INVALID_ARGUMENT)
+    throw std::invalid_argument(
+        "XTBDlopen: invalid argument (rc=" + std::to_string(rc) + ")");
   if (rc == RGPOT_XTB_RC_SCC_NOT_CONVERGED)
     throw SccNotConverged(
         "XTBDlopen: SCC did not converge (rc=" + std::to_string(rc) +

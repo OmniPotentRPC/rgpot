@@ -5,6 +5,7 @@
 #include "rgpot/FusedSettings.hpp"
 #include "rgpot/XTBPot/XTBConfig.hpp"
 #include "rgpot/XTBPot/xtb_c_abi.h"
+#include "rgpot/pot_caps.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 
 #include <array>
@@ -39,6 +40,9 @@ namespace rgpot {
  */
 class XTBDlopen {
 public:
+  /// Periodic methods accept a null or all-zero box as an isolated molecule.
+  static constexpr bool kCellOptional = true;
+
   explicit XTBDlopen(const XTBDlopenConfig &config);
   explicit XTBDlopen(const XTBConfig &xtb = XTBConfig{});
   ~XTBDlopen();
@@ -47,6 +51,11 @@ public:
   XTBDlopen &operator=(const XTBDlopen &) = delete;
 
   [[nodiscard]] bool available() const noexcept { return m_pot != nullptr; }
+
+  [[nodiscard]] PotCaps caps() const noexcept {
+    return {.reentrancy = Reentrancy::PerInstance,
+            .periodic = m_config.method != GFNMethod::GFN2xTB};
+  }
 
   /**
    * @throws SccNotConverged when the engine reports

@@ -287,8 +287,9 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::invalid_argument(
         "TBLitePot: the cell is singular; pass an all-zero box for a molecule");
   }
-  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
-                              "TBLitePot: the force is undefined for coincident atoms");
+  nlist::requireSeparateAtoms(
+      in.pos, in.nAtoms, periodic ? in.box : nullptr,
+      "TBLitePot: the force is undefined for coincident atoms");
   int intN = static_cast<int>(in.nAtoms);
   const size_t n3 = 3 * in.nAtoms;
 

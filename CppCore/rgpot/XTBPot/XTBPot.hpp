@@ -40,6 +40,9 @@ namespace rgpot {
  */
 class XTBPot : public Potential<XTBPot> {
 public:
+  /// Periodic methods accept a null or all-zero box as an isolated molecule.
+  static constexpr bool kCellOptional = true;
+
   XTBPot();
   explicit XTBPot(const XTBConfig &config);
   ~XTBPot();
@@ -109,18 +112,22 @@ public:
    *         electrons on one atom that no second start confirms.
    * @throws Gfn2AfterGfn0 when an xtb before 6.8.0 has loaded GFN0 in this
    *         process and GFN2 is to be loaded.
-   * @throws std::invalid_argument when @c in.compute_stress is set. The
-   *         molecule is built non-periodic, so xtb returns a zero virial;
-   *         the potential reports the missing capability instead of
-   *         publishing that zero as a stress.
+   * @throws std::invalid_argument when @c in.compute_stress is set (libxtb
+   *         returns no usable virial for isolated molecules or periodic GFN
+   *         methods, so the potential reports the missing capability instead
+   *         of publishing a zero stress), or when a periodic cell has
+   *         non-finite entries or zero volume.
    * @throws std::runtime_error for every other failure.
    */
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
 
   /// Native handles are per-instance; concurrent use needs one instance
-  /// per thread. The molecule is always built non-periodic.
+  /// per thread. GFN0-xTB, GFN1-xTB and GFN-FF derive per-axis periodicity
+  /// from nonzero rows of the box; GFN2-xTB runs isolated because libxtb
+  /// lacks multipoles under periodic boundary conditions.
   [[nodiscard]] PotCaps caps() const noexcept override {
-    return {.reentrancy = Reentrancy::PerInstance, .periodic = false};
+    return {.reentrancy = Reentrancy::PerInstance,
+            .periodic = m_config.method != GFNMethod::GFN2xTB};
   }
 
 private:
@@ -131,13 +138,17 @@ private:
   mutable xtb_TMolecule m_mol = nullptr;
   mutable xtb_TResults m_res = nullptr;
   mutable bool m_initialized = false;
+  mutable bool m_periodic[3] = {false, false, false}; //!< Axes of m_mol.
   mutable bool m_has_wavefunction = false;
   mutable bool m_last_reused = false;
+  mutable bool m_has_previous_box = false;
   mutable std::uint64_t m_last_flags = 0;
   mutable double m_warm_move = 1.0;
   mutable double m_warm_min_gap = 1.0;
   //! HOMO-LUMO gap of the stored wavefunction, eV.
   mutable double m_gap = std::numeric_limits<double>::infinity();
+  mutable double m_box_bohr[9] = {};     //!< Lattice passed to m_mol, bohr.
+  mutable double m_previous_box[9] = {}; //!< Last host cell, Angstrom.
   mutable std::vector<double> m_pos_bohr; //!< Preallocated position buffer.
   mutable std::vector<double> m_previous; //!< Last host coordinates, Angstrom.
   mutable std::vector<int> m_numbers;

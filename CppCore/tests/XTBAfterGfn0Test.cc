@@ -105,6 +105,38 @@ TEST_CASE("GFN2 loaded after GFN0 has the right energy or is refused",
     CHECK_THAT(energy(engine_gfn2, kSilane), WithinAbs(gfn2, kTol));
 }
 
+TEST_CASE("GFN0-xTB treats a nonzero box as periodic",
+          "[xtb][gfn0][loaded][periodic]") {
+  const double edge = 6.0;
+  const double box[9] = {edge, 0.0, 0.0, 0.0, edge, 0.0, 0.0, 0.0, edge};
+  const double zero[9] = {};
+  const std::vector<double> pos = {1.0, 1.0, 1.1177, 1.0, 1.75545, 0.52884,
+                                   1.0, 0.24455, 0.52884};
+  auto imaged = pos;
+  imaged[6] += edge;
+  imaged[8] -= edge;
+  const std::vector<int> z = {8, 1, 1};
+
+  rgpot::XTBPot pot(with(GFNMethod::GFN0xTB));
+  CHECK(pot.caps().periodic);
+  CHECK_FALSE(pot.caps().stress);
+
+  auto eval = [&](const std::vector<double> &x, const double *cell) {
+    std::vector<double> f(9, 0.0);
+    rgpot::ForceOut out{};
+    out.F = f.data();
+    pot.forceImpl({3, x.data(), z.data(), cell}, &out);
+    return out.energy;
+  };
+  const double e_iso = eval(pos, zero);
+  const double e_per = eval(pos, box);
+  const double e_img = eval(imaged, box);
+  const double e_iso_again = eval(pos, zero);
+  CHECK_THAT(e_img, WithinAbs(e_per, 1e-6));
+  CHECK_THAT(e_iso_again, WithinAbs(e_iso, 1e-6));
+  CHECK(std::abs(e_per - e_iso) > 1e-4);
+}
+
 // XTBPATH leads nowhere here. xtb before 6.8.0 then has no parameters for GFN0
 // and stops before it changes the data of GFN2.
 TEST_CASE("GFN2 has the right energy after a GFN0 without parameters",

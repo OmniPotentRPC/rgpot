@@ -13,6 +13,7 @@
 #include <cstring>
 #include <exception>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 
 #ifndef RGPOT_BUILD_REVISION
@@ -155,6 +156,8 @@ int rgpot_xtb_force(RgpotXtbPot *pot, long nAtoms, const double *positions,
     return RGPOT_XTB_RC_SCC_NOT_CONVERGED;
   } catch (const rgpot::Gfn2AfterGfn0 &) {
     return RGPOT_XTB_RC_GFN2_AFTER_GFN0;
+  } catch (const std::invalid_argument &) {
+    return RGPOT_XTB_RC_INVALID_ARGUMENT;
   } catch (const std::exception &) {
     return RGPOT_XTB_RC_FAILED;
   } catch (...) {

@@ -74,6 +74,109 @@ double maxAtomMove(const std::vector<double> &previous, const double *next,
   return std::sqrt(furthest2);
 }
 
+// Largest change in any lattice vector row, in Angstrom.
+double maxBoxMove(bool has_previous, const double previous[9],
+                  const double *next) {
+  if (!has_previous || !next)
+    return std::numeric_limits<double>::infinity();
+  double furthest2 = 0.0;
+  for (int row = 0; row < 3; ++row) {
+    const double dx = previous[3 * row] - next[3 * row];
+    const double dy = previous[3 * row + 1] - next[3 * row + 1];
+    const double dz = previous[3 * row + 2] - next[3 * row + 2];
+    const double d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 > furthest2)
+      furthest2 = d2;
+  }
+  return std::sqrt(furthest2);
+}
+
+// An axis is periodic when its lattice vector (a row of the row-major box)
+// has nonzero length. GFN2-xTB needs multipoles, which libxtb does not
+// provide under periodic boundary conditions, so it always sees an isolated
+// system. A null or all-zero box gives an isolated molecule for every method.
+void periodicityFromBox(const double *box, GFNMethod method, bool periodic[3]) {
+  periodic[0] = periodic[1] = periodic[2] = false;
+  if (!box || method == GFNMethod::GFN2xTB)
+    return;
+  for (int i = 0; i < 9; ++i) {
+    if (!std::isfinite(box[i]))
+      throw std::invalid_argument("XTBPot: the cell must be finite");
+  }
+  int count = 0;
+  int active[3] = {0, 0, 0};
+  for (int axis = 0; axis < 3; ++axis) {
+    const double *v = box + 3 * axis;
+    periodic[axis] = v[0] * v[0] + v[1] * v[1] + v[2] * v[2] > 0.0;
+    if (periodic[axis])
+      active[count++] = axis;
+  }
+  if (count == 3 && !(cellVolume(box) > 0.0)) {
+    throw std::invalid_argument(
+        "XTBPot: the cell is singular; pass an all-zero box for a molecule");
+  }
+  if (count == 2) {
+    const double *a = box + 3 * active[0];
+    const double *b = box + 3 * active[1];
+    const double cx = a[1] * b[2] - a[2] * b[1];
+    const double cy = a[2] * b[0] - a[0] * b[2];
+    const double cz = a[0] * b[1] - a[1] * b[0];
+    if (!(cx * cx + cy * cy + cz * cz > 0.0)) {
+      throw std::invalid_argument(
+          "XTBPot: the periodic cell vectors are collinear");
+    }
+  }
+}
+
+// Translates the atoms so their centroid sits at the cell center, then folds
+// them into [0, 1)^3 of a fully periodic box (row-major lattice vectors,
+// same length unit as positions). Both moves are lattice or uniform
+// translations, so energy and forces are invariant. libxtb's periodic SCF
+// fails to converge for a molecule straddling a cell face, and centering
+// keeps a molecule in a vacuum box whole.
+void centerAndWrapIntoCell(const double *box, size_t nAtoms, double *pos) {
+  if (nAtoms == 0)
+    return;
+  const double det = box[0] * (box[4] * box[8] - box[5] * box[7]) -
+                     box[1] * (box[3] * box[8] - box[5] * box[6]) +
+                     box[2] * (box[3] * box[7] - box[4] * box[6]);
+  if (det == 0.0)
+    return;
+  const double inv[9] = {
+      (box[4] * box[8] - box[5] * box[7]) / det,
+      (box[2] * box[7] - box[1] * box[8]) / det,
+      (box[1] * box[5] - box[2] * box[4]) / det,
+      (box[5] * box[6] - box[3] * box[8]) / det,
+      (box[0] * box[8] - box[2] * box[6]) / det,
+      (box[2] * box[3] - box[0] * box[5]) / det,
+      (box[3] * box[7] - box[4] * box[6]) / det,
+      (box[1] * box[6] - box[0] * box[7]) / det,
+      (box[0] * box[4] - box[1] * box[3]) / det};
+  double shift[3] = {0.0, 0.0, 0.0};
+  for (size_t a = 0; a < nAtoms; ++a) {
+    for (int d = 0; d < 3; ++d) {
+      shift[d] -= pos[3 * a + d] / static_cast<double>(nAtoms);
+    }
+  }
+  for (int d = 0; d < 3; ++d) {
+    shift[d] += 0.5 * (box[d] + box[3 + d] + box[6 + d]);
+  }
+  for (size_t a = 0; a < nAtoms; ++a) {
+    double *r = pos + 3 * a;
+    for (int d = 0; d < 3; ++d) {
+      r[d] += shift[d];
+    }
+    double f[3];
+    for (int k = 0; k < 3; ++k) {
+      f[k] = r[0] * inv[k] + r[1] * inv[3 + k] + r[2] * inv[6 + k];
+      f[k] -= std::floor(f[k]);
+    }
+    for (int d = 0; d < 3; ++d) {
+      r[d] = f[0] * box[d] + f[1] * box[3 + d] + f[2] * box[6 + d];
+    }
+  }
+}
+
 bool sccUnconverged(const std::string &message) {
   return message.find("did not converge") != std::string::npos ||
          message.find("Self consistent") != std::string::npos;
@@ -168,6 +271,8 @@ XTBPot::XTBPot(const XTBConfig &config)
 void XTBPot::reset() {
   freshResults();
   m_previous.clear();
+  m_has_previous_box = false;
+  std::fill_n(m_previous_box, 9, 0.0);
   m_has_wavefunction = false;
   m_last_reused = false;
   m_last_flags = 0;
@@ -367,13 +472,19 @@ bool XTBPot::rescueScc(bool converged, std::string *error) const {
     std::vector<double> stretched(m_pos_bohr);
     for (double &x : stretched)
       x *= factor;
+    double stretched_box[9];
+    for (int i = 0; i < 9; ++i)
+      stretched_box[i] = m_box_bohr[i] * factor;
+    const bool periodic = m_periodic[0] || m_periodic[1] || m_periodic[2];
     freshResults();
-    xtb_updateMolecule(m_env, m_mol, stretched.data(), nullptr);
+    xtb_updateMolecule(m_env, m_mol, stretched.data(),
+                       periodic ? stretched_box : nullptr);
     xtb_setElectronicTemp(m_env, m_calc,
                           std::max(configured, kStretchedTemperature));
     const bool smeared = singlepoint(nullptr);
     xtb_setElectronicTemp(m_env, m_calc, configured);
-    xtb_updateMolecule(m_env, m_mol, m_pos_bohr.data(), nullptr);
+    xtb_updateMolecule(m_env, m_mol, m_pos_bohr.data(),
+                       periodic ? m_box_bohr : nullptr);
     return smeared && singlepoint(nullptr);
   };
   bool stretching = false;
@@ -445,8 +556,12 @@ void XTBPot::discardAfterFailure() const {
     m_env = nullptr;
   }
   m_initialized = false;
+  m_periodic[0] = m_periodic[1] = m_periodic[2] = false;
   m_has_wavefunction = false;
   m_last_reused = false;
+  m_has_previous_box = false;
+  std::fill_n(m_box_bohr, 9, 0.0);
+  std::fill_n(m_previous_box, 9, 0.0);
   m_last_flags = 0;
   m_previous.clear();
   m_numbers.clear();
@@ -486,6 +601,7 @@ uint64_t XTBPot::paramsKey() const noexcept {
 
 FusedSettingsSpec XTBPot::fusedSettings() const {
   FusedSettingsSpec spec;
+  spec.periodic = m_config.method != GFNMethod::GFN2xTB ? 7u : 0u;
   spec.spin = m_config.uhf;
   spec.sccMaxIterations = static_cast<unsigned>(m_config.max_iterations);
   spec.charge = m_config.charge;
@@ -506,37 +622,59 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   clearStress(out);
   if (in.compute_stress) {
     throw std::invalid_argument(
-        "XTBPot does not compute stress: the molecule is non-periodic and "
-        "xtb returns a zero virial for it");
+        "XTBPot does not compute stress: libxtb returns no virial for "
+        "isolated molecules or periodic GFN methods");
   }
   if (!m_env || !m_calc || !m_res)
     throw std::runtime_error("xTB Error: calculator is not initialized");
 
-  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
-                              "XTBPot: the force is undefined for coincident atoms");
+  bool periodicity[3];
+  periodicityFromBox(in.box, m_config.method, periodicity);
+  const bool any_periodic = periodicity[0] || periodicity[1] || periodicity[2];
+
+  nlist::requireSeparateAtoms(
+      in.pos, in.nAtoms, any_periodic ? in.box : nullptr,
+      "XTBPot: the force is undefined for coincident atoms");
 
   int intN = static_cast<int>(in.nAtoms);
   const size_t n3 = 3 * in.nAtoms;
-  const bool periodicity[3] = {false, false, false};
 
   // Reuse preallocated buffer, resize only when atom count changes
   m_pos_bohr.resize(n3);
   for (size_t i = 0; i < n3; ++i) {
     m_pos_bohr[i] = in.pos[i] * ANGSTROM_TO_BOHR;
   }
-  // The molecule is not periodic, so the cell needs no turn.
-  const bool turned = losesAxisForces(m_config.method);
-  if (turned)
-    turn(m_pos_bohr.data(), n3);
 
-  double box_bohr[9];
-  for (int i = 0; i < 9; ++i) {
-    box_bohr[i] = in.box[i] * ANGSTROM_TO_BOHR;
+  double box_bohr[9] = {};
+  if (in.box) {
+    for (int i = 0; i < 9; ++i) {
+      box_bohr[i] = in.box[i] * ANGSTROM_TO_BOHR;
+    }
+  }
+  if (periodicity[0] && periodicity[1] && periodicity[2]) {
+    centerAndWrapIntoCell(box_bohr, in.nAtoms, m_pos_bohr.data());
   }
 
+  const bool turned = losesAxisForces(m_config.method);
+  if (turned) {
+    turn(m_pos_bohr.data(), n3);
+    if (any_periodic) {
+      turn(box_bohr, 9);
+    }
+  }
+  std::copy_n(box_bohr, 9, m_box_bohr);
+
+  // xtb fixes the boundary conditions when the molecule is created, so a
+  // change of periodic axes rebuilds the molecule and calculator.
+  const bool periodicity_changed =
+      m_initialized && !std::equal(periodicity, periodicity + 3, m_periodic);
   const bool composition_changed =
-      !m_initialized || numbersDiffer(m_numbers, in.atmnrs, in.nAtoms);
+      !m_initialized || numbersDiffer(m_numbers, in.atmnrs, in.nAtoms) ||
+      periodicity_changed;
   const double moved = maxAtomMove(m_previous, in.pos, n3);
+  const double box_moved =
+      any_periodic ? maxBoxMove(m_has_previous_box, m_previous_box, in.box)
+                   : 0.0;
   // The results object holds the previous SCC wavefunction. xtb reads it
   // as the guess. Past warm_move that guess is slower than xtb's own, so
   // the results object is replaced before the single point.
@@ -547,7 +685,7 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   // Below warm_min_gap the energy therefore comes from xtb's guess.
   bool reuse = !composition_changed && m_has_wavefunction &&
                m_warm_move > 0.0 && moved <= m_warm_move &&
-               !(m_gap < m_warm_min_gap);
+               box_moved <= m_warm_move && !(m_gap < m_warm_min_gap);
 
   if (composition_changed) {
     // Before anything is replaced, so a GFN2 loaded ahead of GFN0 can still
@@ -563,12 +701,25 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     m_initialized = false;
     m_numbers.clear();
     m_previous.clear();
+    m_has_previous_box = false;
     if (m_mol) {
       xtb_delMolecule(&m_mol);
       m_mol = nullptr;
     }
+    if (periodicity_changed) {
+      if (m_calc) {
+        xtb_delCalculator(&m_calc);
+        m_calc = nullptr;
+      }
+      m_calc = xtb_newCalculator();
+      if (!m_calc) {
+        discardAfterFailure();
+        throw std::runtime_error("Failed to create xtb calculator");
+      }
+    }
     if (m_has_wavefunction)
       freshResults();
+    std::copy_n(periodicity, 3, m_periodic);
     double charge = m_config.charge;
     int uhf = m_config.uhf;
     m_mol = xtb_newMolecule(m_env, &intN, in.atmnrs, m_pos_bohr.data(), &charge,
@@ -654,6 +805,13 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   clearStress(out);
 
   m_previous.assign(in.pos, in.pos + n3);
+  if (in.box) {
+    std::copy_n(in.box, 9, m_previous_box);
+    m_has_previous_box = true;
+  } else {
+    std::fill_n(m_previous_box, 9, 0.0);
+    m_has_previous_box = false;
+  }
   if (in.nAtoms == 0 || !in.atmnrs)
     m_numbers.clear();
   else

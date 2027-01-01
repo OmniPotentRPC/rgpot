@@ -95,12 +95,13 @@ def test_rescue_off_raises_scc_not_converged():
 @needs_engine
 @pytest.mark.parametrize("pbc", [True, (True, False, False)])
 def test_the_ase_calculator_refuses_a_periodic_cell(pbc):
-    # xtb takes the atoms as an open molecule, so a repeated cell would get the
-    # energy of the molecule alone.
+    # GFN2-xTB takes the atoms as an open molecule, so a repeated cell would
+    # get the energy of the molecule alone.
     ase = pytest.importorskip("ase")
     from rgpot.ase import RgpotCalculator
 
     assert make().caps()["periodic"] is False
+    assert make().caps()["cell_optional"] is False
     assert make().caps()["stress"] is False
     atoms = ase.Atoms(WATER_Z, WATER_XYZ, cell=[4.0, 4.0, 4.0], pbc=pbc)
     atoms.calc = RgpotCalculator(make())
@@ -109,6 +110,41 @@ def test_the_ase_calculator_refuses_a_periodic_cell(pbc):
     atoms.pbc = False
     alone, _, _ = make()(WATER_XYZ, WATER_Z, BOX)
     assert atoms.get_potential_energy() == pytest.approx(alone, abs=1e-6)
+
+
+@needs_engine
+@pytest.mark.parametrize("method", ["GFN1-xTB", "GFN-FF"])
+def test_periodic_methods_support_pbc_and_image_invariance(method):
+    pot = rgpot.XTBDlopen(engine_path=ENGINE, method=method, accuracy=0.01)
+    caps = pot.caps()
+    assert caps["periodic"] is True
+    assert caps["cell_optional"] is True
+    assert caps["stress"] is False
+
+    edge = 6.0
+    cell = np.diag([edge, edge, edge])
+    zero = np.zeros((3, 3), dtype=np.float64)
+    pos = np.array(
+        [[1.0, 1.0, 1.1177], [1.0, 1.75545, 0.52884], [1.0, 0.24455, 0.52884]],
+        dtype=np.float64,
+    )
+    shifted = pos.copy()
+    shifted[2, 0] += edge
+    shifted[2, 2] -= edge
+
+    e_iso, _, _ = pot(pos, WATER_Z, zero)
+    e_per, f_per, _ = pot(pos, WATER_Z, cell)
+    e_img, f_img, _ = pot(shifted, WATER_Z, cell)
+    assert abs(e_per - e_iso) > 1e-4
+    assert e_img == pytest.approx(e_per, abs=1e-6)
+    assert np.allclose(f_img, f_per, atol=1e-5)
+
+    ase = pytest.importorskip("ase")
+    from rgpot.ase import RgpotCalculator
+
+    atoms = ase.Atoms(WATER_Z, pos, cell=cell, pbc=True)
+    atoms.calc = RgpotCalculator(pot)
+    assert atoms.get_potential_energy() == pytest.approx(e_per, abs=1e-6)
 
 
 def revision_is_valid(revision):
