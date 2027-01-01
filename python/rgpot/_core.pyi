@@ -1787,7 +1787,7 @@ class FrozenAtomsMap:
         """Reference (n_atoms, 3) Cartesian positions for frozen directions."""
 
     @property
-    def fixed_mask(self) -> Annotated[NDArray[numpy.bool], dict(order='C')]:
+    def fixed_mask(self) -> Annotated[NDArray[numpy.bool_], dict(order='C')]:
         """Boolean (n_atoms, 3) mask where True marks a frozen direction."""
 
     def pack(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> Annotated[NDArray[numpy.float64], dict(order='C')]:

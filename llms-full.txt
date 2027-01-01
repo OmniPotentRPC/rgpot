@@ -21498,6 +21498,478 @@ rgpot.ase.available_kinds()
   `lennardjones` names `LJPot`.
 - Errors :: none.
 
+### Degrees-of-freedom maps
+
+Coordinate maps and Jacobian-transpose pullbacks for optimizers and structure
+searches. Each map evaluates any `rgpot` potential (via `.evaluate(...)`) or
+Python callable returning `(energy, forces[, variance])` while keeping
+unconstrained Cartesian callers unchanged.
+
+#### `rgpot.FreeAtomsMap`
+
+```python
+rgpot.FreeAtomsMap(n_atoms)
+```
+
+- Inputs :: `n_atoms`, the number of atoms in the system.
+- Units :: none.
+- Outputs :: identity degrees-of-freedom map over `3 * n_atoms` Cartesian site
+  coordinates.
+- Errors :: `TypeError` or `ValueError` on invalid `n_atoms`.
+
+#### `rgpot.FreeAtomsMap.n_atoms`
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of atoms in the system.
+- Errors :: none.
+
+#### `rgpot.FreeAtomsMap.n_dof`
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of active degrees of freedom (`3 * n_atoms`).
+- Errors :: none.
+
+#### `rgpot.FreeAtomsMap.pack`
+
+```python
+pack(positions)
+```
+
+- Inputs :: `positions`, C-contiguous float64 array of shape `(n_atoms, 3)`.
+- Units :: Angstrom.
+- Outputs :: flattened 1D float64 array of length `n_dof`.
+- Errors :: `ValueError` on shape mismatch or non-finite values; `TypeError` if
+  not a C-contiguous float64 array.
+
+#### `rgpot.FreeAtomsMap.forward`
+
+```python
+forward(q)
+```
+
+- Inputs :: `q`, 1D C-contiguous float64 array of length `n_dof`.
+- Units :: Angstrom.
+- Outputs :: `(n_atoms, 3)` Cartesian site positions.
+- Errors :: `ValueError` on length mismatch or non-finite values.
+
+#### `rgpot.FreeAtomsMap.pullback`
+
+```python
+pullback(forces)
+```
+
+- Inputs :: `forces`, C-contiguous float64 array of shape `(n_atoms, 3)`.
+- Units :: eV/Angstrom.
+- Outputs :: flattened 1D gradient `dE/dq = -forces` of length `n_dof`.
+- Errors :: `ValueError` on shape mismatch.
+
+#### `rgpot.FreeAtomsMap.evaluate`
+
+```python
+evaluate(potential, q, atom_types, box, compute_stress=False)
+```
+
+- Inputs :: `potential` (an `rgpot` potential or callable), active coordinates
+  `q` of length `n_dof`, `atom_types`, 3x3 cell `box`, and optional
+  `compute_stress`.
+- Units :: Angstrom in; eV, eV/Angstrom, eV^2, and eV/Angstrom^3 out.
+- Outputs :: dict with `energy`, `gradient`, `variance`, `positions`, `forces`,
+  `box`, and `stress` (or `None`).
+- Errors :: `ValueError`, `TypeError`, or errors raised by `potential`.
+
+#### `rgpot.FrozenAtomsMap`
+
+```python
+rgpot.FrozenAtomsMap(reference_positions, fixed)
+```
+
+- Inputs :: `reference_positions` of shape `(n_atoms, 3)` and boolean or integer
+  mask `fixed` of shape `(n_atoms,)` (per atom) or `(n_atoms, 3)` (per atom and
+  axis, matching `readcon`'s `fixed[3]`).
+- Units :: Angstrom for `reference_positions`.
+- Outputs :: coordinate map pinning frozen directions to `reference_positions`.
+- Errors :: `ValueError` or `TypeError` on shape, dtype, or non-finite inputs.
+
+#### `rgpot.FrozenAtomsMap.n_atoms`
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of atoms in the system.
+- Errors :: none.
+
+#### `rgpot.FrozenAtomsMap.n_dof`
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of free Cartesian coordinate components.
+- Errors :: none.
+
+#### `rgpot.FrozenAtomsMap.reference_positions`
+
+- Inputs :: none; a read-only property.
+- Units :: Angstrom.
+- Outputs :: `(n_atoms, 3)` float64 copy of the reference positions.
+- Errors :: none.
+
+#### `rgpot.FrozenAtomsMap.fixed_mask`
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: `(n_atoms, 3)` boolean mask where `True` marks a frozen direction.
+- Errors :: none.
+
+#### `rgpot.FrozenAtomsMap.pack`
+
+```python
+pack(positions)
+```
+
+- Inputs :: `positions`, C-contiguous float64 array of shape `(n_atoms, 3)`.
+- Units :: Angstrom.
+- Outputs :: 1D float64 array of length `n_dof` holding the free components.
+- Errors :: `ValueError` on shape mismatch or non-finite values.
+
+#### `rgpot.FrozenAtomsMap.forward`
+
+```python
+forward(q)
+```
+
+- Inputs :: `q`, 1D C-contiguous float64 array of length `n_dof`.
+- Units :: Angstrom.
+- Outputs :: `(n_atoms, 3)` Cartesian positions with frozen directions kept at
+  `reference_positions`.
+- Errors :: `ValueError` on length mismatch or non-finite values.
+
+#### `rgpot.FrozenAtomsMap.pullback`
+
+```python
+pullback(forces)
+```
+
+- Inputs :: `forces`, C-contiguous float64 array of shape `(n_atoms, 3)`.
+- Units :: eV/Angstrom.
+- Outputs :: reduced 1D gradient `dE/dq` of length `n_dof` on free axes.
+- Errors :: `ValueError` on shape mismatch.
+
+#### `rgpot.FrozenAtomsMap.project_forces`
+
+```python
+project_forces(forces)
+```
+
+- Inputs :: `forces`, C-contiguous float64 array of shape `(n_atoms, 3)`.
+- Units :: eV/Angstrom.
+- Outputs :: copy of `forces` with exact `0.0` on every frozen direction.
+- Errors :: `ValueError` on shape mismatch.
+
+#### `rgpot.FrozenAtomsMap.project_gradient`
+
+```python
+project_gradient(gradient)
+```
+
+- Inputs :: `gradient`, C-contiguous float64 array of shape `(n_atoms, 3)`.
+- Units :: eV/Angstrom.
+- Outputs :: copy of `gradient` with exact `0.0` on every frozen direction.
+- Errors :: `ValueError` on shape mismatch.
+
+#### `rgpot.FrozenAtomsMap.evaluate`
+
+```python
+evaluate(potential, q, atom_types, box, compute_stress=False)
+```
+
+- Inputs :: `potential`, reduced coordinates `q` of length `n_dof`,
+  `atom_types`, 3x3 `box`, and optional `compute_stress`.
+- Units :: Angstrom in; eV, eV/Angstrom, eV^2, and eV/Angstrom^3 out.
+- Outputs :: dict with unconstrained `energy`, reduced 1D `gradient` of length
+  `n_dof`, `variance`, `positions`, `forces`, `box`, and `stress`.
+- Errors :: `ValueError`, `TypeError`, or errors raised by `potential`.
+
+#### `rgpot.FrozenAtomsMap.evaluate_projected`
+
+```python
+evaluate_projected(potential, positions, atom_types, box, compute_stress=False)
+```
+
+- Inputs :: `potential`, full `(n_atoms, 3)` `positions`, `atom_types`, 3x3
+  `box`, and optional `compute_stress`.
+- Units :: Angstrom in; eV, eV/Angstrom, eV^2, and eV/Angstrom^3 out.
+- Outputs :: dict with the same unconstrained `energy` and a full `(n_atoms, 3)`
+  `gradient` whose entries are exact `0.0` on every frozen direction.
+- Errors :: `ValueError`, `TypeError`, or errors raised by `potential`.
+
+#### `rgpot.RigidBody`
+
+```python
+rgpot.RigidBody(atom_indices, local_positions)
+```
+
+- Inputs :: `atom_indices`, sequence or 1D integer array of system atom indices;
+  `local_positions`, float64 array of shape `(k, 3)` giving body-frame offsets.
+- Units :: Angstrom for `local_positions`.
+- Outputs :: one rigid-body definition for `RigidBodiesMap`.
+- Errors :: `ValueError` or `TypeError` on empty, negative, or mismatched
+  inputs.
+
+#### `rgpot.RigidBody.from_positions`
+
+```python
+from_positions(atom_indices, positions, masses=None)
+```
+
+- Inputs :: `atom_indices`, full `(N, 3)` Cartesian `positions`, and optional 1D
+  positive `masses` of length `len(atom_indices)`.
+- Units :: Angstrom for `positions` and returned pivot; positive mass units for
+  `masses`.
+- Outputs :: `(body, centre)` tuple where `centre` is the mass-weighted centre
+  of mass (or geometric centroid when `masses` is `None`).
+- Errors :: `ValueError` or `TypeError` for empty, duplicate, out-of-range,
+  non-finite, or non-positive inputs.
+
+#### `rgpot.RigidBody.atom_indices`
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: list of system atom indices belonging to this rigid body.
+- Errors :: none.
+
+#### `rgpot.RigidBody.local_positions`
+
+- Inputs :: none; a read-only property.
+- Units :: Angstrom.
+- Outputs :: `(k, 3)` float64 array of body-frame offsets.
+- Errors :: none.
+
+#### `rgpot.RigidBodiesMap`
+
+```python
+rgpot.RigidBodiesMap(reference_positions, bodies, fixed_ungrouped=None)
+```
+
+- Inputs :: `(n_atoms, 3)` `reference_positions`, sequence of `RigidBody`
+  objects `bodies`, and optional freeze mask `fixed_ungrouped` for atoms not in
+  any rigid body.
+- Units :: Angstrom for `reference_positions`.
+- Outputs :: rigid-body degrees-of-freedom map with 6 coordinates
+  `(centre, rotvec)` per body plus free ungrouped Cartesian components.
+- Errors :: `ValueError` or `TypeError` for overlapping bodies, out-of-range
+  indices, or non-finite coordinates.
+
+#### `rgpot.RigidBodiesMap.rotation_matrix`
+
+```python
+rotation_matrix(rotvec)
+```
+
+- Inputs :: `rotvec`, 1D float64 array of length 3.
+- Units :: radians.
+- Outputs :: 3x3 SO(3) rotation matrix `exp([rotvec]_x)`.
+- Errors :: `ValueError` on shape mismatch.
+
+#### `rgpot.RigidBodiesMap.left_jacobian`
+
+```python
+left_jacobian(rotvec)
+```
+
+- Inputs :: `rotvec`, 1D float64 array of length 3.
+- Units :: radians.
+- Outputs :: 3x3 SO(3) left Jacobian `J_L(rotvec)`.
+- Errors :: `ValueError` on shape mismatch.
+
+#### `rgpot.RigidBodiesMap.n_atoms`
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: total number of atoms in the system.
+- Errors :: none.
+
+#### `rgpot.RigidBodiesMap.n_bodies`
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of rigid bodies.
+- Errors :: none.
+
+#### `rgpot.RigidBodiesMap.n_free_ungrouped`
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of free ungrouped Cartesian coordinate components.
+- Errors :: none.
+
+#### `rgpot.RigidBodiesMap.n_dof`
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: total degrees of freedom (`6 * n_bodies + n_free_ungrouped`).
+- Errors :: none.
+
+#### `rgpot.RigidBodiesMap.pack`
+
+```python
+pack(centres, rotvecs, positions=None)
+```
+
+- Inputs :: `(n_bodies, 3)` `centres`, `(n_bodies, 3)` `rotvecs`, and optional
+  `(n_atoms, 3)` `positions` supplying free ungrouped coordinates.
+- Units :: Angstrom for `centres` and `positions`, radians for `rotvecs`.
+- Outputs :: 1D float64 coordinate vector of length `n_dof`.
+- Errors :: `ValueError` on shape mismatch or non-finite values.
+
+#### `rgpot.RigidBodiesMap.forward`
+
+```python
+forward(q)
+```
+
+- Inputs :: `q`, 1D float64 coordinate vector of length `n_dof`.
+- Units :: Angstrom for centres and ungrouped sites, radians for rotation
+  vectors; Angstrom out.
+- Outputs :: `(n_atoms, 3)` Cartesian site positions.
+- Errors :: `ValueError` on length mismatch or non-finite values.
+
+#### `rgpot.RigidBodiesMap.pullback_body_forces`
+
+```python
+pullback_body_forces(q, forces)
+```
+
+- Inputs :: `q` of length `n_dof` and `(n_atoms, 3)` Cartesian `forces`.
+- Units :: Angstrom and radians for `q`, eV/Angstrom for `forces`; eV/Angstrom
+  for `forces` and `free_gradients`, eV for `torques`, eV/rad for
+  `rotvec_gradients`.
+- Outputs :: dict with per-body `forces`, spatial `torques`, exact
+  `rotvec_gradients` (`dE/dtheta = -J_L(theta)^T tau`), and `free_gradients`.
+- Errors :: `ValueError` on shape mismatch or non-finite values.
+
+#### `rgpot.RigidBodiesMap.pullback`
+
+```python
+pullback(q, forces)
+```
+
+- Inputs :: `q` of length `n_dof` and `(n_atoms, 3)` Cartesian `forces`.
+- Units :: eV/Angstrom on translational and ungrouped components, eV/rad on
+  rotation-vector components.
+- Outputs :: flat 1D gradient `dE/dq` of length `n_dof`.
+- Errors :: `ValueError` on shape mismatch or non-finite values.
+
+#### `rgpot.RigidBodiesMap.evaluate`
+
+```python
+evaluate(potential, q, atom_types, box, compute_stress=False)
+```
+
+- Inputs :: `potential`, active vector `q` of length `n_dof`, `atom_types`, 3x3
+  `box`, and optional `compute_stress`.
+- Units :: Angstrom and radians in; eV, eV/Angstrom, eV, and eV/rad out.
+- Outputs :: dict with `energy`, `gradient`, `variance`, `positions`, `forces`,
+  `box`, `stress`, `body_forces`, `body_torques`, and `body_rotvec_gradients`.
+- Errors :: `ValueError`, `TypeError`, or errors raised by `potential`.
+
+#### `rgpot.VariableCellMap`
+
+```python
+rgpot.VariableCellMap(reference_positions, reference_box, fixed_sites=None, fixed_cell=None)
+```
+
+- Inputs :: `(n_atoms, 3)` `reference_positions`, invertible 3x3
+  `reference_box`, optional site freeze mask `fixed_sites` of shape `(n_atoms,)`
+  or `(n_atoms, 3)`, and optional cell freeze mask `fixed_cell` of shape
+  `(3, 3)` or `(9,)`.
+- Units :: Angstrom for `reference_positions` and `reference_box`.
+- Outputs :: variable-cell map over fractional site coordinates `s`
+  (`r_i = s_i H`) and row-major 3x3 cell matrix `H`.
+- Errors :: `ValueError` or `TypeError` for singular or non-finite cell, shape
+  mismatch, or invalid mask.
+
+#### `rgpot.VariableCellMap.n_atoms`
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of atoms in the system.
+- Errors :: none.
+
+#### `rgpot.VariableCellMap.n_free_site_dof`
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of active fractional site coordinate components.
+- Errors :: none.
+
+#### `rgpot.VariableCellMap.n_free_cell_dof`
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: number of active cell matrix components.
+- Errors :: none.
+
+#### `rgpot.VariableCellMap.n_dof`
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: total degrees of freedom (`n_free_site_dof + n_free_cell_dof`).
+- Errors :: none.
+
+#### `rgpot.VariableCellMap.pack`
+
+```python
+pack(positions, box)
+```
+
+- Inputs :: `(n_atoms, 3)` Cartesian `positions` and invertible 3x3 `box`.
+- Units :: Angstrom in; dimensionless fractional coordinates and Angstrom cell
+  entries out.
+- Outputs :: 1D float64 active coordinate vector of length `n_dof`.
+- Errors :: `ValueError` for singular cell, shape mismatch, or non-finite
+  values.
+
+#### `rgpot.VariableCellMap.forward`
+
+```python
+forward(q)
+```
+
+- Inputs :: `q`, 1D float64 active coordinate vector of length `n_dof`.
+- Units :: dimensionless fractional coordinates and Angstrom cell entries in;
+  Angstrom out.
+- Outputs :: `(positions, box)` tuple with `(n_atoms, 3)` Cartesian sites and
+  3x3 cell matrix.
+- Errors :: `ValueError` for length mismatch, non-finite values, or singular
+  cell.
+
+#### `rgpot.VariableCellMap.pullback`
+
+```python
+pullback(q, forces, stress)
+```
+
+- Inputs :: `q` of length `n_dof`, `(n_atoms, 3)` Cartesian `forces`, and 3x3
+  Cauchy `stress`.
+- Units :: eV/Angstrom for `forces`, eV/Angstrom^3 for `stress`; eV on
+  fractional site components and eV/Angstrom on cell components out.
+- Outputs :: flat 1D gradient `(dE/ds, dE/dH)` of length `n_dof`.
+- Errors :: `ValueError` on shape mismatch, non-finite inputs, or singular cell.
+
+#### `rgpot.VariableCellMap.evaluate`
+
+```python
+evaluate(potential, q, atom_types)
+```
+
+- Inputs :: `potential`, active coordinate vector `q` of length `n_dof`, and
+  `atom_types`.
+- Units :: eV, eV, eV/Angstrom, eV^2, and eV/Angstrom^3 out.
+- Outputs :: dict with `energy`, exact pulled-back `gradient` `(dE/ds, dE/dH)`,
+  `variance`, `positions`, `forces`, `box`, and `stress`.
+- Errors :: `RuntimeError` when `n_free_cell_dof > 0` and `potential` returns no
+  stress; `ValueError`, `TypeError`, or potential errors otherwise.
+
 ---
 
 # LAMMPS Python frontend reference
@@ -31412,6 +31884,125 @@ arrays, the friction in inverse time and the time step in time.
   It throws `std::runtime_error` when the constraints are degenerate, the
   constraint solve or the position iteration does not converge, the walls cannot
   return the state inside, or the potential energy or a force is not finite.
+
+### Degrees-of-freedom maps
+
+`CppCore/rgpot/DofMap.hpp` defines coordinate maps and Jacobian-transpose
+pullbacks in namespace `rgpot::dof` for optimizers and structure searches that
+vary reduced or generalized coordinates while calling any `rgpot::PotentialBase`
+through its unchanged Cartesian `forceBatch` interface.
+
+#### `rgpot::dof::SiteGeometry`
+
+- Inputs :: none; a struct returned by `VariableCellMap::forward`.
+- Units :: Angstrom for `positions` and `box`.
+- Outputs :: Cartesian site positions `(N, 3)`, row-major 3x3 cell matrix `box`,
+  and `has_box` indicating whether the map owns the cell.
+- Errors :: none.
+
+#### `rgpot::dof::DofEvaluation`
+
+- Inputs :: none; a struct returned by a map's `evaluate` member.
+- Units :: eV for `energy`, eV^2 for `variance`, Angstrom for `site_positions`
+  and `box`, eV/Angstrom for `site_forces`, eV/Angstrom^3 for `stress`, and the
+  conjugate gradient units of the map for `gradient`.
+- Outputs :: potential energy, reduced gradient `dE/dq`, optional variance,
+  evaluated Cartesian sites and unconstrained forces, cell matrix, and Cauchy
+  stress when `has_stress` is true.
+- Errors :: none.
+
+#### `rgpot::dof::RigidBody`
+
+- Inputs :: `atom_indices`, system atom indices belonging to one rigid body;
+  `local_positions`, body-frame offsets `d_a`.
+  `RigidBody::fromPositions(indices, positions, masses = {})` builds a body and
+  its initial pivot centre (mass-weighted centre of mass when `masses` is
+  non-empty, geometric centroid otherwise).
+- Units :: Angstrom for `local_positions` and the pivot centre; positive mass
+  units for `masses`.
+- Outputs :: one rigid-body definition placing atom `atom_indices[k]` at
+  `centre + R(rotvec) * local_positions[k]`.
+- Errors :: `fromPositions` throws `std::invalid_argument` for an empty or
+  duplicate index list, out-of-range atom indices, non-finite coordinates, or
+  non-positive or mismatched `masses`.
+
+#### `rgpot::dof::RigidBodyForces`
+
+- Inputs :: none; a struct returned by `RigidBodiesMap::pullbackBodyForces` and
+  `RigidBodiesMap::evaluateBodies`.
+- Units :: eV/Angstrom for `forces` and `free_gradients`, eV for spatial
+  `torques`, and eV/rad for `rotvec_gradients`.
+- Outputs :: per-body net forces, spatial torques `sum_a (R d_a) x F_a`, exact
+  rotation-vector gradients `dE/dtheta = -J_L(theta)^T tau`, and gradients on
+  free ungrouped Cartesian coordinates.
+- Errors :: none.
+
+#### `rgpot::dof::FreeAtomsMap`
+
+- Inputs :: `FreeAtomsMap(n_atoms)` with the atom count.
+  `pack(positions)`, `forward(q)`, `pullback(forces)`, and
+  `evaluate(pot, q, atmnrs, box, compute_stress = false)` map between `(N, 3)`
+  Cartesian positions/forces and flat vectors of length `3 * n_atoms`.
+- Units :: Angstrom for coordinates, eV for energy, eV/Angstrom for forces and
+  gradients.
+- Outputs :: identity forward map and negative-force pullback `dE/dq = -F`,
+  giving bit-for-bit identical energy and forces to calling `PotentialBase`
+  directly.
+- Errors :: throws `std::invalid_argument` on shape mismatch, non-finite
+  coordinates, or mismatched `atmnrs` length.
+
+#### `rgpot::dof::FrozenAtomsMap`
+
+- Inputs :: `FrozenAtomsMap(reference_positions, fixed)` where `fixed` is
+  per-atom per-axis (`std::vector<std::array<std::uint8_t, 3>>`, matching
+  `readcon`'s `fixed[3]`) or per-atom (`std::vector<std::uint8_t>`).
+  Supports reduced-coordinate `pack`, `forward`, `pullback`, and `evaluate`, and
+  full-size `projectForces`, `projectGradient`, and `evaluateProjected`.
+- Units :: Angstrom for positions, eV for energy, eV/Angstrom for forces and
+  gradients.
+- Outputs :: reduced gradient of length `nDof()` on free directions, or a full
+  `(N, 3)` force/gradient array with exact `0.0` on every frozen direction and
+  identical unconstrained potential energy.
+- Errors :: throws `std::invalid_argument` for shape mismatch, non-finite
+  reference or active coordinates, or mismatched `atmnrs` length.
+
+#### `rgpot::dof::RigidBodiesMap`
+
+- Inputs :: `RigidBodiesMap(n_atoms, bodies)` or
+  `RigidBodiesMap(reference_positions, bodies, fixed_ungrouped = {})`.
+  Each rigid body owns 6 coordinates `(centre, rotvec)`; ungrouped atoms may be
+  free or frozen via `fixed_ungrouped`.
+  Static helpers `rotationMatrix(rotvec)` and `leftJacobian(rotvec)` compute
+  `exp([theta]_x)` and `J_L(theta)` smoothly through `theta = 0`.
+- Units :: Angstrom for centres and ungrouped positions, radians for rotation
+  vectors, eV/Angstrom for forces, eV for torques, eV/rad for rotation-vector
+  gradients.
+- Outputs :: `forward` places all sites at `c + R(theta) d_a`;
+  `pullbackBodyForces` and `pullback` return net forces, spatial torques, and
+  exact `dE/dtheta = -J_L(theta)^T tau` plus ungrouped gradients;
+  `evaluateBodies` and `evaluate` run a potential and return pulled-back results.
+- Errors :: throws `std::invalid_argument` for empty bodies, duplicate or
+  out-of-range atom indices, mismatched `local_positions` or `fixed_ungrouped`
+  lengths, non-finite coordinates, or wrong vector lengths.
+
+#### `rgpot::dof::VariableCellMap`
+
+- Inputs :: `VariableCellMap(n_atoms)` or
+  =VariableCellMap(reference_positions, reference_box, fixed_sites = {},
+  fixed_cell = {})=.
+  Active coordinates pack free fractional site components `s` (`r_i = s_i H`)
+  followed by free entries of the row-major 3x3 cell matrix `H`.
+- Units :: dimensionless for fractional coordinates `s`, Angstrom for `H` and
+  positions, eV for `dE/ds`, eV/Angstrom for `dE/dH`, eV/Angstrom^3 for Cauchy
+  stress.
+- Outputs :: `forward` returns `SiteGeometry` with Cartesian sites and cell;
+  `pullback(q, forces, stress)` computes `dE/ds_i = -F_i H^T` and
+  `dE/dH = |det(H)| H^{-T} sigma`; `evaluate` enables stress whenever
+  `nFreeCellDof() > 0` and pulls back forces and stress.
+- Errors :: throws `std::invalid_argument` for singular or non-finite cells,
+  shape mismatches, or non-finite inputs; `evaluate` throws
+  `std::runtime_error` when cell DOFs are free and the potential reports no
+  stress.
 
 ---
 
@@ -46180,6 +46771,10 @@ This org file is a Sphinx/docs entry point only and must not diverge as a second
 source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
+
+## Unreleased
+
+Added a degrees-of-freedom coordinate layer (`rgpot::dof` in C++ and `FreeAtomsMap`, `FrozenAtomsMap`, `RigidBody`, `RigidBodiesMap`, and `VariableCellMap` in Python) supporting identity coordinates, per-atom and per-axis frozen masks, rigid-body centres and SO(3) rotation vectors with force/torque and left-Jacobian pullbacks, and variable-cell fractional coordinates with Cauchy stress pullbacks.
 
 ---
 
