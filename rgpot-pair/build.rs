@@ -45,7 +45,6 @@ fn main() {
         "Morse/cambridge_morse.h",
         "Morse/cambridge_morse_body.inc",
         "Morse/cluster_lj_body.inc",
-        "Morse/morse_fma.h",
         "Gupta/gupta.c",
         "Gupta/gupta.h",
         "Gupta/gupta_body.inc",

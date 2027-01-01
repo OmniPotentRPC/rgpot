@@ -53,14 +53,6 @@ unsafe extern "C" {
         gradient: *mut f64,
     );
     #[cfg(test)]
-    fn rgpot_pair_test_morse_library_fma(
-        x: *const f64,
-        n: usize,
-        rho: f64,
-        energy: *mut f64,
-        gradient: *mut f64,
-    );
-    #[cfg(test)]
     fn rgpot_pair_test_morse_avx2(
         x: *const f64,
         n: usize,
@@ -219,19 +211,6 @@ mod tests {
                     scalar_gradient.as_mut_ptr(),
                 );
                 rgpot_pair_test_morse_avx2(
-                    positions.as_ptr(),
-                    n,
-                    6.0,
-                    &mut avx2_energy,
-                    avx2_gradient.as_mut_ptr(),
-                );
-            }
-            assert_eq!(bits(&[scalar_energy]), bits(&[avx2_energy]));
-            assert_eq!(bits(&scalar_gradient), bits(&avx2_gradient));
-
-            avx2_gradient.fill(0.0);
-            unsafe {
-                rgpot_pair_test_morse_library_fma(
                     positions.as_ptr(),
                     n,
                     6.0,
