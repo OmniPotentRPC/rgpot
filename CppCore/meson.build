@@ -57,6 +57,7 @@ _rt_atoms = {
     'dxtb': has_dxtb,
     'dftd3': has_dftd3,
     'dftd4': has_dftd4,
+    'kim': has_kim,
     'long_range': has_long_range,
     'metatomic': has_metatomic,
     'uma': has_uma,
@@ -878,6 +879,11 @@ if not get_option('with_rpc_client_only')
     if has_dftd4
         subdir('rgpot/D4Pot')  # 'd4pot'
         rgpotentials += [d4pot]
+    endif
+
+    if has_kim
+        subdir('rgpot/KIMPot')  # 'kimpot'
+        rgpotentials += [kimpot]
     endif
 
     if has_long_range
@@ -4968,6 +4974,10 @@ if not meson.is_subproject()
         endif
         if has_dftd4
             _pc_cflags += ['-DRGPOT_HAS_DFTD4_POT=TRUE']
+        endif
+        if has_kim
+            _pc_cflags += ['-DRGPOT_HAS_KIM=TRUE']
+            _pc_requires += ['libkim-api']
         endif
         if has_cp2k
             _pc_cflags += ['-DRGPOT_HAS_CP2K=TRUE']

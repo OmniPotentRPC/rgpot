@@ -82,6 +82,12 @@ option(
     value: false,
     description: 'Link conda-forge dftd4 C API',
 )
+option(
+    'with_kim',
+    type: 'boolean',
+    value: false,
+    description: 'OpenKIM portable models via libkim-api (KIMPot)',
+)
 # Yields into dftd4 / multicharge wraps (both declare lapack with yield).
 # auto looks for liblapack; wheel/sdist pass openblas (libopenblas).
 option(

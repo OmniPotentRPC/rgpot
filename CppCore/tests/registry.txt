@@ -25,6 +25,7 @@
 #   ipi           the i-PI server and driver client
 #   eam_table     tabulated EAM / Finnis-Sinclair
 #   orca          the ORCA frontend (ORCAPot)
+#   kim           OpenKIM portable models via libkim-api (KIMPot)
 #   xtensor       the xtensor faces
 #   cp2k          the CP2K frontend and shim
 #   mpi           librgpot_mpi, built against an MPI found at configure
@@ -304,6 +305,7 @@ FoldDegenerateTest | tests core | unit fold_degenerate_test FoldDegenerateTest.c
 IPIPotTest | tests core ipi | unit ipi_pot_test IPIPotTest.cc |
 IPIDriverTest | tests core ipi | unit ipi_driver_test IPIDriverTest.cc |
 EAMTablePotTest | tests core eam_table | unit eam_table_pot_test EAMTablePotTest.cc |
+KIMPotTest | tests core kim | unit kim_pot_test KIMPotTest.cc |
 MEAMPotTest | tests core | unit meam_pot_test MEAMPotTest.cc |
 meam_c_entry | tests core | custom |
 meam_stress_bench_errors | tests core python | custom workdir=. | @bench

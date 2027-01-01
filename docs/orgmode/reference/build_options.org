@@ -39,6 +39,7 @@ A =feature= option takes =enabled=, =disabled= or =auto=.
 | =with_xckernel= | boolean | =false= | Build the in-process libxckernel XC kernel (=XcKernel=, generated C ABI; not a Potential). |
 | =with_dftd3= | boolean | =false= | Link s-dftd3 (installed, or the s-dftd3 wrap built static) and build =D3Pot=. Needs a Fortran compiler. |
 | =with_dftd4= | boolean | =false= | Link dftd4 (installed, or the dftd4 wrap built static) and build =D4Pot=. Needs a Fortran compiler. |
+| =with_kim= | boolean | =false= | Link =libkim-api= and build =KIMPot= for installed OpenKIM portable models. |
 | =lapack= | combo | =auto= | LAPACK vendor for the dftd4 wrap and the nested multicharge wrap. Choices: =auto=, =mkl=, =mkl-rt=, =openblas=, =netlib=, =custom=. |
 | =gfortran_runtime= | combo | =auto= | How a C or C++ link names the gfortran runtime. The compiler file is used only when gfortran prints an absolute path. Otherwise =auto= falls back to the linker name and the toolchain search path resolves it. =compiler-file= is that gfortran probe only and errors when the absolute path is missing. Other Fortran compilers use find_library. =linker-name= passes =-lgfortran= for a driver that already searches the compiler library directory. |
 | =with_expr= | boolean | =false= | Compile the vendored OpenMM Lepton (=third_party/lepton=) and build =ExprPot=. |
@@ -111,6 +112,7 @@ Pass a Boolean option as =-DNAME=ON= or =-DNAME=OFF= to =cmake=.
 | =RGPOT_WITH_EAM_TABLE= | BOOL | OFF | EAM and Finnis-Sinclair potentials read from LAMMPS tables. |
 | =RGPOT_WITH_ORCA= | BOOL | OFF | =ORCAPot=, as Meson's =with_orca=. Enabling it on Windows is a configure error. |
 | =RGPOT_WITH_CBE= | BOOL | OFF | Link =potlibc= and build the CBE (CH5 2008) H + CH4 frontend. potlibc must provide =potlibc_gradient_jet=. |
+| =RGPOT_WITH_KIM= | BOOL | OFF | Link =libkim-api= and build =KIMPot=, as Meson's =with_kim=. |
 | =RGPOT_WITH_MDI= | BOOL | OFF | Build the optional =rgpot-mdi= compatibility frontend, as Meson's =with_mdi=. It builds =rgpot-core= with cargo and the Cargo feature =mdi=, which Meson does through =with_rust_core=, and needs the official MDI Library at runtime. =rgpot-mdi= and =rgpot-eval= are not built on Windows or with =RGPOT_RPC_CLIENT_ONLY=. The test =mdi_concrete_potentials= runs when python can import =mdi=. |
 | =RGPOT_NEIGHBOUR_LIBS= | BOOL | ON | Install the =linkcell= and =minimage= libraries beside =librgpot=, as Meson's =neighbour_libs=auto=. OFF installs neither. |
 | =RGPOT_BUILD_TESTS= | BOOL | ON when rgpot is the top-level project, else OFF | Build the tests. |

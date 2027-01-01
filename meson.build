@@ -727,6 +727,14 @@ if get_option('with_dftd4')
     has_dftd4 = true
 endif
 
+has_kim = false
+if get_option('with_kim')
+    kim_dep = dependency('libkim-api', required: true)
+    _deps += kim_dep
+    _args += ['-DRGPOT_HAS_KIM=TRUE']
+    has_kim = true
+endif
+
 # CP2KPot, potserv's CP2K backend and the libcp2k shim build together or
 # not at all, so a build without libcp2k compiles no CP2K code.
 has_cp2k = false

@@ -1,0 +1,1 @@
+Added the optional OpenKIM backend (`rgpot::KIMPot`, `PotType::KIM`) linking `libkim-api` behind `-Dwith_kim=true` (Meson) and `-DRGPOT_WITH_KIM=ON` (CMake), supporting open clusters, slabs, wires, arbitrary periodic cells with ghost atoms, multi-cutoff neighbour lists, model unit conversion and Cauchy stress.

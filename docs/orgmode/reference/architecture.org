@@ -238,6 +238,14 @@ unknown functionals with dftd4's message and other arms by name); =d4= is also a
 builtin term in =PotentialConfig.composite= and =libcomposite_engine=.
 Other =potserv= backends refuse the =d4= arm by name.
 
+- =KIMPot= (=PotType::KIM=, =CppCore/rgpot/KIMPot/=, =-Dwith_kim=true=) ::
+  OpenKIM portable interatomic models evaluated through =libkim-api=.
+=KIMConfig= holds the installed OpenKIM model identifier (=model_name=).
+=KIMPot= negotiates length and energy units with the model, builds multi-cutoff
+full neighbour lists over open clusters, slabs, wires and 3D periodic cells,
+and computes the exact Cauchy stress for 3D periodic cells from the ghost-atom
+virial identity when =ForceInput::compute_stress= is set.
+
 - =ExprPot= (=-Dwith_expr=true=) :: Energy as an expression over named child
   potentials.
 The vendored OpenMM Lepton (=third_party/lepton=) compiles the expression.

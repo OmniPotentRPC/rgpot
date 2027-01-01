@@ -96,6 +96,8 @@ if(RGPOT_WITH_ORCA AND WIN32)
   )
 endif()
 option(RGPOT_WITH_CBE "CH5 2008 surface of the linked potlibc library" OFF)
+option(RGPOT_WITH_KIM
+       "OpenKIM portable models via libkim-api (KIMPot)" OFF)
 option(RGPOT_WITH_MDI
        "Optional MDI engine frontend over rgpot_potential_t (builds rgpot-core with cargo; uses the official MDI Library at runtime)"
        OFF)
@@ -581,7 +583,8 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/QMCPot/QMCPot.cc
       CppCore/rgpot/CP2KPot/CP2KPot.cc
       CppCore/rgpot/CP2KPot/CP2KDeck.cc
-      CppCore/rgpot/CBEPot/CBEPot.cc)
+      CppCore/rgpot/CBEPot/CBEPot.cc
+      CppCore/rgpot/KIMPot/KIMPot.cc)
   set_source_files_properties(${_rgpot_unfused_sources}
     PROPERTIES COMPILE_OPTIONS "${RGPOT_FP_CONTRACT_OFF}")
   if(NOT MSVC)
@@ -613,6 +616,15 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
     find_library(POTLIBC_LIBRARY NAMES potlibc HINTS ${POTLIBC_LIBRARY_DIRS}
                  NO_DEFAULT_PATH REQUIRED)
     list(APPEND RGPOT_SOURCES CppCore/rgpot/CBEPot/CBEPot.cc)
+  endif()
+  if(RGPOT_WITH_KIM)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(KIM_API REQUIRED libkim-api)
+    find_path(KIM_API_HEADER_DIR NAMES KIM_SimulatorHeaders.hpp
+              HINTS ${KIM_API_INCLUDE_DIRS} NO_DEFAULT_PATH REQUIRED)
+    find_library(KIM_API_LIBRARY NAMES kim-api
+                 HINTS ${KIM_API_LIBRARY_DIRS} NO_DEFAULT_PATH REQUIRED)
+    list(APPEND RGPOT_SOURCES CppCore/rgpot/KIMPot/KIMPot.cc)
   endif()
   # EAM and Cambridge Morse include the scalar headers of rgsafemath, at the
   # commit third_party/rgsafemath/PIN names.
@@ -752,6 +764,11 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
     target_include_directories(rgpot PRIVATE ${POTLIBC_HEADER_DIR})
     target_link_libraries(rgpot PRIVATE ${POTLIBC_LIBRARY})
     target_compile_definitions(rgpot PUBLIC RGPOT_HAS_CBE)
+  endif()
+  if(RGPOT_WITH_KIM)
+    target_include_directories(rgpot PRIVATE ${KIM_API_HEADER_DIR})
+    target_link_libraries(rgpot PRIVATE ${KIM_API_LIBRARY})
+    target_compile_definitions(rgpot PUBLIC RGPOT_HAS_KIM)
   endif()
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(

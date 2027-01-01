@@ -90,7 +90,8 @@ enum class PotType {
   StillingerWeber, //!< Stillinger-Weber pair and angle terms from a triplet
                    //!< table.
   GPR,             //!< Gaussian-process model through libgpridge (GPRPot).
-  QSC              //!< Quantum Sutton-Chen multi-element alloy.
+  QSC,             //!< Quantum Sutton-Chen multi-element alloy.
+  KIM              //!< OpenKIM portable models through libkim-api (KIMPot).
 };
 
 /**

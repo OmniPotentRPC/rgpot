@@ -57,10 +57,11 @@ A force is minus the gradient, so a gradient in Hartree/bohr is multiplied by
 | =ORCA=        | =ORCAPot=     | the =orca= executable      | =-Dwith_orca=true=    |
 | =QMC=         | =QMCPot=      | =libqmcpackc= and QMCPACK  | none                  |
 | =GPR=         | =GPRPot=      | =libgpridge=               | none                  |
+| =KIM=         | =KIMPot=      | =libkim-api=, OpenKIM model | =-Dwith_kim=true=    |
 
 The defaults in =meson_options.txt= are false for =with_xtb=,
 =with_tblite=, =with_metatomic=, =with_uma=, =with_skala=,
-=with_orca= and =with_rpc=, and =disabled= for =with_cp2k=.
+=with_orca=, =with_kim= and =with_rpc=, and =disabled= for =with_cp2k=.
 =with_uma= builds =UmaPot= and the UMA plugin against torch alone without the metatensor and metatomic packages, while =with_metatomic=
 enables both.
 =with_skala= and =with_cp2k= also need =with_rpc=.
@@ -2117,6 +2118,94 @@ The crate needs its features =engine= and =schema=;
   Stat.
   Data Anal. 56, 4215 (2012), doi:10.1016/j.csda.2012.04.020: what a jitter does
   to an interpolant.
+
+** =KIM= OpenKIM portable models through libkim-api
+
+*** What it is
+
+=KIMPot= (=CppCore/rgpot/KIMPot/KIMPot.hpp=) evaluates any installed OpenKIM
+portable model through =libkim-api=, which it links at build time when
+=-Dwith_kim=true= (Meson) or =-DRGPOT_WITH_KIM=ON= (CMake) is set.
+There is no dlopen frontend, no Python class and no =rgpot-eval= or
+=pair_coeff= name.
+The class entry is under "OpenKIM" in
+[[file:../reference/cpp_backends.org][C++ engine-backed potentials]].
+
+*** Functional form
+
+The installed OpenKIM portable model owns the interatomic potential formula and
+parameters.
+The source in =CppCore/rgpot/KIMPot/KIMPot.cc= wraps the KIM API simulator
+interface as follows:
+
+- =KIM::Model::Create= requests Angstrom and eV units and inspects =GetUnits= to
+  convert positions, cutoffs, energy, forces and stress whenever a model fixes
+  another length or energy unit.
+- Open clusters (null or all-zero cell), 2D slabs, 1D wires and 3D periodic
+  cells are handled via =nlist::ClosedInput= and cell reduction on periodic axes
+  only; open axes never wrap or generate ghost images.
+- Ghost atoms are generated out to the maximum of the influence distance and
+  the largest cutoff plus the largest non-contributing cutoff, and full
+  symmetric neighbour lists are built in model length units for every cutoff
+  the model requests.
+- For 3D periodic cells with =ForceInput::compute_stress= set, the Cauchy stress
+  is computed from the raw contributing and ghost particle forces through the
+  exact ghost-atom virial identity divided by the cell volume.
+  Open, slab and wire calls leave =has_stress= at 0.
+
+*** Parameters
+
+Every row is a field of =KIMConfig=, declared in
+=CppCore/rgpot/KIMPot/KIMPot.hpp=.
+
+| Parameter    | Value | Unit | Set in                  |
+|--------------+-------+------+-------------------------|
+| =model_name= | empty | none | =KIMConfig::model_name= |
+
+*** Example
+
+Build with =libkim-api= visible to =pkg-config=:
+
+#+attr_rgpot: syntax
+#+begin_src bash
+meson setup bbdir -Dwith_kim=true
+meson compile -C bbdir
+#+end_src
+
+The program evaluates an argon dimer with an installed OpenKIM Lennard-Jones
+model.
+It compiles only in a build with =with_kim= on.
+
+#+attr_rgpot: compile link=rgpot requires=has_kim
+#+begin_src cpp
+#include <cstdio>
+
+#include "rgpot/KIMPot/KIMPot.hpp"
+
+int main() {
+  rgpot::KIMPot pot(
+      "LennardJones612_UniversalShifted__MO_959249795837_003");
+
+  const double pos[6] = {0.0, 0.0, 0.0, 3.8, 0.0, 0.0};
+  const int z[2] = {18, 18};
+  double forces[6] = {};
+  rgpot::ForceInput in{2, pos, z, nullptr};
+  rgpot::ForceOut out{};
+  out.F = forces;
+  pot.forceImpl(in, &out);
+  std::printf("E = %.6f eV\n", out.energy);
+  return 0;
+}
+#+end_src
+
+*** Literature
+
+- Tadmor, Elliott, Sethna, Miller and Becker, JOM 63(7), 17 (2011),
+  doi:10.1007/s11837-011-0102-6: the Knowledgebase of Interatomic Models (KIM)
+  portable model API.
+- Wales and Doye, J. Phys. Chem. A 101, 5111 (1997),
+  doi:10.1021/jp970984n: the icosahedral LJ13 benchmark minimum used in
+  =KIMPotTest=.
 
 ** =Engine= an engine library over the generic C ABI
 

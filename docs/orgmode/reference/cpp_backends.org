@@ -54,7 +54,7 @@ After the =.so= names the CP2K, CPMD, MOPAC and NWChem lists also try the
 macOS, and on Windows try =xtb_engine.dll= and =libxtb_engine.dll=
 (=metatomic_engine.dll= and =libmetatomic_engine.dll=) in place of the =.so=
 name.
-=TBLitePot= and =XTBPot= link =libtblite= and =libxtb= at build time.
+=TBLitePot=, =XTBPot= and =KIMPot= link =libtblite=, =libxtb= and =libkim-api= at build time.
 =MetatomicPot= and =UmaPot= link libtorch.
 =XTBDlopen= and =MetatomicDlopen= are in every =librgpot= and need neither;
 their engine libraries carry the C ABIs in
@@ -3191,6 +3191,122 @@ int main() {
   particle, and =potential_energy= and =kinetic_energy=.
   The velocities are those at the time of the positions, and =kinetic_energy= is
   computed from them.
+- Errors :: none.
+
+** OpenKIM
+
+The KIM API portable model interface is Tadmor, Elliott, Sethna, Miller and
+Becker, JOM 63(7), 17 (2011), doi:10.1007/s11837-011-0102-6.
+=KIMPotTest= checks the Wales and Doye, J. Phys. Chem. A 101, 5111 (1997),
+doi:10.1021/jp970984n icosahedral LJ13 minimum (-44.326801419 reduced units)
+through =ex_model_Ar_P_LJ= alongside finite-difference force and Cauchy stress
+checks on open clusters, 2D slabs, 1D wires, triclinic cells, narrow cells and
+multi-cutoff models.
+
+*** =rgpot::KIMConfig=
+
+- Inputs :: =model_name=, the installed OpenKIM portable model identifier
+  (string, empty by default).
+- Units :: none.
+- Outputs :: a plain struct read by =rgpot::KIMPot=.
+- Errors :: =rgpot::KIMPot= throws =std::invalid_argument= when =model_name= is
+  empty.
+
+*** =rgpot::KIMPot=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+explicit KIMPot(KIMConfig config);
+explicit KIMPot(std::string model_name);
+#+end_src
+
+- Inputs :: =config=, an =rgpot::KIMConfig=, or =model_name=, the installed
+  OpenKIM portable model identifier.
+- Units :: positions and cell vectors in Angstrom, energy in eV, forces in
+  eV/Angstrom, Cauchy stress in eV/Angstrom^3.
+  =KIMPot= requests Angstrom and eV from =KIM::Model::Create=, reads the
+  accepted length and energy units from =GetUnits=, and converts coordinates,
+  neighbour cutoffs, energy, forces and Cauchy stress when a model specifies
+  fixed units (bohr, nm, cm, m, Hartree, kcal/mol, J, erg or amu A^2/ps^2).
+  A call with a null or all-zero cell evaluates an open cluster; a partially
+  zero cell evaluates a slab or wire without wrapping open axes; a 3D periodic
+  cell constructs ghost atoms up to the influence distance plus non-contributing
+  cutoff and computes the exact Cauchy stress from the ghost-atom virial
+  identity when =ForceInput::compute_stress= is set.
+  Open, slab and wire calls leave =has_stress= at 0.
+- Outputs :: a potential that evaluates the loaded OpenKIM portable model
+  through =libkim-api=.
+- Errors :: =std::invalid_argument= from the constructor when =model_name= is
+  empty, and =std::runtime_error= when =KIM::Model::Create= fails, the model
+  uses unsupported units, or required KIM compute arguments or callbacks are
+  unsupported.
+  A force call throws =std::invalid_argument= on null positions/types/output,
+  non-finite inputs, singular or non-zero-axis degenerate cells, or an atomic
+  number the model does not support, and =std::runtime_error= on a KIM compute
+  error.
+
+The build options are =-Dwith_kim=true= (Meson) and =-DRGPOT_WITH_KIM=ON=
+(CMake).
+
+*** =rgpot::KIMPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the model identifier, accepted KIM length
+  and energy unit names, influence distance and neighbour-list cutoffs.
+- Errors :: none.
+
+*** =rgpot::KIMPot::config=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const KIMConfig &config() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the =rgpot::KIMConfig= used to construct this instance.
+- Errors :: none.
+
+*** =rgpot::KIMPot::modelName=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const std::string &modelName() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the OpenKIM portable model identifier string.
+- Errors :: none.
+
+*** =rgpot::KIMPot::influenceDistance=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] double influenceDistance() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: Angstrom.
+- Outputs :: the model influence distance converted to Angstrom.
+- Errors :: none.
+
+*** =rgpot::KIMPot::cutoffs=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const std::vector<double> &cutoffs() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: Angstrom.
+- Outputs :: the model neighbour-list cutoff distances converted to Angstrom.
 - Errors :: none.
 
 ** Construction from a PotentialConfig
