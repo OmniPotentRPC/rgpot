@@ -14,7 +14,6 @@ on:
     tags:
       - '*'
     paths-ignore:
-      - docs/**
       - '**/*.md'
       - newsfragments/**
       - LICENSE
@@ -22,7 +21,6 @@ on:
     types: [opened, synchronize, reopened, closed]
     branches: [main, develop]
     paths-ignore:
-      - docs/**
       - '**/*.md'
       - newsfragments/**
       - LICENSE

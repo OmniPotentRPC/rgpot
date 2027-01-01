@@ -21,7 +21,6 @@ int main() {
   std::atomic<int> failures{0};
   std::atomic<int> finished{0};
   std::atomic<int> reads{0};
-  std::atomic<bool> attempted{false};
   std::barrier start(writers + 1);
   std::vector<std::string> errors(writers);
   rgpot::aoti_execstack::write_all(target.string(), std::vector<uint8_t>(size, 0));
@@ -32,16 +31,22 @@ int main() {
       start.arrive_and_wait();
       try {
         for (int iteration = 0; iteration < iterations; ++iteration) {
-          // On a busy machine the reader can start after eight fast writes.
-          if (iteration == iterations - 1)
-            attempted.wait(false);
+          if (iteration + 1 == iterations) {
+            // Keep writers active until the reader completes at least one
+            // concurrent read so scheduling delays cannot drain all writers
+            // before the reader enters its loop.
+            while (reads.load(std::memory_order_acquire) == 0 &&
+                   failures.load(std::memory_order_acquire) == 0) {
+              std::this_thread::yield();
+            }
+          }
           rgpot::aoti_execstack::write_all(target.string(), payload);
         }
       } catch (const std::exception &error) {
         errors[writer] = error.what();
-        ++failures;
+        failures.fetch_add(1, std::memory_order_release);
       }
-      ++finished;
+      finished.fetch_add(1, std::memory_order_release);
     });
   }
   // Wine replaces no file that has an open handle, so a writer gets in only
@@ -52,25 +57,23 @@ int main() {
                          ? 2 * rgpot::aoti_execstack::kPublicationMaxBackoff
                          : std::chrono::milliseconds{0};
   start.arrive_and_wait();
-  while (finished < writers) {
+  do {
     try {
       const auto data = rgpot::aoti_execstack::read_all(target.string());
       if (data.size() != size ||
           !std::all_of(data.begin(), data.end(),
                        [&](uint8_t value) { return value == data.front(); })) {
         std::cerr << "Reader observed a partial or mixed publication\n";
-        ++failures;
+        failures.fetch_add(1, std::memory_order_release);
       }
-      ++reads;
+      reads.fetch_add(1, std::memory_order_release);
     } catch (const std::exception &error) {
       std::cerr << error.what() << '\n';
-      ++failures;
+      failures.fetch_add(1, std::memory_order_release);
     }
-    attempted = true;
-    attempted.notify_all();
     if (pause.count() > 0)
       std::this_thread::sleep_for(pause);
-  }
+  } while (finished.load(std::memory_order_acquire) < writers);
   for (auto &thread : threads) thread.join();
   for (const auto &error : errors)
     if (!error.empty()) std::cerr << error << '\n';

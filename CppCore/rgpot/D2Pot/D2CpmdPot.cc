@@ -14,6 +14,7 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <rgsafemath_exp.h>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -477,7 +478,7 @@ void D2CpmdPot::forceImpl(const ForceInput &given, ForceOut *out) const {
       if (!(std::abs(rpow) < rpow_max)) {
         continue;
       }
-      const double rexp = 1.0 + std::exp(-rpow);
+      const double rexp = 1.0 + rgsafemath_exp_scalar(-rpow);
       const double rphi = -cfg_.s6 * vdwst / (rlm6 * rexp);
       const double ffac = cfg_.s6 * vdwst / (rlm6 * rexp * rlm1) *
                           (6.0 / rlm1 - cfg_.alpha * (rexp - 1.0) / (vdwrm * rexp));

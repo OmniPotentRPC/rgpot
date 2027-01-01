@@ -19,6 +19,7 @@
 #include "TestTempDir.hpp"
 #include "rgpot/PotentialCache.hpp"
 #endif
+#include "rgpot/HessianVector.hpp"
 #include "rgpot/MetatomicPot/MetatomicPot.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 
@@ -618,3 +619,167 @@ TEST_CASE("MetatomicPot cache key tells a model replaced at its path",
   REQUIRE(held.paramsKey() == of_first);
 }
 #endif
+
+TEST_CASE("MetatomicPot analytic HVP matches centered FD and symmetries",
+          "[metatomic][hvp]") {
+  rgpot::MetatomicConfig cfg;
+  cfg.model_path = "data/lj38/lennard-jones.pt";
+  cfg.device = "cpu";
+  cfg.length_unit = "angstrom";
+  cfg.check_consistency = true;
+  rgpot::MetatomicPot pot(cfg);
+
+  REQUIRE(pot.caps().analyticHvp);
+
+  std::vector<double> pos(lj13_pos, lj13_pos + N_ATOMS * 3);
+  std::vector<int> z(lj13_atmnrs, lj13_atmnrs + N_ATOMS);
+  const double box[9] = {101.9424, 0.0, 0.0, 0.0, 103.1426,
+                         0.0,      0.0, 0.0, 102.6055};
+  const rgpot::ForceInput in{static_cast<size_t>(N_ATOMS), pos.data(), z.data(),
+                             box};
+
+  constexpr size_t dim = static_cast<size_t>(N_ATOMS) * 3;
+  std::vector<double> u(dim), v(dim), hv(dim, 0.0), hu(dim, 0.0);
+  for (size_t i = 0; i < dim; ++i) {
+    u[i] = std::sin(0.73 * static_cast<double>(i + 1));
+    v[i] = std::cos(1.19 * static_cast<double>(i + 1));
+  }
+
+  // Analytic HVP via HessianVectorCache (Auto, Analytic, Exact -> 0 force calls)
+  rgpot::HessianVectorCache cache;
+  REQUIRE(cache.apply(pot, in, v.data(), hv.data(), 0.0,
+                      rgpot::HvpScheme::Auto) == rgpot::HvpScheme::Analytic);
+  REQUIRE(cache.apply(pot, in, u.data(), hu.data(), 0.0,
+                      rgpot::HvpScheme::Exact) == rgpot::HvpScheme::Analytic);
+  REQUIRE(cache.counts().forceCalls == 0);
+  REQUIRE(cache.counts().analytic == 2);
+  REQUIRE(cache.derivativeCounts().hvpAnalytic == 2);
+
+  // Compare against centered FD of forces.
+  const double h = 1e-6;
+  double vnorm = 0.0;
+  for (double x : v)
+    vnorm += x * x;
+  vnorm = std::sqrt(vnorm);
+  std::vector<double> p_plus(pos), p_minus(pos), f_plus(dim), f_minus(dim);
+  for (size_t i = 0; i < dim; ++i) {
+    p_plus[i] += h * v[i] / vnorm;
+    p_minus[i] -= h * v[i] / vnorm;
+  }
+  rgpot::ForceOut out_p{f_plus.data(), 0.0, 0.0};
+  rgpot::ForceOut out_m{f_minus.data(), 0.0, 0.0};
+  pot.forceImpl({static_cast<size_t>(N_ATOMS), p_plus.data(), z.data(), box},
+                &out_p);
+  pot.forceImpl({static_cast<size_t>(N_ATOMS), p_minus.data(), z.data(), box},
+                &out_m);
+
+  double scale = 1.0;
+  for (size_t i = 0; i < dim; ++i) {
+    const double fd = (f_minus[i] - f_plus[i]) * (vnorm / (2.0 * h));
+    scale = std::max(scale, std::abs(fd));
+  }
+  for (size_t i = 0; i < dim; ++i) {
+    const double fd = (f_minus[i] - f_plus[i]) * (vnorm / (2.0 * h));
+    REQUIRE_THAT(hv[i], WithinAbs(fd, 1e-5 * scale));
+  }
+
+  // Symmetry: <u, H v> == <v, H u>
+  double u_hv = 0.0, v_hu = 0.0;
+  for (size_t i = 0; i < dim; ++i) {
+    u_hv += u[i] * hv[i];
+    v_hu += v[i] * hu[i];
+  }
+  REQUIRE_THAT(u_hv, WithinAbs(v_hu, 1e-8 * std::max(1.0, std::abs(u_hv))));
+
+  // Linearity: H(2 u - 3 v) == 2 H u - 3 H v
+  std::vector<double> lin(dim), h_lin(dim, 0.0);
+  for (size_t i = 0; i < dim; ++i)
+    lin[i] = 2.0 * u[i] - 3.0 * v[i];
+  pot.hessianVectorImpl(in, lin.data(), h_lin.data());
+  for (size_t i = 0; i < dim; ++i) {
+    REQUIRE_THAT(h_lin[i], WithinAbs(2.0 * hu[i] - 3.0 * hv[i], 1e-7 * scale));
+  }
+
+  // Translation nullspace: H t == 0
+  std::vector<double> tr(dim), h_tr(dim, 0.0);
+  for (int i = 0; i < N_ATOMS; ++i) {
+    tr[static_cast<size_t>(i) * 3 + 0] = 0.4;
+    tr[static_cast<size_t>(i) * 3 + 1] = -0.7;
+    tr[static_cast<size_t>(i) * 3 + 2] = 1.2;
+  }
+  pot.hessianVectorImpl(in, tr.data(), h_tr.data());
+  for (size_t i = 0; i < dim; ++i) {
+    REQUIRE_THAT(h_tr[i], WithinAbs(0.0, 1e-6));
+  }
+
+  // In-place v == hv_out safety
+  std::vector<double> inplace = v;
+  pot.hessianVectorImpl(in, inplace.data(), inplace.data());
+  for (size_t i = 0; i < dim; ++i) {
+    REQUIRE_THAT(inplace[i], WithinAbs(hv[i], 1e-9 * scale));
+  }
+
+  // Reject invalid arguments
+  REQUIRE_THROWS_AS(pot.hessianVectorImpl(in, nullptr, hv.data()),
+                    std::invalid_argument);
+  REQUIRE_THROWS_AS(pot.hessianVectorImpl(in, v.data(), nullptr),
+                    std::invalid_argument);
+}
+
+TEST_CASE("MetatomicPot analytic HVP matches FD under SO3 averaging and probe",
+          "[metatomic][hvp][so3]") {
+  TorchContextSnapshot snap;
+  std::vector<double> pos(lj13_pos, lj13_pos + N_ATOMS * 3);
+  std::vector<int> z(lj13_atmnrs, lj13_atmnrs + N_ATOMS);
+  const double box[9] = {101.9424, 0.0, 0.0, 0.0, 103.1426,
+                         0.0,      0.0, 0.0, 102.6055};
+  const rgpot::ForceInput in{static_cast<size_t>(N_ATOMS), pos.data(), z.data(),
+                             box};
+  constexpr size_t dim = static_cast<size_t>(N_ATOMS) * 3;
+  std::vector<double> v(dim);
+  for (size_t i = 0; i < dim; ++i)
+    v[i] = std::cos(0.91 * static_cast<double>(i + 1));
+
+  for (const bool probe_scatter : {false, true}) {
+    CAPTURE(probe_scatter);
+    rgpot::MetatomicConfig cfg;
+    cfg.model_path = "data/lj38/lennard-jones.pt";
+    cfg.device = "cpu";
+    cfg.length_unit = "angstrom";
+    cfg.torch_determinism = rgpot::TorchDeterminismPolicy::Strict;
+    cfg.n_symmetry_rotations = 4;
+    cfg.random_rotation = true;
+    cfg.so3_probe_scatter = probe_scatter;
+    rgpot::MetatomicPot pot(cfg);
+
+    std::vector<double> hv1(dim, 0.0), hv2(dim, 0.0);
+    pot.hessianVectorImpl(in, v.data(), hv1.data());
+    pot.hessianVectorImpl(in, v.data(), hv2.data());
+
+    const double h = 1e-6;
+    double vnorm = 0.0;
+    for (double x : v)
+      vnorm += x * x;
+    vnorm = std::sqrt(vnorm);
+    std::vector<double> p_plus(pos), p_minus(pos), f_plus(dim), f_minus(dim);
+    for (size_t i = 0; i < dim; ++i) {
+      p_plus[i] += h * v[i] / vnorm;
+      p_minus[i] -= h * v[i] / vnorm;
+    }
+    rgpot::ForceOut out_p{f_plus.data(), 0.0, 0.0};
+    rgpot::ForceOut out_m{f_minus.data(), 0.0, 0.0};
+    pot.forceImpl({static_cast<size_t>(N_ATOMS), p_plus.data(), z.data(), box},
+                  &out_p);
+    pot.forceImpl({static_cast<size_t>(N_ATOMS), p_minus.data(), z.data(), box},
+                  &out_m);
+
+    double scale = 1.0;
+    for (size_t i = 0; i < dim; ++i)
+      scale = std::max(scale, std::abs(hv1[i]));
+    for (size_t i = 0; i < dim; ++i) {
+      const double fd = (f_minus[i] - f_plus[i]) * (vnorm / (2.0 * h));
+      REQUIRE_THAT(hv1[i], WithinAbs(fd, 1e-5 * scale));
+      REQUIRE_THAT(hv2[i], WithinAbs(hv1[i], 1e-10 * scale));
+    }
+  }
+}

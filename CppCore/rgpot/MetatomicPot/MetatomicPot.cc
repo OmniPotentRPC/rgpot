@@ -11,6 +11,7 @@
 #include <ATen/CPUGeneratorImpl.h>
 
 #include <torch/csrc/jit/runtime/graph_executor.h>
+#include <torch/torch.h>
 
 #include <algorithm>
 #include <array>
@@ -18,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -831,6 +833,263 @@ metatensor_torch::TensorBlock MetatomicPot::computeNeighbors(
       pair_vectors.to(m_dtype).to(m_device), neighbor_samples,
       std::vector<metatensor_torch::Labels>{neighbor_component},
       neighbor_properties);
+}
+
+metatensor_torch::TensorBlock MetatomicPot::computeNeighborsAutograd(
+    metatomic_torch::NeighborListOptions request, long nAtoms,
+    const double *positions, const double *box, const bool periodic[3],
+    const torch::Tensor &torch_positions,
+    const torch::Tensor &torch_cell) const {
+  auto cutoff = request->engine_cutoff(m_config.length_unit);
+  nlist::Query query;
+  query.cutoff = cutoff;
+  query.shape = request->full_list()
+                    ? nlist::Shape{nlist::Pairs{nlist::Shell::Full}}
+                    : nlist::Shape{nlist::Pairs{nlist::Shell::Half}};
+  query.cut = nlist::Cut::Strict;
+  if constexpr (requires { request->strict(); }) {
+    query.cut = request->strict() ? nlist::Cut::Strict : nlist::Cut::Loose;
+  }
+  query.periodic = {periodic[0], periodic[1], periodic[2]};
+  query.fields.shifts = true;
+  query.fields.vectors = false;
+  query.fields.distances = false;
+  double closed[9];
+  for (int k = 0; k < 9; ++k) {
+    closed[k] = periodic[k / 3] ? box[k] : 0.0;
+  }
+  nlist::requireSeparateAtoms(
+      positions, static_cast<std::size_t>(nAtoms), closed,
+      "MetatomicPot: the Hessian-vector product is undefined for coincident "
+      "atoms");
+  nlist::Table table;
+  const std::array<double, 9> cell = searchCell(box, periodic);
+  nlist::build(table, positions, static_cast<std::size_t>(nAtoms), cell.data(),
+               query);
+
+  const auto n_pairs = static_cast<int64_t>(table.size());
+  auto labels_options_cpu =
+      torch::TensorOptions().dtype(torch::kInt32).device(torch::kCPU);
+  auto index_options_cpu =
+      torch::TensorOptions().dtype(torch::kLong).device(torch::kCPU);
+  auto shift_options_cpu =
+      torch::TensorOptions().dtype(torch::kFloat64).device(torch::kCPU);
+
+  auto pair_samples_values = torch::empty({n_pairs, 5}, labels_options_cpu);
+  auto first_idx_cpu = torch::empty({n_pairs}, index_options_cpu);
+  auto second_idx_cpu = torch::empty({n_pairs}, index_options_cpu);
+  auto shifts_cpu = torch::empty({n_pairs, 3}, shift_options_cpu);
+  if (n_pairs > 0) {
+    auto samples_acc = pair_samples_values.accessor<int32_t, 2>();
+    auto first_acc = first_idx_cpu.accessor<int64_t, 1>();
+    auto second_acc = second_idx_cpu.accessor<int64_t, 1>();
+    auto shifts_acc = shifts_cpu.accessor<double, 2>();
+    for (int64_t i = 0; i < n_pairs; ++i) {
+      const auto p = static_cast<std::size_t>(i);
+      const int32_t a = table.first[p];
+      const int32_t b = table.second[p];
+      const int32_t s0 = table.shift[3 * p];
+      const int32_t s1 = table.shift[3 * p + 1];
+      const int32_t s2 = table.shift[3 * p + 2];
+      samples_acc[i][0] = a;
+      samples_acc[i][1] = b;
+      samples_acc[i][2] = s0;
+      samples_acc[i][3] = s1;
+      samples_acc[i][4] = s2;
+      first_acc[i] = static_cast<int64_t>(a);
+      second_acc[i] = static_cast<int64_t>(b);
+      shifts_acc[i][0] = static_cast<double>(s0);
+      shifts_acc[i][1] = static_cast<double>(s1);
+      shifts_acc[i][2] = static_cast<double>(s2);
+    }
+  }
+
+  auto first_idx = first_idx_cpu.to(m_device);
+  auto second_idx = second_idx_cpu.to(m_device);
+  auto shifts_t = shifts_cpu.to(m_dtype).to(m_device);
+  // Differentiable ATen pair vectors: keeps second-order autograd intact
+  // without relying on custom register_autograd_neighbors double backward.
+  auto pair_vectors = (torch_positions.index_select(0, second_idx) -
+                       torch_positions.index_select(0, first_idx) +
+                       shifts_t.matmul(torch_cell))
+                          .unsqueeze(-1);
+
+  auto neighbor_samples = torch::make_intrusive<metatensor_torch::LabelsHolder>(
+      std::vector<std::string>{"first_atom", "second_atom", "cell_shift_a",
+                               "cell_shift_b", "cell_shift_c"},
+      pair_samples_values.to(m_device));
+
+  auto labels_options_dev =
+      torch::TensorOptions().dtype(torch::kInt32).device(m_device);
+  auto neighbor_component =
+      torch::make_intrusive<metatensor_torch::LabelsHolder>(
+          "xyz", torch::tensor({0, 1, 2}, labels_options_dev).reshape({3, 1}));
+  auto neighbor_properties =
+      torch::make_intrusive<metatensor_torch::LabelsHolder>(
+          "distance", torch::zeros({1, 1}, labels_options_dev));
+
+  return torch::make_intrusive<metatensor_torch::TensorBlockHolder>(
+      pair_vectors, neighbor_samples,
+      std::vector<metatensor_torch::Labels>{neighbor_component},
+      neighbor_properties);
+}
+
+void MetatomicPot::hessianVectorImpl(const ForceInput &in, const double *v,
+                                     double *hv_out) const {
+  if (in.nAtoms == 0 || in.pos == nullptr || in.atmnrs == nullptr ||
+      in.box == nullptr || v == nullptr || hv_out == nullptr) {
+    throw std::invalid_argument(
+        "MetatomicPot::hessianVectorImpl: non-null inputs and nAtoms > 0 are "
+        "required");
+  }
+
+  std::lock_guard<std::mutex> lock(m_mutex);
+
+  const long nAtoms = static_cast<long>(in.nAtoms);
+  const bool use_rotation =
+      m_config.random_rotation || m_config.n_symmetry_rotations > 0;
+  const bool probe_scatter =
+      m_config.so3_probe_scatter && m_config.n_symmetry_rotations > 0;
+
+  std::vector<torch::Tensor> group_rots;
+  if (!probe_scatter && m_config.n_symmetry_rotations >= 12) {
+    group_rots =
+        rotation_group(m_config.n_symmetry_rotations, m_device, m_dtype);
+  }
+  // In probe_scatter mode only pass 0 (identity) defines the energy and forces.
+  const long n_passes =
+      probe_scatter
+          ? 1
+          : (!group_rots.empty()
+                 ? static_cast<long>(group_rots.size())
+                 : (m_config.n_symmetry_rotations > 0
+                        ? m_config.n_symmetry_rotations
+                        : 1));
+
+  auto f64_options =
+      torch::TensorOptions().dtype(torch::kFloat64).device(torch::kCPU);
+
+  std::vector<int32_t> types_vec(in.atmnrs, in.atmnrs + nAtoms);
+  auto atomic_types =
+      torch::tensor(types_vec, torch::TensorOptions().dtype(torch::kInt32))
+          .to(m_device);
+
+  // Clone tangent upfront so in-place v == hv_out is safe.
+  auto v_cpu =
+      torch::from_blob(const_cast<double *>(v), {nAtoms, 3}, f64_options)
+          .clone();
+  auto hv_acc = torch::zeros({nAtoms, 3}, f64_options);
+
+  for (long i_pass = 0; i_pass < n_passes; ++i_pass) {
+    torch::Tensor R =
+        torch::eye(3, torch::TensorOptions().dtype(m_dtype).device(m_device));
+    const bool rotate_pass = use_rotation && !probe_scatter;
+    if (rotate_pass) {
+      if (!group_rots.empty()) {
+        R = group_rots[static_cast<size_t>(i_pass)];
+      } else {
+        R = random_so3(m_device, m_dtype,
+                       0x50333A5EEDULL + static_cast<uint64_t>(i_pass));
+      }
+    }
+    auto R_cpu = R.to(torch::kCPU).to(torch::kFloat64);
+
+    auto pos_cpu =
+        torch::from_blob(const_cast<double *>(in.pos), {nAtoms, 3}, f64_options)
+            .clone();
+    auto cell_cpu =
+        torch::from_blob(const_cast<double *>(in.box), {3, 3}, f64_options)
+            .clone();
+    auto v_rot_cpu = v_cpu;
+    if (rotate_pass) {
+      // Exact linear map A(x) = (x - mean(x)) R^T + mean(x) and its tangent
+      // A(v) = (v - mean(v)) R^T + mean(v).
+      auto centroid = pos_cpu.mean(0, /*keepdim=*/true);
+      pos_cpu = (pos_cpu - centroid).matmul(R_cpu.transpose(0, 1)) + centroid;
+      cell_cpu = cell_cpu.matmul(R_cpu.transpose(0, 1));
+      auto v_mean = v_cpu.mean(0, /*keepdim=*/true);
+      v_rot_cpu = (v_cpu - v_mean).matmul(R_cpu.transpose(0, 1)) + v_mean;
+    }
+
+    std::vector<double> pos_buf(static_cast<size_t>(nAtoms) * 3);
+    std::vector<double> cell_buf(9);
+    std::memcpy(pos_buf.data(), pos_cpu.contiguous().data_ptr<double>(),
+                pos_buf.size() * sizeof(double));
+    std::memcpy(cell_buf.data(), cell_cpu.contiguous().data_ptr<double>(),
+                9 * sizeof(double));
+
+    auto torch_positions =
+        torch::from_blob(pos_buf.data(), {nAtoms, 3}, f64_options)
+            .to(m_dtype)
+            .to(m_device)
+            .set_requires_grad(true);
+    auto torch_cell = torch::from_blob(cell_buf.data(), {3, 3}, f64_options)
+                          .to(m_dtype)
+                          .to(m_device);
+    auto v_rot_dev = v_rot_cpu.to(m_dtype).to(m_device);
+
+    auto cell_norms = torch::norm(torch_cell, 2, /*dim=*/1);
+    auto torch_pbc = cell_norms.abs() > 1e-9;
+    bool periodic[3] = {torch_pbc[0].item<bool>(), torch_pbc[1].item<bool>(),
+                        torch_pbc[2].item<bool>()};
+
+    auto system = torch::make_intrusive<metatomic_torch::SystemHolder>(
+        atomic_types, torch_positions, torch_cell, torch_pbc);
+    attachSystemExtras(system);
+
+    for (const auto &request : m_nl_requests) {
+      auto neighbors = computeNeighborsAutograd(
+          request, nAtoms, pos_buf.data(), cell_buf.data(), periodic,
+          torch_positions, torch_cell);
+      system->add_neighbor_list(request, neighbors);
+    }
+
+    auto ivalue_output = m_model.forward({
+        std::vector<metatomic_torch::System>{system},
+        m_eval_options,
+        m_check_consistency,
+    });
+    auto dict_output = ivalue_output.toGenericDict();
+    auto output_map = dict_output.at(m_energy_key)
+                          .toCustomClass<metatensor_torch::TensorMapHolder>();
+    auto energy_block =
+        metatensor_torch::TensorMapHolder::block_by_id(output_map, 0);
+    auto energy_scalar = energy_block->values().sum();
+
+    if (energy_scalar.requires_grad()) {
+      auto grads = torch::autograd::grad({energy_scalar}, {torch_positions},
+                                         /*grad_outputs=*/{},
+                                         /*retain_graph=*/true,
+                                         /*create_graph=*/true,
+                                         /*allow_unused=*/true);
+      if (!grads.empty() && grads[0].defined() && grads[0].requires_grad()) {
+        auto gv = (grads[0] * v_rot_dev).sum();
+        if (gv.requires_grad()) {
+          auto hvp_grads = torch::autograd::grad({gv}, {torch_positions},
+                                                 /*grad_outputs=*/{},
+                                                 /*retain_graph=*/false,
+                                                 /*create_graph=*/false,
+                                                 /*allow_unused=*/true);
+          if (!hvp_grads.empty() && hvp_grads[0].defined()) {
+            auto hv_pass =
+                hvp_grads[0].detach().to(torch::kCPU).to(torch::kFloat64);
+            if (rotate_pass) {
+              // Adjoint A^T(y) = (y - mean(y)) R + mean(y) preserves symmetry
+              // H_pass = A^T H_model A.
+              auto hv_mean = hv_pass.mean(0, /*keepdim=*/true);
+              hv_pass = (hv_pass - hv_mean).matmul(R_cpu) + hv_mean;
+            }
+            hv_acc += hv_pass;
+          }
+        }
+      }
+    }
+  }
+
+  const double inv_n = 1.0 / static_cast<double>(n_passes);
+  hv_acc = hv_acc * inv_n;
+  std::memcpy(hv_out, hv_acc.contiguous().data_ptr<double>(),
+              in.nAtoms * 3 * sizeof(double));
 }
 
 } // namespace rgpot

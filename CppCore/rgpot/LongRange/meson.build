@@ -35,6 +35,7 @@ if get_option('with_cuda')
             '@OUTPUT@',
             '-I' + meson.project_source_root() / 'CppCore',
             '-I' + meson.project_source_root() / 'include',
+            '-I' + meson.project_source_root() / 'third_party/rgsafemath',
         ],
     )
     lr_deps += cppc.find_library('cudart', required: true)

@@ -521,12 +521,12 @@ endif
 
 lammps_opt = get_option('with_lammps')
 if lammps_opt.allowed() and python3_engines.found()
-    # Drop '' and '.'. Meson runs this from engines/, and engines/lammps
-    # would otherwise import as the LAMMPS module.
+    # A source directory on PYTHONPATH can form a namespace package.
+    # Import the symbols used by each pair test to verify the bindings.
     lammps_py = run_command(
         python3_engines,
         '-c',
-        'import sys; sys.path = [p for p in sys.path if p not in ("", ".")]; import lammps',
+        'from lammps import lammps',
         check: false,
     )
     if lammps_py.returncode() != 0 and lammps_opt.enabled()
@@ -981,12 +981,10 @@ endif
 
 openmm_opt = get_option('with_openmm')
 if openmm_opt.allowed() and python3_engines.found()
-    # Drop '' and '.'. Meson runs this from engines/, and engines/openmm
-    # would otherwise import as the OpenMM module.
     openmm_py = run_command(
         python3_engines,
         '-c',
-        'import sys; sys.path = [p for p in sys.path if p not in ("", ".")]; import openmm',
+        'from openmm import System, unit',
         check: false,
     )
     if openmm_py.returncode() != 0 and openmm_opt.enabled()

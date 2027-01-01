@@ -198,7 +198,8 @@ endif()
 function(rgpot_test_executable target)
   add_executable(${target} ${ARGN})
   target_include_directories(${target} PRIVATE "${RGPOT_TEST_ROOT}/CppCore"
-                                               "${RGPOT_TEST_ROOT}/include")
+                                               "${RGPOT_TEST_ROOT}/include"
+                                               "${RGPOT_TEST_ROOT}/third_party/rgsafemath")
   target_compile_definitions(${target} PRIVATE ${_rgpot_test_definitions})
   target_link_libraries(${target} PRIVATE ${_rgpot_test_libs}
                                           rgpot_test_catch2)

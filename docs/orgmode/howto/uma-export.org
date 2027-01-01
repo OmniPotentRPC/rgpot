@@ -70,6 +70,27 @@ Packages exported before these keys still load.
 =checkpointProvenance()= leaves every field unset for them, and
 =checkpoint_provenance= reports each key as =None=.
 
+** Analytic Hessian-vector product (=--export-hvp=)
+
+Pass =--export-hvp= to export a companion AOTInductor HVP package alongside the
+energy-and-force package.
+By default it is written to =<stem>.hvp.pt2= beside =--out=, which =UmaPot= and
+=libuma_engine= auto-discover without extra configuration; pass =--hvp-out= to
+choose another path.
+=--hvp-ad-mode= chooses between forward-over-reverse (=jvp=),
+reverse-over-reverse (=vjp=), and =auto= (default: try =jvp=, fall back to =vjp=
+when an operator lacks a forward-mode rule).
+Before the sidecar is kept, it is checked against centered finite differences of
+forces on every validation geometry.
+
+#+attr_rgpot: syntax
+#+begin_src bash
+export RGPOT_UMA_CHECKPOINT=path/to/uma-s-1p1.pt
+pixi run -e umaexport export-uma-aoti -- \
+    --atoms path/to/geometry.xyz --task omol --charge 0 --spin 1 \
+    --dtype float64 --out uma-omol.pt2 --export-hvp
+#+end_src
+
 ** Bounds
 
 | Symbol   | Inputs that share it                      | Default range            | Option        |

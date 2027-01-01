@@ -317,7 +317,7 @@ const Vec *EMT::GetCartesianForces() {
               const double dist = std::sqrt(pair_sqdist[u]);
               const double inv_dist = 1.0 / dist;
               const double wght =
-                  1.0 / (1.0 + std::exp(cutoffslope * dist - cutslopecutdist));
+                  1.0 / (1.0 + rgsafemath_exp_scalar(cutoffslope * dist - cutslopecutdist));
               const double dwdr = -cutoffslope * wght * (1.0 - wght);
               const double other_eta2 = emtother->eta2;
               const double other_eta2betaseq = emtother->eta2 * Beta * emtother->seq;
@@ -335,25 +335,25 @@ const Vec *EMT::GetCartesianForces() {
               if (zs == zo) {
                 const double dsigma1dr =
                     (dwdr - wght * other_eta2) *
-                    std::exp(-other_eta2 * dist + other_eta2betaseq);
+                    rgsafemath_exp_scalar(-other_eta2 * dist + other_eta2betaseq);
                 const double dsigma2dr =
                     (dwdr + wght * -other_kappaoverbeta) *
-                    std::exp(-other_kappaoverbeta * dist + other_kappaseq);
+                    rgsafemath_exp_scalar(-other_kappaoverbeta * dist + other_kappaseq);
                 df = inv_dist * (dsigma1dr * dEdss * chi_zs_zo + cnst_s * dsigma2dr +
                                  dsigma1dr * dEdso * chi_zo_zs + cnst_o * dsigma2dr);
               } else {
                 const double dsigma1dr_o =
                     (dwdr - wght * other_eta2) *
-                    std::exp(-other_eta2 * dist + other_eta2betaseq);
+                    rgsafemath_exp_scalar(-other_eta2 * dist + other_eta2betaseq);
                 const double dsigma2dr_o =
                     (dwdr + wght * -other_kappaoverbeta) *
-                    std::exp(-other_kappaoverbeta * dist + other_kappaseq);
+                    rgsafemath_exp_scalar(-other_kappaoverbeta * dist + other_kappaseq);
                 const double dsigma1dr_s =
                     (dwdr - wght * self_eta2) *
-                    std::exp(-self_eta2 * dist + self_eta2betaseq);
+                    rgsafemath_exp_scalar(-self_eta2 * dist + self_eta2betaseq);
                 const double dsigma2dr_s =
                     (dwdr + wght * -self_kappaoverbeta) *
-                    std::exp(-self_kappaoverbeta * dist + self_kappaseq);
+                    rgsafemath_exp_scalar(-self_kappaoverbeta * dist + self_kappaseq);
                 df = inv_dist *
                      (dsigma1dr_o * dEdss * chi_zs_zo + cnst_s * dsigma2dr_o +
                       dsigma1dr_s * dEdso * chi_zo_zs + cnst_o * dsigma2dr_s);
@@ -723,9 +723,9 @@ void EMT::sigma_batch(int *self, int *other, Vec rnb[], double *sq_dist, int zs,
       /* dist = sqrt(sq_dist),  distances between atoms */
       double dist = sqrt(sq_dist[i]);
       /* Calculate weight factor (cutoff function) */
-      double wght = 1.0 / (1.0 + exp(cutoffslope * dist - cutslopecutdist));
+      double wght = 1.0 / (1.0 + rgsafemath_exp_scalar(cutoffslope * dist - cutslopecutdist));
       /* Contribution to sigma1 */
-      dsigma1s[i] = wght * exp(-other_eta2 * dist + other_eta2betaseq);
+      dsigma1s[i] = wght * rgsafemath_exp_scalar(-other_eta2 * dist + other_eta2betaseq);
     }
     dsigma1o = dsigma1s;
   } else if ((zs != zo) && !calculatesigma2) {
@@ -733,10 +733,10 @@ void EMT::sigma_batch(int *self, int *other, Vec rnb[], double *sq_dist, int zs,
       /* dist = sqrt(sq_dist),  distances between atoms */
       double dist = sqrt(sq_dist[i]);
       /* Calculate weight factor (cutoff function) */
-      double wght = 1.0 / (1.0 + exp(cutoffslope * dist - cutslopecutdist));
+      double wght = 1.0 / (1.0 + rgsafemath_exp_scalar(cutoffslope * dist - cutslopecutdist));
       /* Contributions to sigma1 */
-      dsigma1s[i] = wght * exp(-other_eta2 * dist + other_eta2betaseq);
-      ds1o[i] = wght * exp(-self_eta2 * dist + self_eta2betaseq);
+      dsigma1s[i] = wght * rgsafemath_exp_scalar(-other_eta2 * dist + other_eta2betaseq);
+      ds1o[i] = wght * rgsafemath_exp_scalar(-self_eta2 * dist + self_eta2betaseq);
     }
     dsigma1o = ds1o;
   } else if ((zs == zo) && calculatesigma2) {
@@ -744,10 +744,10 @@ void EMT::sigma_batch(int *self, int *other, Vec rnb[], double *sq_dist, int zs,
       /* dist = sqrt(sq_dist),  distances between atoms */
       double dist = sqrt(sq_dist[i]);
       /* Calculate weight factor (cutoff function) */
-      double wght = 1.0 / (1.0 + exp(cutoffslope * dist - cutslopecutdist));
+      double wght = 1.0 / (1.0 + rgsafemath_exp_scalar(cutoffslope * dist - cutslopecutdist));
       /* Contribution to sigma1 */
-      dsigma1s[i] = wght * exp(-other_eta2 * dist + other_eta2betaseq);
-      dsigma2s[i] = wght * exp(-other_kappaoverbeta * dist + other_kappaseq);
+      dsigma1s[i] = wght * rgsafemath_exp_scalar(-other_eta2 * dist + other_eta2betaseq);
+      dsigma2s[i] = wght * rgsafemath_exp_scalar(-other_kappaoverbeta * dist + other_kappaseq);
     }
     dsigma1o = dsigma1s;
     dsigma2o = dsigma2s;
@@ -756,12 +756,12 @@ void EMT::sigma_batch(int *self, int *other, Vec rnb[], double *sq_dist, int zs,
       /* dist = sqrt(sq_dist),  distances between atoms */
       double dist = sqrt(sq_dist[i]);
       /* Calculate weight factor (cutoff function) */
-      double wght = 1.0 / (1.0 + exp(cutoffslope * dist - cutslopecutdist));
+      double wght = 1.0 / (1.0 + rgsafemath_exp_scalar(cutoffslope * dist - cutslopecutdist));
       /* Contributions to sigma1 */
-      dsigma1s[i] = wght * exp(-other_eta2 * dist + other_eta2betaseq);
-      ds1o[i] = wght * exp(-self_eta2 * dist + self_eta2betaseq);
-      dsigma2s[i] = wght * exp(-other_kappaoverbeta * dist + other_kappaseq);
-      ds2o[i] = wght * exp(-self_kappaoverbeta * dist + self_kappaseq);
+      dsigma1s[i] = wght * rgsafemath_exp_scalar(-other_eta2 * dist + other_eta2betaseq);
+      ds1o[i] = wght * rgsafemath_exp_scalar(-self_eta2 * dist + self_eta2betaseq);
+      dsigma2s[i] = wght * rgsafemath_exp_scalar(-other_kappaoverbeta * dist + other_kappaseq);
+      ds2o[i] = wght * rgsafemath_exp_scalar(-self_kappaoverbeta * dist + self_kappaseq);
     }
     dsigma1o = ds1o;
     dsigma2o = ds2o;
@@ -1153,13 +1153,13 @@ void EMT::force_batch(int *self, int *other, Vec rnb[BUFLEN], double *sq_dist,
       double dist = sqrt(sq_dist[i]);
       double inv_dist = 1.0 / dist;
       /* Calculate cutoff function (weight factor) */
-      double wght = 1.0 / (1.0 + exp(cutoffslope * dist - cutslopecutdist));
+      double wght = 1.0 / (1.0 + rgsafemath_exp_scalar(cutoffslope * dist - cutslopecutdist));
       /* Calculate derivative of the cutoff function. */
       double dwdr = -cutoffslope * wght * (1 - wght);
       double dsigma1dr = (dwdr - wght * other_eta2) *
-                         exp(-other_eta2 * dist + other_eta2betaseq);
+                         rgsafemath_exp_scalar(-other_eta2 * dist + other_eta2betaseq);
       double dsigma2dr = (dwdr + wght * -other_kappaoverbeta) *
-                         exp(-other_kappaoverbeta * dist + other_kappaseq);
+                         rgsafemath_exp_scalar(-other_kappaoverbeta * dist + other_kappaseq);
       df[i] =
           inv_dist * (dsigma1dr * dEdss[i] * chi_zs_zo + cnst_s * dsigma2dr +
                       dsigma1dr * dEdso[i] * chi_zo_zs + cnst_o * dsigma2dr);
@@ -1170,17 +1170,17 @@ void EMT::force_batch(int *self, int *other, Vec rnb[BUFLEN], double *sq_dist,
       double dist = sqrt(sq_dist[i]);
       double inv_dist = 1.0 / dist;
       /* Calculate cutoff function (weight factor) */
-      double wght = 1.0 / (1.0 + exp(cutoffslope * dist - cutslopecutdist));
+      double wght = 1.0 / (1.0 + rgsafemath_exp_scalar(cutoffslope * dist - cutslopecutdist));
       /* Calculate derivative of the cutoff function. */
       double dwdr = -cutoffslope * wght * (1 - wght);
       double dsigma1dr_o = (dwdr - wght * other_eta2) *
-                           exp(-other_eta2 * dist + other_eta2betaseq);
+                           rgsafemath_exp_scalar(-other_eta2 * dist + other_eta2betaseq);
       double dsigma2dr_o = (dwdr + wght * -other_kappaoverbeta) *
-                           exp(-other_kappaoverbeta * dist + other_kappaseq);
+                           rgsafemath_exp_scalar(-other_kappaoverbeta * dist + other_kappaseq);
       double dsigma1dr_s =
-          (dwdr - wght * self_eta2) * exp(-self_eta2 * dist + self_eta2betaseq);
+          (dwdr - wght * self_eta2) * rgsafemath_exp_scalar(-self_eta2 * dist + self_eta2betaseq);
       double dsigma2dr_s = (dwdr + wght * -self_kappaoverbeta) *
-                           exp(-self_kappaoverbeta * dist + self_kappaseq);
+                           rgsafemath_exp_scalar(-self_kappaoverbeta * dist + self_kappaseq);
       df[i] = inv_dist *
               (dsigma1dr_o * dEdss[i] * chi_zs_zo + cnst_s * dsigma2dr_o +
                dsigma1dr_s * dEdso[i] * chi_zo_zs + cnst_o * dsigma2dr_s);
@@ -1274,10 +1274,10 @@ double EMT::CalculateLatticeEnergy(const Vec a[3]) {
   double dsigma2[50];
   CalculateStuff(a, sigma1, sigma2, diffs2, wght, dsigma1, dsigma2);
   double tmp = sigma1 / (12.0 * continuumelement->gamma1);
-  double radiusMinusSeq = -log(tmp) / (Beta * continuumelement->eta2);
-  double ex1 = exp(-continuumelement->kappa * radiusMinusSeq);
+  double radiusMinusSeq = -rgsafemath::log_table(tmp) / (Beta * continuumelement->eta2);
+  double ex1 = rgsafemath_exp_scalar(-continuumelement->kappa * radiusMinusSeq);
   tmp = continuumelement->lambda * radiusMinusSeq;
-  double Ec = continuumelement->e0 * (tmp + 1.0) * exp(-tmp);
+  double Ec = continuumelement->e0 * (tmp + 1.0) * rgsafemath_exp_scalar(-tmp);
   double EAS = continuumelement->V0 *
                (6.0 * ex1 - 0.5 * sigma2 / continuumelement->gamma2);
   return Ec + EAS - continuumelement->e0;
@@ -1316,12 +1316,12 @@ void EMT::CalculateDerivatives(const Vec a[3], double dEdaDota[6]) {
     dsigma2daDota[k] = d2;
   }
   double tmp = sigma1 / (12.0 * continuumelement->gamma1);
-  double radiusMinusSeq = -log(tmp) / (Beta * continuumelement->eta2);
+  double radiusMinusSeq = -rgsafemath::log_table(tmp) / (Beta * continuumelement->eta2);
   double x = continuumelement->lambda * radiusMinusSeq;
   double dEdsigma1 =
       (6.0 * continuumelement->V0 * continuumelement->kappa *
-           exp(-continuumelement->kappa * radiusMinusSeq) +
-       continuumelement->e0 * continuumelement->lambda * x * exp(-x)) /
+           rgsafemath_exp_scalar(-continuumelement->kappa * radiusMinusSeq) +
+       continuumelement->e0 * continuumelement->lambda * x * rgsafemath_exp_scalar(-x)) /
       (Beta * continuumelement->eta2 * sigma1);
   double dEdsigma2 = -0.5 * continuumelement->V0 / continuumelement->gamma2;
   for (k = 0; k < 6; k++)
