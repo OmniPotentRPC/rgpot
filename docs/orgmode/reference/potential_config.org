@@ -35,7 +35,7 @@ It applies =cp2k= on a build with CP2K and =d4= on a build with dftd4.
 It applies =qmcpack= on the =QMCPACK= backend, which every build except a
 Windows one has, and =gpr= on the =GPR= backend, which every build has.
 =none= is a no-op on every backend.
-Every other arm gets =ok=false= with a message that names the arm.
+Every other arm gets =ok=false= with a message identifying the arm.
 An arm from a newer schema is named by its discriminant.
 The =getCapabilities= reply of =potserv= names the arm its backend takes in
 =configKinds=.
@@ -54,8 +54,8 @@ The engine renders the system template for a request, runs sampling sections
 from the section template and returns the energy with its standard error.
 A request for the geometry of the request before it adds sections to the same
 pool, so the reply is cumulative.
-Forces are not returned, and the caller owns the mapping from a geometry to its
-orbital file.
+Forces are not returned, and the caller maintains the mapping from a geometry to
+its orbital file.
 The how-to is [[file:../howto/qmcpack.org][QMCPACK energies with an error bar]].
 
 | Field                     | Ordinal | Type         | Default   | Meaning                                                              |
@@ -170,8 +170,8 @@ fields it knows unchanged.
 
 =potserv= sets all four for the =QMCPACK= backend: =energyUncertainty= and
 =energySamples= from the engine's blocking estimate, =forcesValid = false= with
-an empty =forces= list, =energyStochastic = true=, and an operations list that
-holds =energy= without =forces=.
+an empty =forces= list, =energyStochastic = true=, and an operations list
+containing =energy= without =forces=.
 A client that requires the =forces= operation, as the force calls of the C and
 Rust clients do, refuses such a server before the first =calculate=; the Rust
 call for it is =RpcClient::calculate_energy=, and the ASE calculator drops
@@ -333,7 +333,7 @@ The rule applies to these entry points.
 - The classical engine reads =BuiltinParams.config= when =name= is
   =muller_brown=.
   An arm that does not belong to the named potential is refused with an error
-  that names it.
+  identifying it.
 - The =rgpot.MullerBrownPot= constructor.
   An error raises =ValueError=.
 - =rgpot::MullerBrownConfig=, whose members start at the published defaults.
@@ -361,9 +361,9 @@ and, on a build with dftd4, =d4= with the parameters of its =config= arm (=lj=,
 The =cpmd= arm builds a =CPMDPot= from its =CPMDParams=, which loads =libcpmdc=.
 Other =PotentialSpec= arms, an unknown builtin name, a builtin config arm that
 belongs to another backend, an enabled term without a =pot= and a weight that is
-not finite get =ok=false= with a message that names the term, and leave the
+not finite get =ok=false= with a message identifying the term, and leave the
 previous sum in place.
-=CppCore/rgpot/rpc/CompositeConfigure.hpp= holds the mapping, which
+=CppCore/rgpot/rpc/CompositeConfigure.hpp= defines the mapping, which
 =libcomposite_engine= also uses.
 =tests/rpc_integ.py= checks that a weight of -1 cancels a term, that a weight
 scales one, that a disabled term with an unknown name is not built, that an LJ
@@ -473,8 +473,8 @@ step, and without an =atoms= section has built-in BLYP defaults for H and O
 only.
 
 The =Potential= interface has no session open, close or reset method.
-Restart =potserv= to drop the session: the process owns the =CPMDPot=, and exit
-destroys it.
+Restart =potserv= to drop the session: the process manages the =CPMDPot=
+lifetime, and exit destroys it.
 =configure= with changed =CPMDParams= forces a new session when the loaded
 engine has the session result ABI.
 The same serialized params and engine path keep the live session.

@@ -33,7 +33,7 @@ That is the tensor =IPIPot= reads.
   =tcp:<port>=.
   =unix:<name>= connects to =unix_prefix= followed by the name.
   =tcp:<port>= uses the host 127.0.0.1.
-  =species= holds one atomic number per atom, in the server's atom order.
+  =species= stores one atomic number per atom, in the server's atom order.
 - Units :: =connect_timeout_s= and =timeout_s= are seconds.
   =timeout_s= bounds each message, and 0 waits forever.
   =cutoff= is in Angstrom.

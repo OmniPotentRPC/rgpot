@@ -50,7 +50,7 @@ cmake .. -DGMX_DOUBLE=ON -DGMX_MPI=OFF -DGMX_CP2K=ON \
 
 =engines/gromacs/build_gromacs.sh VERSION PREFIX BUILD= downloads a pinned
 GROMACS (2024.6, 2025.5 or 2026.4) and checks its sha256.
-It builds it this way into =PREFIX= and checks that
+The script compiles GROMACS into =PREFIX= and checks that
 =libgromacs_d= links =librgpot_gromacs=.
 After =meson install=, =CP2K_DIR= is =<prefix>/<libdir>/rgpot/gromacs=, where
 the installed =libcp2k.pc= lives.

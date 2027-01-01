@@ -67,7 +67,7 @@ A potential whose other parameters change at a fixed geometry calls
 A search usually needs the centre forces as well as the products.
 =rgpot_potential_hvp_centre= returns them from the same cache, so the force call
 that the search makes at the centre is the one the forward products reuse.
-The handle holds one centre, which matches a search that stays at one geometry
+The handle caches one centre, which matches a search that stays at one geometry
 for many products and then moves.
 
 ** Analytic and dual-number products
@@ -164,8 +164,8 @@ rotation or a Lanczos search of a few tens of products stays on the products for
 any but the smallest system.
 With analytic or dual-number hooks the three times are those of the potential;
 for a pair potential the product and the Hessian both cost a pass over the
-pairs, so =k*= is small and a search that needs more than a handful of products
-at one geometry, or the full spectrum, should take the Hessian.
+pairs, so =k*= is small and a search requiring more than a few products at one
+geometry, or the full spectrum, should take the Hessian.
 The rule counts each multiply by the stored Hessian as free.
 That multiply reads all =(3N)^2= entries, which for a pair potential with every
 pair in range costs a large fraction of a product, so a caller near =k*= should

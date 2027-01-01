@@ -1,5 +1,4 @@
 * About
 
-A quick debugging sessions led to one bugfix for upstream later, involving the
-~enum class~ and a hacky fix for syntax highlighting specifically for the
-~shibuya~ theme.
+A quick debugging session led to one upstream bugfix involving ~enum class~
+and a workaround for syntax coloring in the ~shibuya~ theme.

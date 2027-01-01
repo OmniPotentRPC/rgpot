@@ -1191,8 +1191,8 @@ fcc a = 4.40, 256 atoms: -3.315209 eV/atom
 The energy per atom at 4.05 Angstrom, the experimental lattice constant of
 aluminium, is still falling with the lattice constant, and the 4.40 Angstrom
 value is lower.
-This table with these formulas has its minimum near 4.4 Angstrom, so it is not a
-description of aluminium at 4.05.
+This table with these formulas has its minimum near 4.4 Angstrom rather than
+reproducing aluminium at 4.05.
 =EAMAl= above gives -3.356 eV per atom at 4.05 Angstrom.
 
 *** Literature
@@ -1249,8 +1249,8 @@ rho_i = sum_{j /= i} rho_ab(r_ij)
 
 with every function read from the file and interpolated by a seven-coefficient
 cubic.
-A =funcfl= file holds, for one element, =F(rho)=, an effective charge =Z(r)= and
-=rho(r)=, and the pair term is =r * phi(r) = 27.2 * 0.529 * Z(r)^2= in eV
+A =funcfl= file contains, for one element, =F(rho)=, an effective charge =Z(r)=
+and =rho(r)=, and the pair term is =r * phi(r) = 27.2 * 0.529 * Z(r)^2= in eV
 Angstrom.
 Above the last density point the energy continues linearly with the slope at the
 last point.

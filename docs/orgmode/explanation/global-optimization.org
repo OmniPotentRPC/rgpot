@@ -14,11 +14,11 @@ How an rgpot potential becomes an =anneal= objective is in
 ** Which minimizer for which job
 
 - Local L-BFGS / FIRE / conjugate gradient (ASE or eOn): refine a structure
-inside the basin you want -- an eOn saddle endpoint, a perturbed crystal, an MD
-snapshot.
-- ~AnnealRunner~: search for the minimum when the basin is unknown -- cluster
+inside the basin you want (an eOn saddle endpoint, a perturbed crystal, or an MD
+snapshot).
+- ~AnnealRunner~: search for the minimum when the basin is unknown (cluster
   ground
-states, conformer search, potential-parameter fitting.
+states, conformer search, or potential-parameter fitting).
 
 Chain them: an =anneal= search to locate the basin, then a local polish.
 

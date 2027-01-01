@@ -25,7 +25,7 @@ Each kernel is instead rewritten as a Fortran 2018 module, and the Meson build
 compiles it with ~-std=f2018~.
 The physics expressions carry over term by term; everything around them is
 replaced.
-Saved state is limited to the ~_capi~ module, which holds the neighbour table
+Saved state is limited to the ~_capi~ module, which stores the neighbour table
 and the parameter set.
 =rgpot::fortranpots= gives each C++ instance its own workspace, so instances can
 run on separate threads at once (=Reentrancy::PerInstance=).

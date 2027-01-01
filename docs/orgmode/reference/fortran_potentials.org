@@ -108,7 +108,7 @@ The finite-difference check is what catches a mis-attributed gather term, since
 such an error can leave the energy correct.
 
 The Catch2 tests compare energies, forces and stresses with sums that
-~scripts/validation/image_sums.py~ writes from the published forms, in short
+~scripts/validation/image_sums.py~ writes from the published forms, in compact
 cells and for a piece of crystal in a 20 Angstrom cube.
 Their tolerance is the rounding error of the sum.
 
@@ -124,13 +124,13 @@ Keeping the extra printed digits moves the same geometry by 1.76e-6 eV.
 
 CI builds the kernels with the conda-forge gfortran (13/14) and, on Windows,
 with LLVM Flang.
-The port was additionally built and tested under *gfortran 15.2.0*, which passes
-all of it and reports diagnostics the older compilers stay quiet about, notably
+The port was also built and tested under *gfortran 15.2.0*, which passes all of
+it and reports diagnostics that older compilers omit, including
 ~Unused parameter ... which has been explicitly imported~ and ~-Wcompare-reals~.
 Both classes are worth reading rather than silencing: the first is dead code,
 and the second is fair warning unless the comparison really is asking "are these
-the same number I was handed before" -- cache validity or a switch parameter --
-in which case say so in a comment at the site.
+the same number I was handed before" (cache validity or a switch parameter), in
+which case say so in a comment at the site.
 
 Flang on ~x86_64-pc-windows-msvc~ cannot lower a by-value ~BIND(C)~ derived
 type; it aborts rather than diagnosing.

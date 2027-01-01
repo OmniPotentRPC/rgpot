@@ -36,7 +36,7 @@ Then:
    committed header differs from a fresh regeneration, with the default features
    and with all of them.
 2. Append each new exported function to =scripts/abi_core_baseline.txt=.
-   The list only grows; it holds the functions of a build with the crate's
+   The list only grows; it records the functions of a build with the crate's
    default features.
 3. Run the crate tests with =pixi run rust-test=.
    =committed_header_matches_the_crate= fails when the version and ABI macros,
@@ -114,7 +114,7 @@ compiler message that the tag is unlisted.
 
 ** Updating the platform table
 
-=kCxxSoversionTable= holds one no-cache hash per platform tag, copied from CI.
+=kCxxSoversionTable= stores one no-cache hash per platform tag, copied from CI.
 Do not copy a hash from another platform or from a local build.
 
 The stamp printer

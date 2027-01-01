@@ -44,7 +44,7 @@ The package metadata then names the weights it was built from:
 | =checkpoint_path=        | =cli=, =env=    | absolute path of the checkpoint file                          |
 | =checkpoint_hf_repo=     | =hf=            | repository, =facebook/UMA= for =uma-s-1p1=                    |
 | =checkpoint_hf_filename= | =hf=            | file inside the repository, =checkpoints/uma-s-1p1.pt=        |
-| =checkpoint_hf_revision= | =hf=            | the 40-digit commit the file was served from, not a branch    |
+| =checkpoint_hf_revision= | =hf=            | the 40-digit commit hash from which the file was served       |
 | =checkpoint_sha256=      | every export    | SHA-256 of the checkpoint file that was loaded                |
 
 The revision is the commit in the hub cache path (=snapshots/<commit>/=), so a
@@ -165,7 +165,7 @@ version.
 Only open packages from a trusted source.
 The wrapper contains native code.
 Here =scratch= is a writable directory on the node, =model_path= names the
-original package and =inputs= holds one system in the order defined by that
+original package and =inputs= contains one system in the order defined by that
 package.
 
 #+attr_rgpot: fragment
@@ -182,8 +182,8 @@ Each process can reuse its loaded model at every image along a path.
 
 ** Choose where the package is unpacked
 
-=UmaPot= and =libuma_engine= unpack the =.pt2= into a cache directory on the
-first force call and load the compiled library from there.
+=UmaPot= and =libuma_engine= extract the =.pt2= archive into a cache directory
+on the first force call and load the compiled library from there.
 The first of these that is set names the cache root:
 
 1. =UmaConfig::cache_dir=, or =cacheDir= in the engine's =UmaParams=,
@@ -218,8 +218,8 @@ The layout is under the UMA unpack cache in
 
 - One system per call.
   =--batch-max= and =--molecular-box= keep the static graphs and =merge_mole=.
-- At least two atoms and one edge. fairchem answers a lone atom from
-  isolated-atom references, not from the network.
+- At least two atoms and one edge. fairchem evaluates a lone atom directly from
+  isolated-atom reference energies without invoking the network.
 - Charge, spin and task are graph inputs, but the package records and checks the
   exported values.
 - The tracer gives every input axis a symbol and merges axes of equal size.

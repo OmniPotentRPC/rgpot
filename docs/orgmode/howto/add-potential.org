@@ -8,7 +8,7 @@ This page shows how to put a C++ potential behind the C ABI of the Rust core
 (=rgpot-core=).
 The result is an =rgpot_potential_t= handle that =rgpot_potential_calculate=
 evaluates.
-The C++ wrappers used here are in =include/rgpot/PotentialHandle.hpp= and
+The C++ wrappers live in =include/rgpot/PotentialHandle.hpp= and
 =include/rgpot/types.hpp=.
 They include =rgpot.h= from =rgpot-core/include=.
 The example includes them through =rgpot/rgpot.hpp=.
@@ -25,8 +25,8 @@ A new potential adds its own entry to the =PotType= enum in
 =CppCore/rgpot/pot_types.hpp=.
 The class must override
 =void forceImpl(const ForceInput &in, ForceOut *out) const=.
-=in.pos= holds =3 * in.nAtoms= positions, row-major, and =in.box= holds the 3x3
-cell, row-major.
+=in.pos= contains =3 * in.nAtoms= positions, row-major, and =in.box= contains
+the 3x3 cell, row-major.
 =forceImpl= writes =out->energy= and the =3 * in.nAtoms= forces in =out->F=.
 =Potential<MyPot>= hands =out= over zeroed.
 

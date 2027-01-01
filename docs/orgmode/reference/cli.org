@@ -64,8 +64,8 @@ potserv <port> <PotentialType> [--jobs <N>]
   does so.
 - Errors :: fewer than two arguments print the usage with the names of this
   build and exit with 1.
-  A port that is not an integer prints a notice and falls back to 12345.
-  A port that another program holds exits with 1 and the reason.
+  A non-integer port prints a notice and falls back to 12345.
+  A port already bound by another program exits with 1 and the reason.
   An unknown type, a type this build lacks, or an =IPI= type without an address
   exits with 1.
   So does a =--jobs= without a positive number.
@@ -119,7 +119,7 @@ rgpot-lj < input
 rgpot-lj --kJ-per-eV
 #+end_src
 
-- Inputs :: standard input holds =u0 cutoff psi=, the atom count, nine cell
+- Inputs :: standard input provides =u0 cutoff psi=, the atom count, nine cell
   values and one =z x y z= line per atom.
   =--kJ-per-eV= prints a factor and exits without reading input.
 - Units :: as =LJPot=; the factor is the library's kJ/mol per eV.
@@ -169,8 +169,8 @@ rgpot-ipi-driver --pot "Name [key value ...]" (--species LIST | --species-from F
   See [[file:ipi_driver.org][the i-PI driver page]].
 - Errors :: a usage error prints the synopsis and exits with 2: a flag without a
   value, both or neither of =--pot= and =-m=, =-o= without =-m=, both or neither
-  of the species options, a negative =--cutoff=, a value that is not a number,
-  or an unknown argument.
+  of the species options, a negative =--cutoff=, a non-numeric value, or an
+  unknown argument.
 
 ** Project tool
 
@@ -192,8 +192,8 @@ potctl release sync VERSION
 - Outputs :: writes the version into =[workspace.package]= of the root
   =Cargo.toml=, the one hand-written copy.
   =cog= then rewrites the other copies from it.
-- Errors :: a string that is not a semantic version is refused, as is a
-  =Cargo.toml= with no version under =[workspace.package]=.
+- Errors :: an invalid semantic version string is refused, as is a =Cargo.toml=
+  with no version under =[workspace.package]=.
 
 *** =potctl release assert=
 
@@ -273,8 +273,7 @@ potctl ci meson-test --rpc true|false --cache true|false [--build-dir DIR] [--no
   =POTCTL_WITH_MPI=enabled= (turns MPI on) are read.
 - Units :: none.
 - Outputs :: =meson setup=, =meson compile= and =meson test --print-errorlogs=.
-- Errors :: a switch that is not a boolean, and the failure of the first step
-  that fails.
+- Errors :: a non-boolean switch, and the failure of the first step that fails.
 
 *** =potctl ci cmake-test=
 
@@ -317,8 +316,8 @@ potctl ci build-test --sys meson|cmake --rpc true|false --cache true|false [--bu
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: =towncrier build --draft= when =docs/newsfragments= holds a =.md=
-  file; otherwise a note that the draft is skipped.
+- Outputs :: =towncrier build --draft= when =docs/newsfragments= contains a
+  =.md= file; otherwise a note that the draft is skipped.
 - Errors :: no usable =towncrier=, or its failure.
 
 *** =potctl ci cog-bump-dry-run=

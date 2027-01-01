@@ -9,9 +9,10 @@ every path returns the same bits.
 
 ** Dispatch through Highway
 
-=CppCore/rgpot/simd/= holds Lennard-Jones, Morse and analytical EAM pair kernels
-and an orthorhombic minimum-image fold that pick an instruction set at run time
-when the build links Google Highway (=-Dwith_highway=, =libhwy= 1.2 or newer).
+=CppCore/rgpot/simd/= contains Lennard-Jones, Morse and analytical EAM pair
+kernels and an orthorhombic minimum-image fold that pick an instruction set at
+run time when the build links Google Highway (=-Dwith_highway=, =libhwy= 1.2 or
+newer).
 The entry points are =rgpot::simd::lj_force=, =morse_force=,
 =eam_force= and =fold_orthorhombic=; =lj_force_span= always runs the scalar
 kernel.

@@ -76,5 +76,5 @@ Full documentation is available at
 
 ** License
 
-MIT -- see [[https://github.com/OmniPotentRPC/rgpot/blob/main/LICENSE][LICENSE]]
+MIT; see [[https://github.com/OmniPotentRPC/rgpot/blob/main/LICENSE][LICENSE]]
 for details.

@@ -43,7 +43,7 @@ exact Hessian-vector product.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the constructor parameters.
   The LEPS surfaces that take no parameters return 0: each has its own potential
-  type, which the result-cache key also holds.
+  type, which the result-cache key also includes.
   Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
 
@@ -179,8 +179,8 @@ explicit ModifiedMullerBrownPot(double amplitude = 9.0, double waveNumber = 5.0)
 *** =rgpot::LepsCollinearParams=
 
 - Inputs :: =ab=, =bc= and =ac=, one bond each.
-  A bond holds =d= (well depth), =alpha= (range), =re= (equilibrium distance)
-  and =s= (Sato parameter).
+  A bond specifies =d= (well depth), =alpha= (range), =re= (equilibrium
+  distance) and =s= (Sato parameter).
 - Units :: eV, per Angstrom, Angstrom and a dimensionless Sato parameter.
   These are the units of the historical constants, not Hartree or Bohr.
 - Outputs :: =preset= returns the =Historical= set: every bond has =alpha= 1.942
@@ -324,7 +324,7 @@ DerivativeReport gradientJet(std::size_t systems, std::size_t nAtoms,
   =[order][system][18]=, the exact derivatives with respect to the line
   parameter of the gradient at =positions + t * directions= (block 0 is the
   Hessian-vector product), from one =potlibc_gradient_jet= call for the whole
-  batch; the returned =DerivativeReport= holds the summed operation count of
+  batch; the returned =DerivativeReport= records the summed operation count of
   =potlibc= and its largest magnitude in eV/Angstrom.
 - Errors :: throws
   =std::invalid_argument= for the wrong atom count or an order outside 1 to 3, and =std::runtime_error=
@@ -386,8 +386,8 @@ TBLite reports it for GFN1 only, from the strain derivative of its energy.
 XTB does not: a request throws, because its molecule is not periodic and the
 library returns no virial.
 CPMD and i-PI report it only when their backend returned a complete virial.
-MBD, other external, plugin, water and analytic-coordinate potentials currently
-leave =has_stress= at 0.
+MBD, other external, plugin, water and analytic-coordinate potentials leave
+=has_stress= at 0.
 Coulomb and dispersion terms with a geometry-dependent charge or ratio response
 also leave it at 0 until that response supplies its chain-rule strain
 derivative.
@@ -899,7 +899,7 @@ thirds.
   energy term is a function of one pair distance, and =densities= is the number
   of values per atom that =densityStage= sums and =forceStage= reads.
   =full= asks for the full neighbour list, and =reach= is how many cutoffs of
-  copies the host holds.
+  copies the host keeps.
   =ghostReach()= is =reach= times =cutoff=, or 0 when there is no finite range.
   =forceRange()= is =cutoff= for a pairwise potential and twice =cutoff=
   otherwise; the atoms within it of an atom set the force on that atom.
@@ -947,10 +947,10 @@ void densityStage(const HalfList &list, double *densities) const;
 
 - Applies to :: rgpot::EAMTablePot, rgpot::QSCPot, rgpot::SuttonChenPot
 - Inputs :: =list=, a =rgpot::HalfList= from =CppCore/rgpot/Staged.hpp=.
-  It holds the positions and atomic numbers of the host's =nOwned= atoms
+  It contains the positions and atomic numbers of the host's =nOwned= atoms
   followed by their copies, =nAtoms= in all, and a half neighbour list over the
   owned atoms in the layout of a LAMMPS =NeighList=.
-  =densities= holds =locality().densities= values per atom for all =nAtoms=
+  =densities= stores =locality().densities= values per atom for all =nAtoms=
   atoms, zeroed by the caller.
 - Units :: positions in the length unit of the potential.
   The densities are those of the table for =rgpot::EAMTablePot=, sums of
@@ -984,7 +984,7 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
   rgpot::QSCPot, rgpot::SuttonChenPot, rgpot::ZBLPot
 - Inputs :: =list= as for =.densityStage=, and =densities= after the host
   completed them; the pair potentials do not read =densities=.
-  =forces= holds 3 * nAtoms doubles, and =tally= is a =rgpot::StageTally= or
+  =forces= provides 3 * nAtoms doubles, and =tally= is a =rgpot::StageTally= or
   null.
 - Units :: the units of =forceImpl=.
 - Outputs :: adds the force of each listed pair to its row atom, and the
@@ -1121,7 +1121,7 @@ void energyAndGradient(const double *positions, const int *atomic_numbers,
 - Outputs :: =*energy= and =gradient= (3 * n_atoms doubles), the derivative
   dE/dx.
   The force is the negative of the gradient.
-  The instance holds the pairs and reuses them while each atom has moved by at
+  The instance caches the pairs and reuses them while each atom has moved by at
   most half the skin.
   Any change of the cell rebuilds them, unlike the variable-cell rule of
   =nlist::Builder=.
@@ -1223,7 +1223,8 @@ explicit LJPot(const LJConfig &c);
 Parameter source: Lennard-Jones, Proc.
 R. Soc.
 A 106, 463 (1924), doi:10.1098/rspa.1924.0082.
-The defaults =u0= 1 and =psi= 1 are reduced units, not a fitted material.
+The defaults =u0= 1 and =psi= 1 are dimensionless reduced units rather than
+fitted material parameters.
 Reference value: the unshifted pair at =r = 2^(1/6) psi= is =-u0=.
 With the default cutoff of 15 the shifted dimer is -0.999999648834 eV.
 =rgpot_cluster_lj= checks the unshifted minimum to 1e-12.
@@ -1850,7 +1851,7 @@ void setPairTermLimit(std::size_t pairs) noexcept;
   (=total_up <= pairs=) for the three-phase stored OpenMP path, and the maximum
   pairs, summed over the threads of a call, whose density-pass terms the
   two-pass force pass reads back.
-- Units :: none (a pair count, not a byte count).
+- Units :: none (measured as a pair count).
 - Outputs :: none.
   On the three-phase stored path, the candidate upper-pair count must satisfy
   =total_up <= pairs= and =pairScratchFits(total_up, atoms, scratch_avail)=, or that path is skipped before building the half-pair index when =est_half_pairs > pairs=
@@ -2075,8 +2076,8 @@ StillingerWeberSi();
   A call writes the stress when =ForceInput::compute_stress= is true.
   =locality=, =densityStage= and =forceStage= evaluate one host's owned atoms on
   a full neighbour list; see those entries.
-  This is not the kernel behind =PotType::SWSi=; see =rgpot::fortranpots::SWPot=
-  and [[file:sw_si.org][Stillinger-Weber silicon (1985)]].
+  For the Fortran =PotType::SWSi= kernel, see =rgpot::fortranpots::SWPot= and
+  [[file:sw_si.org][Stillinger-Weber silicon (1985)]].
 - Errors :: the force call throws =std::invalid_argument= for a null =ForceOut=,
   for a null position, cell or force buffer when =nAtoms= > 0, for an atomic
   number other than 14, and for a non-finite position.
@@ -2590,7 +2591,7 @@ ExprPot(std::string expression, std::vector<Term> terms);
 
 - Inputs :: =expression=, a Lepton expression over the term names; =terms=,
   pairs of a name and a =std::unique_ptr<PotentialBase>= child.
-- Units :: each name stands for its child's energy in eV.
+- Units :: each name represents its child's energy in eV.
   The energy is the value of the expression, and the forces are the sum of each
   child's forces times the derivative of the expression with respect to that
   child's energy.
@@ -2602,10 +2603,9 @@ ExprPot(std::string expression, std::vector<Term> terms);
   child is.
   The force call stores =has_stress= 0 and a zero tensor.
 - Errors :: the constructor throws =std::invalid_argument= for an empty
-  expression, zero terms, a name that is not a Lepton identifier, a duplicate
-  name, a null child, a parse, compile or differentiation failure, a term name
-  the expression does not use, and an identifier in the expression that is not a
-  term name.
+  expression, zero terms, an invalid Lepton identifier name, a duplicate name, a
+  null child, a parse, compile or differentiation failure, a term name the
+  expression does not use, and an unknown identifier in the expression.
 
 This class is built with =-Dwith_expr=true=.
 
@@ -2665,8 +2665,8 @@ This class is built with =-Dwith_expr=true=.
 How to compose terms is in
 [[file:../howto/exprpot.org][Compose potentials with ExprPot]].
 
-A term name must be a Lepton identifier: an ASCII letter or underscore first,
-then ASCII letters, digits, or underscores.
+A term name must be a Lepton identifier: an ASCII letter or
+=_= first, then ASCII letters, digits, or =_=.
 =lj=, =morse=, and =d3= are valid.
 =1lj=, =lj-x=, and =lj.x= are not.
 

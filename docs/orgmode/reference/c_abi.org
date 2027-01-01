@@ -434,7 +434,7 @@ undefined behaviour.
 
 - Inputs :: none; an opaque type.
 - Units :: none.
-- Outputs :: none; it holds the fused cache of one handle (see
+- Outputs :: none; it stores the fused cache of one handle (see
   [[#fused-cache][Fused cache]]), the evaluation counters, the peer refusal and
   the Hessian-vector state.
   The handle owns it.
@@ -528,14 +528,13 @@ struct rgpot_potential_t *rgpot_potential_new_eam_table(const char *path,
   Free the handle with =rgpot_potential_free=.
 - Errors :: returns NULL and stores =EAM table: path is NULL=, =path is empty=,
   =format code N is not one of ...=, =cannot open <path>: <reason>=, a message
-  that names the unreadable or negative table field for a file that is not a
-  table of that format, or
-  =cannot tell the table format of <path> from its suffix= for
+  identifying the unreadable or negative table field on malformed table files,
+  or =cannot tell the table format of <path> from its suffix= for
   =RGPOT_EAM_TABLE_AUTO= and an unknown suffix.
   A later =rgpot_potential_calculate= returns =RGPOT_INVALID_PARAMETER= for a
-  periodic cell with no volume, for a coordinate count that does not match the
-  atoms, a non-finite coordinate, or an atomic number that is in no element
-  line, and =RGPOT_INTERNAL_ERROR= when the energy or a force is not finite.
+  zero-volume periodic cell, a mismatched coordinate count, a non-finite
+  coordinate, or an unknown atomic number, and =RGPOT_INTERNAL_ERROR= for a
+  non-finite energy or force.
 
 #+attr_rgpot: compile
 #+begin_src c
@@ -670,7 +669,7 @@ enum rgpot_status_t rgpot_potential_set_neutral(const struct rgpot_potential_t *
   charge or spin setting, zero to take that back.
 - Units :: none.
 - Outputs :: the declaration is stored; a new handle has none.
-  =rgpot_rpc_server_start= answers a request that names charge 0 or multiplicity
+  =rgpot_rpc_server_start= answers a request specifying charge 0 or multiplicity
   1 only for a declared handle.
 - Errors :: =RGPOT_INVALID_PARAMETER= for a NULL =pot=.
 
@@ -692,7 +691,7 @@ enum rgpot_status_t rgpot_potential_calculate_stress(
   =rgpot_potential_calculate= never computes stress.
 - Errors :: =RGPOT_INVALID_PARAMETER= for a NULL argument, a =struct_size= that
   is too small (the block is not touched), or a potential with no stress
-  callback, with a message that names the missing capability.
+  callback, with a message identifying the missing capability.
   A refusal after the size check leaves =has_stress= 0 and =stress= zeroed.
   Otherwise the callback's status, unchanged.
   =RGPOT_INTERNAL_ERROR= for a caught panic.
@@ -737,7 +736,7 @@ enum rgpot_status_t rgpot_potential_eval_counts(const struct rgpot_potential_t *
 
 - Inputs :: =pot= a live handle; =out= writable.
 - Units :: none.
-- Outputs :: =*out= holds the current =computed= and =served= counters.
+- Outputs :: =*out= receives the current =computed= and =served= counters.
 - Errors :: =RGPOT_INVALID_PARAMETER= with
   =rgpot_potential_eval_counts: NULL argument= when either pointer is NULL.
 
@@ -777,9 +776,9 @@ enum rgpot_status_t rgpot_potential_set_peer_capabilities(const struct rgpot_pot
   Either way the cached eindir result and the Hessian-vector centre are dropped.
 - Errors :: =RGPOT_INVALID_PARAMETER= with
   =rgpot_potential_set_peer_capabilities: invalid argument= for a NULL =pot= or
-  =caps=, a =size= of 0, or a =size= that is not a multiple of 8.
-  =RGPOT_INVALID_PARAMETER= with =peer refused: <reason>= for a message that
-  cannot be read or does not match this build.
+  =caps=, a zero =size=, or an unaligned =size= (must be a multiple of 8).
+  =RGPOT_INVALID_PARAMETER= with =peer refused: <reason>= for an unreadable or
+  incompatible message.
 
 The function is compiled only with the =schema= feature of the crate, which the
 =rpc= feature turns on.
@@ -794,7 +793,7 @@ defines it, with =RGPOT_HAS_RPC=, when =with_rpc= is on.
 The energy and gradient of the eindir objective, and the centre of the
 Hessian-vector products, are one fused evaluation: a callback call returns the
 energy and the forces together.
-One cache per handle sits in front of the callback and holds one entry.
+One cache per handle sits in front of the callback and stores one entry.
 Its key is the position bits of the request
 (=f64::to_bits=, so =-0.0= and =0.0= differ and no tolerance is applied) and a fingerprint of everything else that changes the answer: the atomic numbers, the cell, the settings installed by =rgpot_potential_set_fused_settings=, and an epoch that =rgpot_potential_hvp_invalidate=
 and a peer refusal advance.
@@ -847,7 +846,7 @@ void rgpot_fused_settings_default(struct rgpot_fused_settings_t *out);
 
 - Inputs :: =out= NULL or writable.
 - Units :: none.
-- Outputs :: =*out= holds the defaults, with =struct_size= set to the size of
+- Outputs :: =*out= receives the defaults, with =struct_size= set to the size of
   this library's struct.
 - Errors :: none; NULL is ignored.
 
@@ -888,7 +887,7 @@ bits of the positions, the atomic numbers, the cell and the installed settings,
 and =-0.0= and =0.0= are different centres.
 A NULL =atomic_numbers= or =box_matrix= tensor is allowed and is part of the key
 as absent.
-The cache holds one entry per handle, shared with the eindir energy and
+The cache stores one entry per handle, shared with the eindir energy and
 gradient.
 A failed centre is stored like a result, and is not evaluated again at the same
 bits.
@@ -941,7 +940,7 @@ typedef enum rgpot_status_t (*HessianVectorCallback)(void *user_data,
 - Errors :: =rgpot_potential_hvp= returns the callback's error status unchanged,
   and =RGPOT_INVALID_PARAMETER= with
   =Hessian-vector callback: non-finite value at element <i>= when the output
-  holds a NaN or an infinity.
+  contains a NaN or an infinity.
 
 *** =rgpot_potential_set_hvp_callback=
 
@@ -981,8 +980,8 @@ enum rgpot_status_t rgpot_potential_hvp(const struct rgpot_potential_t *pot,
   doubles, not overlapping =direction=.
 - Units :: =step= in the length unit of the positions; =hv_out= in energy per
   length squared times the unit of =direction=.
-- Outputs :: =hv_out= holds =H direction=, =3 * n_atoms= doubles laid out like
-  the positions.
+- Outputs :: =hv_out= receives =H direction=, =3 * n_atoms= doubles laid out
+  like the positions.
   A zero =direction= writes zeros and makes no call.
   The finite differences write =hv_out= only on success; a failing analytic or
   dual-number callback may leave it partly written.
@@ -992,9 +991,9 @@ enum rgpot_status_t rgpot_potential_hvp(const struct rgpot_potential_t *pot,
   NULL =pot=, =input=, =direction= or
   =hv_out=; a =scheme= outside 0 to 5; a NULL =positions= tensor, one without a shape, or one whose =3 * n_atoms=
   doubles exceed =PTRDIFF_MAX= bytes; overlapping =direction= and =hv_out=; a
-  refused peer; a =positions= tensor that is not a CPU float64 C-contiguous
-  tensor of =3 * n_atoms= finite elements; a non-null =atomic_numbers= that is
-  not int32 with =n_atoms= elements, or a non-null =box_matrix= that is not
+  refused peer; a =positions= tensor other than a CPU float64 C-contiguous
+  tensor of =3 * n_atoms= finite elements; a non-null =atomic_numbers= other
+  than int32 with =n_atoms= elements, or a non-null =box_matrix= other than
   float64 with 9 elements; a non-finite =direction= element; a negative or
   non-finite =step=; =RGPOT_HVP_ANALYTIC= with no callback registered,
   =RGPOT_HVP_AD= with no dual-number callback registered, or =RGPOT_HVP_EXACT=
@@ -1105,7 +1104,7 @@ enum rgpot_status_t rgpot_potential_hvp_counts(const struct rgpot_potential_t *p
 
 - Inputs :: =pot= a live handle; =out= writable.
 - Units :: none.
-- Outputs :: =*out= holds the four counters of the handle.
+- Outputs :: =*out= receives the four counters of the handle.
 - Errors :: =RGPOT_INVALID_PARAMETER= with
   =rgpot_potential_hvp_counts: NULL argument= when either pointer is NULL.
 
@@ -1187,7 +1186,7 @@ typedef enum rgpot_status_t (*HessianCallback)(void *user_data,
   unchanged, and =RGPOT_INVALID_PARAMETER= with
   =Hessian callback: non-finite value at element <i>=, or
   =dual-number Hessian callback: non-finite value at element <i>=, when the
-  output holds a NaN or an infinity.
+  output contains a NaN or an infinity.
 
 *** =rgpot_potential_set_hessian_callback=
 
@@ -1245,8 +1244,8 @@ enum rgpot_status_t rgpot_potential_hessian(const struct rgpot_potential_t *pot,
   =hessian_out= with room for =(3 * n_atoms)^2= doubles; =scheme_used= writable.
 - Units :: =step= in the length unit of the positions; =hessian_out= in energy
   per length squared.
-- Outputs :: =hessian_out= holds the Hessian, row-major, and =*scheme_used= the
-  scheme that computed it: =RGPOT_HESSIAN_EXACT= reports
+- Outputs :: =hessian_out= receives the Hessian, row-major, and =*scheme_used=
+  the scheme that computed it: =RGPOT_HESSIAN_EXACT= reports
   =RGPOT_HESSIAN_ANALYTIC= or =RGPOT_HESSIAN_AD=, and any other scheme reports
   itself.
   The central force calls bypass the cached centre and are counted in
@@ -1297,7 +1296,7 @@ enum rgpot_status_t rgpot_potential_derivative_caps(const struct rgpot_potential
 
 - Inputs :: =pot= a live handle; =out= writable.
 - Units :: none.
-- Outputs :: =*out= holds the capabilities of the handle; the analytic and
+- Outputs :: =*out= receives the capabilities of the handle; the analytic and
   dual-number flags follow the callbacks registered at the time of the call, and
   the finite-difference flags are set for every handle.
 - Errors :: =RGPOT_INVALID_PARAMETER= with
@@ -1325,7 +1324,7 @@ enum rgpot_status_t rgpot_potential_derivative_counts(const struct rgpot_potenti
 
 - Inputs :: =pot= a live handle; =out= writable.
 - Units :: none.
-- Outputs :: =*out= holds the counts of the handle;
+- Outputs :: =*out= receives the counts of the handle;
   =rgpot_potential_reset_hvp_counts= zeros them.
 - Errors :: =RGPOT_INVALID_PARAMETER= with
   =rgpot_potential_derivative_counts: NULL argument= when either pointer is
@@ -1736,7 +1735,7 @@ enabled.
 
 - Inputs :: none; an opaque type.
 - Units :: none.
-- Outputs :: none; it holds the =host:port= address and the connections that no
+- Outputs :: none; it stores the =host:port= address and the connections that no
   call uses at the moment.
 - Errors :: none.
 
@@ -1861,7 +1860,7 @@ enum rgpot_status_t rgpot_rpc_calculate_batch(
   =rgpot_rpc_calculate=, which may differ in size; =outputs=, writable storage
   for =n= results.
 - Units :: those of the remote potential.
-- Outputs :: =outputs[i]= holds what =rgpot_rpc_calculate= returns for
+- Outputs :: =outputs[i]= receives what =rgpot_rpc_calculate= returns for
   =inputs[i]=.
   The client sends requests without waiting for the replies before them, so many
   cheap geometries pay for one round trip.
@@ -1888,8 +1887,8 @@ enum rgpot_status_t rgpot_rpc_calculate_hvp_batch(
   three doubles for each atom.
   Several directions at one geometry take the same input several times.
 - Units :: energy Hessian times direction in the remote potential's units.
-- Outputs :: =products= receives as many doubles as =directions= holds, in the
-  same order.
+- Outputs :: =products= receives as many doubles as =directions= contains, in
+  the same order.
 - Errors :: those of =rgpot_rpc_calculate_hvp=.
   The message names the first geometry that failed, counted from 0.
   =products= is not written then.
@@ -1958,7 +1957,7 @@ enum rgpot_status_t rgpot_rpc_server_start(const struct rgpot_potential_t *pot,
 - Inputs :: =pot= a handle that, with its =user_data=, stays alive while the
   server runs; =host= a NUL-terminated UTF-8 address; =port=.
 - Units :: the callback computes in Angstrom and eV.
-  A request that names other units in =lengthUnit= or =energyUnit= is converted
+  A request specifying other units in =lengthUnit= or =energyUnit= is converted
   before the callback runs, and its answer is converted back.
 - Outputs :: none; the call listens on =host:port= and blocks the calling
   thread.

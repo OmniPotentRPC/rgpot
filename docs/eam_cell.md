@@ -11,7 +11,7 @@ linked-cell search with a Verlet skin. The skin is one fifth of the widest
 cutoff (`kEamSkinOverCutoff`). A streaming walk uses no skin. A later call
 on the same object reuses a stored list while every atom has moved by at
 most half of the skin and the cell, the atom count and the neighbour mode
-are unchanged. The species are not part of that test: the list holds
+are unchanged. The species are not part of that test: the list stores
 candidates out to the widest cutoff plus the skin for every atom. The
 minimum image is one half-box correction after the coordinates have been
 wrapped into the cell.
@@ -55,11 +55,10 @@ pair potential to higher-index partners and the atom's own embedding
 term, is summed on its own, and the rows are added in index order. With
 a stored list, a team splits the atoms into contiguous slices, one per
 requested thread. Each slice writes only the forces of its own atoms.
-The first pass computes the density, the row energy and the scale of
-each pair. A second pass, which starts once every slice has finished the
-first, sums the force on each atom from the stored scales, in the order
+Pass 1 computes the density, the row energy and the scale of
+each pair. Once every slice finishes pass 1, pass 2 sums the force on each atom from the stored scales, in the order
 of the one-thread loop. A streaming team walks each atom's whole row on
-the slice that owns the atom, once for the density and once for the
+the slice assigned to the atom, once for the density and once for the
 forces, and one thread walks each pair once in the order of those rows.
 The threads the runtime starts take every slice, also when there are
 fewer of them, as under `OMP_THREAD_LIMIT` or inside another OpenMP

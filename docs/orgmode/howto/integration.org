@@ -23,7 +23,7 @@ The C++ library of ~rgpot~ keeps both names inside =namespace rgpot=:
 - =Potential= :: =rgpot::Potential<Derived>= and =rgpot::PotentialBase= live in
   =namespace rgpot=.
 
-The Cap'n Proto schema is the part that still collides.
+The Cap'n Proto schema still collides.
 =CppCore/rgpot/rpc/Potentials.capnp= has no =$Cxx.namespace= annotation.
 The generated =Potentials.capnp.h= therefore declares =Potential= (from
 =interface Potential=), =ForceInput=, =PotentialResult=, =PotentialConfig= and
@@ -84,7 +84,7 @@ using AtomMatrix = Eigen::Matrix<double, Eigen::Dynamic, 3>;
 #+end_src
 
 This is the cleanest solution but requires touching every file in the consumer
-codebase -- impractical for large legacy projects.
+codebase, which is impractical for large legacy projects.
 
 *** Strategy 2: Separate translation units (for legacy codes)
 
@@ -175,7 +175,7 @@ This is row-major and matches the convention used by both the Rust core
 with its own =class Potential= and =AtomMatrix= (Eigen-based) at global scope.
 Its serve mode exposes eOn potentials through rgpot's Cap'n Proto =Potential=
 interface using the two-TU + flat-array pattern.
-The code below is from the eOn tree, not from this repository.
+The following listing comes from the eOn tree rather than this repository.
 
 *** Architecture
 

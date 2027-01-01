@@ -18,10 +18,9 @@ The Cap'n Proto schema describes the same tree as =ExprParams=: an expression
 and a list of =ExprTerm= children, each a name and a =PotSpec=, so a child can
 itself be an expression.
 =PotentialConfig= carries it as the =expr= arm, but =potserv= does not apply it.
-=configure= with that arm returns =ok = false= and a message that names the
+=configure= with that arm returns =ok = false= and a message identifying the
 =expr= arm.
-In process, the C++ constructor and the Python class below are the way to build
-one.
+In process, construct one with the C++ constructor or the Python class.
 
 ** Named terms
 
@@ -103,8 +102,7 @@ variance by the square of the weight, as for independent errors.
 When any child variance is not finite, the variance is 0.
 There is no finite-difference force path.
 =dEnergyDTerm(name)= (Python =d_energy_d_term=) returns =df/dE_name= at the last
-child energies, and throws =std::invalid_argument= for a name that is not a
-term.
+child energies, and throws =std::invalid_argument= for an unknown term name.
 
 ** What is a term
 
@@ -163,7 +161,8 @@ B was pyeonclient 0.3.2 with =built_with_rgpot()= true, in-process (=B_rpc=no=),
 not potserv.
 C (=ExprPot("lj")=) was not measured: the helper was compiled without
 =-Dwith_expr=true=.
-This is not a claim that =XcKernel= beats pyeonclient.
+These numbers compare =LJPot= against pyeonclient =Matter.forces= alone; they
+say nothing about =XcKernel=.
 
 #+begin_export rst
 See :doc:`../reference/mpi` for the ``with_mpi`` values ``auto``, ``enabled``, and ``disabled``.

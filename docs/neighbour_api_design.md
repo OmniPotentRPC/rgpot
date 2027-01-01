@@ -1,14 +1,14 @@
 <!-- rgpot-foreign: python/vesin/vesin/_neighbors.py -->
 # Neighbour query, four passes
 
-The public surface is `rgpot::nlist::Query`, `Builder` and `Walk`, the C
+The public API is `rgpot::nlist::Query`, `Builder` and `Walk`, the C
 ABI in `CppCore/rgpot/nlist/rgpot_nlist.h`, and `NeighborRequest` /
 `NeighborList` in `Potentials.capnp`, which rgpot added through a local
 schema diff before rgconf's schema adopted them at the same ordinals. The classical
-kernels keep `rgpot::nlist::Neighbours`. This log is the design of the
-public surface. Each pass below was written against the API as it stood,
+kernels keep `rgpot::nlist::Neighbours`. This log documents the design of the
+public API. Each pass below was written against the API as it stood,
 then the API moved. A code block inside a pass shows the API at that
-pass; the current calls are in "What the final surface is".
+pass; the current calls are in "What the final API is".
 
 ## Survey
 
@@ -25,14 +25,14 @@ The repository root
 crate. A Rust caller uses the C ABI, which is the same route this
 library offers.
 
-What it gets right:
+Strengths:
 
 - One options struct and one list struct. Pairs, shifts, distances and
   vectors are parallel arrays. The vector is documented as
   `r_j - r_i + S @ H`, and the box is one lattice vector per row.
   rgpot keeps that relation for the positions as passed: the search folds
   periodic components first and reports `S` for the unfolded positions.
-- `full` is a bool, not a pile of flags. Upstream Python refuses
+- `full` is a single bool. Upstream Python refuses
   `padded_to` unless `full_list` is true (`_neighbors.py`, the
   constructor). That combination cannot succeed by accident.
 - Skin is explicit. A positive skin rebuilds when an atom moves more
@@ -41,17 +41,16 @@ What it gets right:
 - `vesin_neighbors` returns an `int32_t` and a `const char*` message
   the caller does not free. Failure is not a zero length list.
 - `pre_allocated_outputs` is the caller-owned path. Otherwise vesin
-  allocates and `vesin_free` releases. Ownership is one bool, not a
-  hidden cache.
+  allocates and `vesin_free` releases. Ownership is controlled by one explicit bool.
 - `n_threads == 0` means the OpenMP default, and the comment says so.
 
-What it gets wrong:
+Gaps:
 
 - `VesinOptions` is a C struct with no `sizeof` field. Adding a field
   changes the ABI with no way for an old caller to say how large a
   struct it passed.
 - A zeroed `VesinOptions` has `cutoff == 0`, `full == false`, and every
-  `return_*` flag false. The obvious C call returns a half list with no
+  `return_*` flag false. A zero-initialized C call returns a half list with no
   geometry. Python makes `cutoff` and `full_list` keyword-only, so the
   safe path is not the C path.
 - `error_message` points at storage the header does not describe as
@@ -68,7 +67,7 @@ What it gets wrong:
 [jax_md/partition.py](https://github.com/jax-md/jax-md/blob/main/jax_md/partition.py),
 `neighbor_list` at the function of that name and `NeighborListFormat`.
 
-What it gets right:
+Strengths:
 
 - `Dense`, `Sparse` and `OrderedSparse` are an enum.
   `is_format_valid` rejects anything else instead of silently picking
@@ -84,14 +83,14 @@ What it gets right:
   vectors as columns, the transpose of ASE's cell. The convention is
   written next to the argument.
 
-What it gets wrong:
+Gaps:
 
 - The default format is `Dense`, whose width is the busiest atom. A
   sparse consumer who forgets `format` pays that padding and then
   indexes a square matrix as if it were pairs.
 - `mask_self` defaults to true, so the self pair is dropped, but a
-  custom mask can put it back. The self pair is a policy argument, not
-  a consequence of the format.
+  custom mask can put it back. Self-pair inclusion depends on a policy
+  argument rather than the format.
 - `NeighborListFns.__call__` still accepts the old "allocate or update"
   signature and logs a deprecation. Two ways to do the same thing
   remain.
@@ -107,7 +106,7 @@ What it gets wrong:
 and
 [src/KOKKOS/neigh_list_kokkos.h](https://github.com/lammps/lammps/blob/develop/src/KOKKOS/neigh_list_kokkos.h).
 
-What it gets right:
+Strengths:
 
 - The request is separate from the list. Half is the default (`half`
   starts set, `full` does not). `enable_full` is a method, so a caller
@@ -119,7 +118,7 @@ What it gets right:
   inheriting the maximum pair cutoff. Analysis and pair styles do not
   share a silent default.
 
-What it gets wrong:
+Gaps:
 
 - The request is a long list of `int` flags (`half`, `full`, `ghost`,
   `newton`, `occasional`, `bond`, package bits). Nothing in the type
@@ -131,7 +130,7 @@ What it gets wrong:
 - There is no per-call error code. A bad request fails inside the
   neighbour build, often as a LAMMPS error string far from the flag
   that caused it.
-- The list is per atom, not a pair table. A consumer that wants
+- The list is stored per atom instead of as a pair table. A consumer that wants
   `(i, j, shift, vector)` has to reconstruct it. That is the right
   layout for a LAMMPS pair style and the wrong one for metatomic.
 
@@ -139,7 +138,7 @@ What it gets wrong:
 
 [src/spatial/detail/ArborX_NeighborList.hpp](https://github.com/kokkos/ArborX/blob/master/src/spatial/detail/ArborX_NeighborList.hpp).
 
-What it gets right:
+Strengths:
 
 - Half and full are two functions, `findHalfNeighborList` and
   `findFullNeighborList`. There is no flag that can be both.
@@ -150,7 +149,7 @@ What it gets right:
 - The execution space is an argument. Which thread (or which GPU) runs
   the query is not a global.
 
-What it gets wrong:
+Gaps:
 
 - The experimental header has no shifts and no periodic box. The
   predicate is a sphere of radius `radius` in the coordinates it is
@@ -171,14 +170,14 @@ ASE
 [ase/neighborlist.py](https://gitlab.com/ase/ase/-/blob/master/ase/neighborlist.py),
 `neighbor_list` and `NewPrimitiveNeighborList`.
 
-What they get right:
+Strengths:
 
 - The quantity string (`"ijSdD"`) asks for indices, shifts, distances
   and vectors, and unknown letters raise `ValueError`
   (`make_result` in matscipy). The caller does not allocate arrays they
   will not read.
 - Both document `D = positions[j] - positions[i] + S.dot(cell)` next to
-  the function. The cell is the ASE 3×3 matrix, rows as lattice
+  the function. The cell is the ASE 3x3 matrix, rows as lattice
   vectors.
 - matscipy returns triplets (`ijk`) from the same connectivity as
   pairs. A three-body term does not build a second list with a second
@@ -186,7 +185,7 @@ What they get right:
 - ASE's primitive list takes `bothways` as a bool. Half is the default
   on the class.
 
-What they get wrong:
+Gaps:
 
 - ASE's function defaults `self_interaction` to false. The class
   `NewPrimitiveNeighborList` defaults it to true. The same word does
@@ -195,7 +194,7 @@ What they get wrong:
   `skin**2` (`update` compares against `self.skin**2`). That is a full
   skin, not half a skin. Two atoms can each move almost `skin` towards
   each other and a pair that belongs inside the cutoff is still
-  missing. The skin default of 0.3 hides the comparison.
+  missing. The skin default of 0.3 masks the comparison.
 - The quantity string is untyped. `"ijS"` and `"jiS"` are both legal
   and easy to swap, and the result tuple changes length with the
   string. A C++ signature cannot express that.
@@ -211,9 +210,9 @@ What they get wrong:
 [NeighborList.h](https://github.com/glotzerlab/freud/blob/main/freud/locality/NeighborList.h),
 [NeighborBond.h](https://github.com/glotzerlab/freud/blob/main/freud/locality/NeighborBond.h).
 
-What it gets right:
+Strengths:
 
-- `NeighborQuery` is the object that holds points and the box.
+- `NeighborQuery` stores points and the box.
   `query` returns an iterator. The caller can stop. `AABBQuery` is one
   acceleration structure behind that interface, and the header says how
   the tree and the periodic images work.
@@ -231,14 +230,13 @@ What it gets right:
   the coordinates. Lifetime is the caller's, and the type does not
   pretend otherwise.
 
-What it gets wrong:
+Gaps:
 
 - `query` throws `std::domain_error` when any axis is nonperiodic
   ("Pair queries in a non-periodic box are not implemented"). Partial
-  periodicity is a hard error, not a supported convention.
-- `DEFAULT_R_MAX` is `-1`. A forgotten cutoff is a sentinel, and the
-  validity check has to know that sentinel. A negative length that is
-  not the sentinel is a different bug.
+  periodicity raises a hard error.
+- `DEFAULT_R_MAX` is `-1`. A forgotten cutoff uses that sentinel, so the
+  validity check must test for it explicitly; any other negative length signals a distinct caller bug.
 - `NeighborBond` is an array of structs on the iterator path and a
   structure of arrays on `NeighborList`. Callers learn both.
 - The points pointer is bare. Nothing in the type records that the
@@ -250,18 +248,18 @@ What it gets wrong:
 
 [torch_nl/neighbor_list.py](https://github.com/felixmusil/torch_nl/blob/main/torch_nl/neighbor_list.py).
 
-What it gets right:
+Strengths:
 
 - The linked-cell candidate list and the strict cutoff are separate.
   `strict_nl` keeps pairs with `d2 < cutoff * cutoff`. The strict
-  inequality is the code, not a comment.
+  inequality lives directly in code.
 - The return is three tensors: `mapping` of shape `(2, n_neighbors)`,
   a batch index, and integer cell shifts. Structure of arrays, and the
   mapping is `(center, neighbor)`.
 - `self_interaction` defaults to false, and the docstring says so.
 - Positions are documented as already wrapped into the cell.
 
-What it gets wrong:
+Gaps:
 
 - The docstring says partial periodic boundaries are not supported, and
   the code still accepts a `pbc` tensor. A mixed `[true, true, false]`
@@ -373,7 +371,7 @@ kernels use.
 
 The baseline C call returned 0 for a nonperiodic half list with no
 vectors, because a zeroed struct is mode auto and every flag false.
-`rgpot_nlist_build` returned 1 for an abi mismatch and nothing else.
+`rgpot_nlist_build` returned 1 solely for an abi mismatch.
 `Walk::pull` spun when the destination pointers were null.
 
 After this pass the C caller initialises the request, and a bad value
@@ -419,7 +417,7 @@ stored table, `Format` is still one enum that a reader can confuse
 with a modifier, and the C result is still an array of
 `rgpot_nlist_pair` copied out of the structure of arrays. The walk
 open now returns a code (`rgpot_nlist_walk **` out-parameter) so a
-rejected geometry is not only a null pointer.
+rejected geometry reports a specific error code alongside a null pointer.
 
 ## Pass 2: a half list and a cluster are different types
 
@@ -437,7 +435,7 @@ query.mode = rgpot::nlist::Mode::Auto;         // may store nothing
 
 `Format` was one enum, so the C++ type could not be half and cluster
 at once, but the name read as a modifier on the default half list.
-The C integer `format = 2` did not say "this is not a half list".
+The C integer `format = 2` failed to signal full-shell expansion.
 `build` treated `Mode::Stream` and a large `Mode::Auto` as success
 with `stored == false`.
 
@@ -540,9 +538,9 @@ until it is closed. A view dies at the next update of its table.
 
 The tutorial is `docs/orgmode/tutorials/neighbour-list.org`.
 
-## What the final surface is
+## What the final API is
 
-C++: `Query` holds a cutoff, a skin, a `Shape` (`Pairs` with `Shell`,
+C++: `Query` stores a cutoff, a skin, a `Shape` (`Pairs` with `Shell`,
 or `Cluster4`), a `Cut`, periodicity and `Fields`. `build` fills a
 `Table`. `Table::view` is spans. `Builder::update` keeps the table
 while the query is unchanged and the atom moves fit in the skin
@@ -582,7 +580,7 @@ list must finish in under 30 seconds and contain 21 neighbours per atom.
 A wide orthorhombic cell is checked against the same brute force as
 the triclinic cell.
 
-Times below are the median of seven calls after two discarded calls,
+The table lists the median of seven calls after two discarded calls,
 from `benches/neighbour_api_bench.py`. The resident set is VmHWM of a
 fresh process. rgpot is the cell-list query. vesin 0.6.2, ASE 3.29 and
 matscipy 1.3.1 ran in the same driver. ASE's full list of the million

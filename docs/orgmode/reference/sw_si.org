@@ -14,7 +14,7 @@ Epsilon is the value equation (2.9) prints, 3.4723e-12 erg per atom pair.
 With 1 erg = 1e-7 J and the CODATA electron-volt (1.602176634e-19 J) that is
 2.16723920 eV.
 =PotType::SWSi=, the Fortran =SWPot= kernel, is not this potential.
-It uses eOn's rescaled epsilon, 2.16826 × 1.06767385 = 2.3149945 eV.
+It uses eOn's rescaled epsilon, 2.16826 * 1.06767385 = 2.3149945 eV.
 The ratio of that epsilon to the published value is 1.068176741337.
 
 The product is copied from
@@ -113,7 +113,7 @@ input without =compute_stress= skips the virial and its output has =has_stress=
 =forceImpl=.
 
 In Python, =evaluate(..., compute_stress=True)= on =StillingerWeberSi= or
-=SWPot= returns the stress as a 3 × 3 array, and =caps()= reports it.
+=SWPot= returns the stress as a 3 x 3 array, and =caps()= reports it.
 =RgpotCalculator= then gives the ASE stress for either potential.
 
 ** Domain decomposition

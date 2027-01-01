@@ -57,7 +57,7 @@ The script runs with a budget of 120000.
 ** What you will need
 
 - [[https://pixi.sh][pixi]] (manages the toolchain) and git, on Linux or macOS
-- The =anneal= and =readcon= Python modules: the =rpctest= environment holds
+- The =anneal= and =readcon= Python modules: the =rpctest= environment includes
   their released wheels
 - For Step 4 and the second script,
   =tests/data/tiny_cuh2.con=, which is =resources/test/tiny_cuh2.con= of
@@ -72,10 +72,10 @@ pixi run -e rpctest ase-anneal-compare
 #+end_src
 
 =ase-anneal-compare= runs =scripts/ase_anneal_compare.sh=.
-It builds =potserv= and the =rgpot= Python package of your checkout in
+The script compiles =potserv= and the =rgpot= Python package of your checkout in
 =$RGPOT_BUILD_DIR= (default =build-stack=).
-It builds the =linkcell= and =minimage= libraries that =librgpot= loads at run
-time there too, unless =RGPOT_LINKCELL_LIBRARY= and =RGPOT_MINIMAGE_LIBRARY=
+It also compiles the =linkcell= and =minimage= libraries that =librgpot= loads
+at run time there, unless =RGPOT_LINKCELL_LIBRARY= and =RGPOT_MINIMAGE_LIBRARY=
 name them.
 It then runs =tests/ase_vs_anneal.py= and =tests/con_relax_demo.py=.
 Set =ANNEAL_SRC= or =READCON_SRC= to a checkout of =anneal= or =readcon-core= to
@@ -160,7 +160,7 @@ When to pick a local or a global minimizer is in
 
 EON workflows start from a structure on disk.
 =atoms_from_con= reads an EON =.con= file into =ase.Atoms= through
-=readcon-core= -- the files eOn reads and writes.
+=readcon-core=, the format eOn reads and writes.
 It is in =CppCore/rgpot/rpc/ase_helpers.py=; put =CppCore/rgpot/rpc= on
 =PYTHONPATH= to import it:
 

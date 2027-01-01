@@ -1,4 +1,4 @@
-# MOPACPot — consumer of the split mopacc engine
+# MOPACPot: consumer of the split mopacc engine
 
 rgpot dlopens [`libmopacc.so`](https://github.com/OmniPotentRPC/mopacc).
 This directory is the frontend only. OpenMOPAC lives in mopacc.

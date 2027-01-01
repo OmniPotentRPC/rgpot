@@ -38,7 +38,8 @@ The errors are the same as for =rgpot_gromacs_potential=: the C constructor
 returns =NULL= and writes =err=.
 OpenMM takes a cell only in its reduced form, with the first vector along x and
 the second in the xy plane, and at least twice the cutoff wide.
-For any other cell, a box of zeros among them, =err= holds OpenMM's own reason.
+For any other cell, a box of zeros among them, =err= contains OpenMM's own
+reason.
 Threads may make, use and free their own potentials and sessions at the same
 time.
 The OpenMM plugins are loaded once per process and directory. rgpot makes and
@@ -65,7 +66,7 @@ a drift needs, or reject the drift.
 Distance constraints serialized in the =System= hold along with the hyperplane;
 a =System= with virtual sites is refused.
 A =System= that carries a force which changes the box or the velocities during a
-run is refused as well, with an error that names the force:
+run is refused as well, with an error identifying the force:
 =MonteCarloBarostat=, =MonteCarloAnisotropicBarostat=,
 =MonteCarloMembraneBarostat=, =MonteCarloFlexibleBarostat=, =AndersenThermostat=
 and =CMMotionRemover=.

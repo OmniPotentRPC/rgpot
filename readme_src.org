@@ -16,7 +16,7 @@ The direct in-process interface and Cap'n Proto RPC are the default paths.
 An optional, non-default [[file:docs/mdi.md][MDI compatibility frontend]] serves the
 same generic potential abstraction to drivers such as LAMMPS =fix mdi/qm=;
 enable it explicitly with Cargo feature =mdi= or Meson =-Dwith_mdi=true=.
-It gives clients one geometry carrier, one result carrier, and one extensible
+It gives clients one geometry carrier, one result carrier, and one extendable
 backend-configuration carrier:
 
 - ~ForceInput~: positions, atomic numbers, box, and unit strings
@@ -217,7 +217,7 @@ ctest --test-dir build_client --output-on-failure
 | =CPMDPot= | =CPMD= | Frontend always builds; load =libcpmdc= from the split =cpmdc= project at runtime |
 | =CP2KPot= | =CP2K= | Enable with =-Dwith_cp2k=enabled= (needs =with_rpc= and pkg-config =libcp2k=) |
 | =SkalaPot= | =Skala=, =Skala:<basis>= | Skala XC on NWChem DFT via =libnwchemc=. Enable with =-Dwith_skala=true= (needs =with_rpc=) |
-| =MOPACPot= | none | Not a =potserv= backend. Frontend always builds; load =libmopacc= from the split [[https://github.com/OmniPotentRPC/mopacc][mopacc]] project at runtime (OpenMOPAC). Packed params. Default model AM1. |
+| =MOPACPot= | none | In-process only (excluded from =potserv=). Frontend always builds; load =libmopacc= from the split [[https://github.com/OmniPotentRPC/mopacc][mopacc]] project at runtime (OpenMOPAC). Packed params. Default model AM1. |
 | =GPRPot= | =GPR=, =GPR:<model_path>= | Gaussian-process surrogate. Frontend always builds; load =libgpridge= from the [[https://github.com/TheochemUI/gpridge][gpridge]] project at runtime. Serves a trained model file, or fits a training archive, and returns the variance of the energy. =PotentialConfig.gpr= sets every option. |
 | =IPIPot= | =IPI:unix:<path>=, =IPI:tcp:<host>:<port>= | POSIX socket server for an i-PI force driver. =-Dwith_ipi=auto= (off on Windows). See =docs/orgmode/howto/ipi.org=. |
 
@@ -365,8 +365,8 @@ The reader sources stay MIT.
 =CppCore/tests/data/lammps_parity/SiC.tersoff= is copied unchanged
 from LAMMPS =potentials/SiC.tersoff= at tag
 =stable_30Sep2026_update1=.
-=si_edip_si.txt= holds the silicon numbers of =potentials/Si.edip=
-at that tag, and =lammps_version.txt= holds the two macros from
+=si_edip_si.txt= stores the silicon numbers of =potentials/Si.edip=
+at that tag, and =lammps_version.txt= stores the two macros from
 =src/version.h= at that tag.
 Those three files are GPL-2.0 (LAMMPS).
 Their copyright notice is in

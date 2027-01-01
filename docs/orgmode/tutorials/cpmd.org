@@ -77,7 +77,7 @@ rgpot_engine_force(engine, natoms, positions, atomic_numbers,
                    forces, &energy, NULL, box, NULL, NULL);
 #+end_src
 
-Selecting a new key starts from the wavefunction currently in hand.
+Selecting a new key starts from the active wavefunction.
 Leaving a key parks its converged orbitals, and selecting that key again
 restores them.
 The key is session state, so call =rgpot_engine_select_orbitals= on the same

@@ -26,7 +26,7 @@ meson setup "$work/build-mdi" \
 meson compile -C "$work/build-mdi" rgpot-mdi
 ```
 
-CMake builds the same frontend with `-DRGPOT_WITH_MDI=ON`. It builds `rgpot-core`
+CMake builds the same frontend with `-DRGPOT_WITH_MDI=ON`. That target compiles `rgpot-core`
 with cargo and the Cargo feature `mdi`, then links `rgpot-mdi` and the
 `rgpot-eval` helper the test uses. Neither tool is built on Windows or with
 `-DRGPOT_RPC_CLIENT_ONLY=ON`, which is also true of Meson. The
@@ -56,7 +56,7 @@ MDI_LIB=$(python -c \
 The driver listens and the engine connects. A LAMMPS build with the MDI package
 can use the same port through `fix mdi/qm`; use its `elements` keyword when the
 potential needs atomic numbers. The MDI Library's TCP communicator is set to
-`TCP_NODELAY` after connection. MDI Library 1.4.x is currently required for
+`TCP_NODELAY` after connection. MDI Library 1.4.x is required for
 TCP: MDI has no public socket-option API, so rgpot validates the 1.4
 communicator ABI and stream socket before applying `TCP_NODELAY`.
 
@@ -72,7 +72,7 @@ Rust embedders can enable `rgpot-core`'s `mdi` feature and call
 `serve_mdi(potential, &MdiEngineConfig::default().with_options(...))`. C and
 C++ embedders call `rgpot_mdi_server_start`, which every build exports: a
 library compiled without the `mdi` feature returns `RGPOT_RPC_ERROR` and an
-`rgpot_last_error()` message that names the feature. `RGPOT_MDI_LIBRARY`
+`rgpot_last_error()` message naming the feature. `RGPOT_MDI_LIBRARY`
 supplies the shared-library path when neither API receives one explicitly.
 
 ## Commands and units

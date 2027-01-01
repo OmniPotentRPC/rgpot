@@ -15,7 +15,7 @@ written row-major.
 A pair vector is =r_j - r_i + S H= for the positions as passed.
 The periodic components are folded into the cell before the search, and =S= is
 reported for the unfolded positions.
-That holds for a fresh search; a kept list is different, as described under the
+That applies to a fresh search; a kept list is different, as described under the
 skin in C below.
 An atom is never paired with itself at shift zero.
 
@@ -36,7 +36,7 @@ The C++ declarations are in =CppCore/rgpot/nlist/NeighbourList.hpp=.
 
 The default query is a half shell, a strict cutoff (=distance < cutoff=) and
 periodic boundaries.
-At the Lennard-Jones minimum the half list holds one pair and the energy is -1.
+At the Lennard-Jones minimum the half list has one pair and the energy is -1.
 
 #+attr_rgpot: run link=rgpot
 #+begin_src cpp

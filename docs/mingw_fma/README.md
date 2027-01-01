@@ -40,14 +40,14 @@ instruction return.
    ties again and rounds to 2 again.
 2. (1 + 2^-52)^2 = 1 + 2^-51 + 2^-104. Adding pi puts the sum 2^-104 above
    a tie, so it rounds up. `fma.c` adds 1 (exact), then 2^-52 + 2^-52,
-   which lands exactly on the tie and rounds to even, down. The 2^-104 term
+   which falls exactly on the tie and rounds to even, down. The 2^-104 term
    comes last and is lost. Result: one ulp low.
 3. The result has to be a NaN, and it is one. But `fma.c` first computes
    `x * y + z` and returns it if it is not finite. On SSE2, 0 * inf gives
    the default NaN (sign set), and `addsd` returns the first NaN operand,
    so z's NaN is dropped. IEEE 754-2019 6.2.3 says the result should be one
-   of the input NaNs; FMA3 and glibc return z. This one is a quality
-   issue, not a wrong number.
+   of the input NaNs; FMA3 and glibc return z. That mismatch affects NaN payload
+   propagation rather than numerical accuracy.
 
 Cases 1 and 2 have the same cause: each addition in
 
@@ -82,7 +82,7 @@ case 3 (0 * inf + qNaN): fma(0000000000000000, 7ff0000000000000, 7ff800000000000
 
 The exit status is the number of wrong cases (3 here). `-fno-builtin` and
 the `volatile` inputs stop GCC from folding `fma` at compile time with
-MPFR, which would hide the library. `objdump -d fma_repro.exe` shows a call
+MPFR, which would mask the library call. `objdump -d fma_repro.exe` shows a call
 to `fma` and no `vfmadd`.
 
 Without wine, convert the archive member to ELF and link it into a native
