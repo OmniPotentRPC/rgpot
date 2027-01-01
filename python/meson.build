@@ -101,6 +101,11 @@ if has_dftd4
         compile_args: true,
     )
 endif
+if has_xckernel
+    # XcKernel is built as standalone librgpot_xckernel.a (not in librgpot.so),
+    # so the Python extension links rgpot_xckernel_dep directly.
+    _py_hdr_deps += [rgpot_xckernel_dep]
+endif
 # Do not link cuh2 into the pip extension: the umbrella already carries the
 # slab helpers, and LJ + metatomic dlopen are the product.
 

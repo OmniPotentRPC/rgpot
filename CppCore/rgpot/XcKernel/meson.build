@@ -1,6 +1,8 @@
-# In-process XcKernel over the vendored libxckernel C ABI.
-# Not a Potential. No NEEDED on Python; generator stays off the wheel.
+# Standalone in-process XcKernel over the vendored libxckernel C ABI.
+# Not a Potential, not folded into umbrella librgpot.so, and zero OpenMP
+# or Python dependencies; links LP64 BLAS only via -fPIC librgpot_xckernel.a.
 
+_xck_root_inc = include_directories('../..')
 xck_inc = include_directories('.')
 _xck_gen_inc = include_directories('../../../third_party/libxckernel/include')
 
@@ -43,24 +45,29 @@ _xck_kernels = [
     'xck_mgga_lapl_st_o2_m',
 ]
 
-# Stage B of every generated kernel is a dgemm or dsyr2k. FlexiBLAS first, so
-# the backend is switchable at run time, then pkg-config blas, then OpenBLAS.
-# manylinux openblas-devel and Homebrew publish openblas.pc, not blas.pc.
-_xck_blas = dependency('flexiblas', required: false)
-if not _xck_blas.found()
-    _xck_blas = dependency('blas', required: false)
-endif
-if not _xck_blas.found()
-    _xck_blas = dependency('openblas', required: false)
-endif
-if not _xck_blas.found()
-    _xck_blas = cppc.find_library('openblas', required: false)
-endif
-if not _xck_blas.found()
-    _xck_blas = cppc.find_library('blas', required: true)
+# Heavy order-4 hmgga kernels stay excluded unless -Dwith_hmgga_o4=true.
+_xck_hmgga_o4_kernels = [
+    'xck_hmgga_tau_r_o4',
+    'xck_hmgga_tau_ua_o4',
+    'xck_hmgga_tau_ub_o4',
+    'xck_hmgga_lapl_r_o4',
+    'xck_hmgga_lapl_ua_o4',
+    'xck_hmgga_lapl_ub_o4',
+]
+if has_hmgga_o4
+    _xck_kernels += _xck_hmgga_o4_kernels
+else
+    foreach _name : _xck_kernels
+        if _name.contains('hmgga') and _name.endswith('_o4')
+            error('heavy order-4 hmgga kernel enabled while with_hmgga_o4=false: ' + _name)
+        endif
+    endforeach
 endif
 
-_deps += [_xck_blas]
+# Stage B of every generated kernel is a dgemm or dsyr2k bound to the
+# unified LP64 BLAS backend resolved at project root. Do not mutate _deps
+# so umbrella librgpot.so never acquires an unwanted BLAS NEEDED edge.
+_xck_blas = rgpot_blas_dep
 
 fs = import('fs')
 _xck_root = meson.project_source_root() / 'third_party' / 'libxckernel'
@@ -79,18 +86,34 @@ foreach _name : _xck_kernels
     _xck_src += files(_tu)
 endforeach
 
-xckernel = static_library(
-    'xckernel',
+_xck_cpp_args = cpp_args + ['-DRGPOT_HAS_XCKERNEL=TRUE'] + _fp_contract_off
+_xck_install = not meson.is_subproject() and not get_option('with_python')
+
+rgpot_xckernel = static_library(
+    'rgpot_xckernel',
     _xck_src,
-    dependencies: _deps,
-    cpp_args: _args,
-    include_directories: _incdirs + [xck_inc, _xck_gen_inc],
+    dependencies: [_xck_blas],
+    cpp_args: _xck_cpp_args,
+    include_directories: [_xck_root_inc, xck_inc, _xck_gen_inc],
     pic: true,
-    install: false,
+    install: _xck_install,
 )
 
-xckernel_dep = declare_dependency(
-    link_with: [xckernel],
+if _xck_install
+    install_headers(
+        '../../../third_party/libxckernel/include/xckernel.h',
+        subdir: 'rgpot/XcKernel',
+    )
+endif
+
+xckernel = rgpot_xckernel
+
+rgpot_xckernel_dep = declare_dependency(
+    link_with: [rgpot_xckernel],
     dependencies: [_xck_blas],
-    include_directories: _incdirs + [xck_inc, _xck_gen_inc],
+    include_directories: [_xck_root_inc, xck_inc, _xck_gen_inc],
+    compile_args: ['-DRGPOT_HAS_XCKERNEL=TRUE'] + _fp_contract_off,
+    version: meson.project_version(),
 )
+xckernel_dep = rgpot_xckernel_dep
+meson.override_dependency('rgpot-xckernel', rgpot_xckernel_dep)

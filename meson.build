@@ -683,6 +683,108 @@ if get_option('with_xckernel')
     has_xckernel = true
 endif
 
+has_hmgga_o4 = get_option('with_hmgga_o4')
+if has_hmgga_o4 and not has_xckernel
+    error('with_hmgga_o4=true requires with_xckernel=true')
+endif
+
+# Unified LP64 BLAS/LAPACK backend resolution shared by standalone
+# librgpot_xckernel.a and the dftd4/multicharge wraps. Probed only when
+# at least one BLAS consumer is enabled, so default builds require no BLAS.
+# When blas_backend=auto and an explicit legacy -Dlapack= vendor is passed
+# (e.g. wheels passing -Dlapack=openblas), align blas_backend to that vendor
+# so XcKernel and dftd4 never link two distinct BLAS runtimes.
+rgpot_blas_backend = ''
+rgpot_blas_dep = disabler()
+rgpot_blas_libdir = ''
+if has_xckernel or get_option('with_dftd4')
+    _blas_req = get_option('blas_backend')
+    _lapack_opt = get_option('lapack')
+    if _blas_req == 'auto' and _lapack_opt != 'auto'
+        if _lapack_opt == 'openblas'
+            _blas_req = 'openblas'
+        elif _lapack_opt == 'netlib'
+            _blas_req = 'netlib'
+        elif _lapack_opt in ['mkl', 'mkl-rt']
+            _blas_req = 'mkl'
+        endif
+    endif
+
+    if _blas_req == 'flexiblas' or _blas_req == 'auto'
+        _fb = dependency('flexiblas', required: false)
+        if _fb.found()
+            rgpot_blas_dep = _fb
+            rgpot_blas_backend = 'flexiblas'
+            if _fb.type_name() == 'pkgconfig'
+                rgpot_blas_libdir = _fb.get_variable(
+                    pkgconfig: 'libdir',
+                    default_value: '',
+                )
+            endif
+        else
+            _fb = cc.find_library('flexiblas', required: false)
+            if _fb.found()
+                rgpot_blas_dep = _fb
+                rgpot_blas_backend = 'flexiblas'
+            elif _blas_req == 'flexiblas'
+                error(
+                    'blas_backend=flexiblas requested, but libflexiblas was not found',
+                )
+            endif
+        endif
+    endif
+
+    if rgpot_blas_backend == '' and (_blas_req == 'openblas' or _blas_req == 'auto')
+        _ob = dependency('openblas', required: false)
+        if not _ob.found()
+            _ob = cc.find_library('openblas', required: false)
+        endif
+        if _ob.found()
+            rgpot_blas_dep = _ob
+            rgpot_blas_backend = 'openblas'
+        elif _blas_req == 'openblas'
+            error(
+                'blas_backend=openblas requested, but libopenblas was not found',
+            )
+        endif
+    endif
+
+    if rgpot_blas_backend == '' and (_blas_req == 'netlib' or _blas_req == 'auto')
+        _bl = dependency('blas', required: false)
+        if not _bl.found()
+            _bl = cc.find_library('blas', required: false)
+        endif
+        if _bl.found()
+            rgpot_blas_dep = _bl
+            rgpot_blas_backend = 'netlib'
+        elif _blas_req == 'netlib'
+            error('blas_backend=netlib requested, but libblas was not found')
+        endif
+    endif
+
+    if rgpot_blas_backend == '' and (_blas_req == 'mkl' or _blas_req == 'auto')
+        _mkl = dependency('mkl-dynamic-lp64-seq', required: false)
+        if not _mkl.found()
+            _mkl = dependency('mkl-sdl', required: false)
+        endif
+        if _mkl.found()
+            rgpot_blas_dep = _mkl
+            rgpot_blas_backend = 'mkl'
+        elif _blas_req == 'mkl'
+            error(
+                'blas_backend=mkl requested, but mkl-dynamic-lp64-seq/mkl-sdl was not found',
+            )
+        endif
+    endif
+
+    if rgpot_blas_backend == ''
+        error(
+            'No LP64 BLAS backend found for XcKernel/dftd4 (tried flexiblas, openblas, netlib, mkl)',
+        )
+    endif
+    message('rgpot LP64 BLAS backend: ' + rgpot_blas_backend)
+endif
+
 # The D3/D4 wraps are static Fortran archives. Their runtime is
 # fortran_rt_deps, recorded once above. A find_library('gfortran') here
 # would add a second -lgfortran to every consumer, including a C++ link
@@ -709,19 +811,60 @@ has_long_range = get_option('with_long_range')
 
 has_dftd4 = false
 if get_option('with_dftd4')
-    dftd4_dep = dependency(
-        'dftd4',
-        required: true,
-        fallback: ['dftd4', 'dftd4_dep'],
-        default_options: [
-            'default_library=static',
-            'python=false',
-            'openmp=false',
-            # auto looks for liblapack; manylinux/brew/apt ship OpenBLAS
-            # as libopenblas, not a separate lapack soname.
-            'lapack=openblas',
-        ],
-    )
+    dftd4_dep = dependency('dftd4', required: false)
+    if not dftd4_dep.found()
+        _dftd4_lapack = get_option('lapack')
+        _dftd4_custom_libs = []
+        if _dftd4_lapack == 'auto'
+            if rgpot_blas_backend == 'flexiblas'
+                _dftd4_lapack = 'custom'
+                if rgpot_blas_libdir != ''
+                    _dftd4_custom_libs = ['-L' + rgpot_blas_libdir, 'flexiblas']
+                else
+                    _dftd4_custom_libs = ['flexiblas']
+                endif
+            elif rgpot_blas_backend == 'openblas'
+                _dftd4_lapack = 'openblas'
+            elif rgpot_blas_backend == 'netlib'
+                _dftd4_lapack = 'netlib'
+            elif rgpot_blas_backend == 'mkl'
+                _dftd4_lapack = 'mkl'
+            endif
+        endif
+
+        _mchg_opts = {
+            'default_library': 'static',
+            'openmp': false,
+            'lapack': _dftd4_lapack,
+        }
+        _dftd4_opts = {
+            'default_library': 'static',
+            'python': false,
+            'openmp': false,
+            'lapack': _dftd4_lapack,
+        }
+        if _dftd4_custom_libs.length() > 0
+            _mchg_opts += {'custom_libraries': _dftd4_custom_libs}
+            _dftd4_opts += {'custom_libraries': _dftd4_custom_libs}
+        endif
+
+        # Pre-configure multicharge with the same LP64 BLAS backend before dftd4
+        # falls back to it so nested multicharge never yields lapack=auto into a
+        # second BLAS/LAPACK library.
+        if not dependency('multicharge', version: '>=0.5.0', required: false).found()
+            subproject(
+                'multicharge',
+                default_options: _mchg_opts,
+                required: true,
+            )
+        endif
+        dftd4_dep = dependency(
+            'dftd4',
+            required: true,
+            fallback: ['dftd4', 'dftd4_dep'],
+            default_options: _dftd4_opts,
+        )
+    endif
     _deps += dftd4_dep
     _args += ['-DRGPOT_HAS_DFTD4=TRUE']
     has_dftd4 = true

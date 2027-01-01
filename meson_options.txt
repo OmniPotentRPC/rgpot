@@ -71,6 +71,12 @@ option(
     description: 'In-process libxckernel XC Fock/fxc (generated C ABI; not a Potential)',
 )
 option(
+    'with_hmgga_o4',
+    type: 'boolean',
+    value: false,
+    description: 'Include heavy order-4 hmgga kernels in standalone librgpot_xckernel.a (off by default; requires pre-generated o4 TUs)',
+)
+option(
     'with_dftd3',
     type: 'boolean',
     value: false,
@@ -82,8 +88,15 @@ option(
     value: false,
     description: 'Link conda-forge dftd4 C API',
 )
+option(
+    'blas_backend',
+    type: 'combo',
+    value: 'auto',
+    choices: ['auto', 'flexiblas', 'openblas', 'netlib', 'mkl'],
+    description: 'Unified LP64 BLAS/LAPACK backend for XcKernel and the dftd4/multicharge wraps (auto prefers flexiblas -> openblas -> netlib -> mkl)',
+)
 # Yields into dftd4 / multicharge wraps (both declare lapack with yield).
-# auto looks for liblapack; wheel/sdist pass openblas (libopenblas).
+# auto follows blas_backend; wheel/sdist pass openblas (libopenblas).
 option(
     'lapack',
     type: 'combo',

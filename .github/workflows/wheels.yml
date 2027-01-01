@@ -195,10 +195,15 @@ jobs:
               || { echo "wheel missing D3Pot; -Dwith_dftd3 lost" >&2; exit 1; }
             grep -q 'rgpot::D4Pot' _syms \
               || { echo "wheel missing D4Pot; -Dwith_dftd4 lost" >&2; exit 1; }
-            grep -q 'rgpot::XcKernel' _syms \
-              || { echo "wheel missing XcKernel; -Dwith_xckernel lost" >&2; exit 1; }
+            if grep -q 'rgpot::XcKernel' _syms; then
+              echo "umbrella librgpot unexpectedly carries rgpot::XcKernel" >&2
+              exit 1
+            fi
             core=$(find _whlx -name '_core*.so' | head -1)
             test -n "${core}" || { echo "no _core in wheel" >&2; exit 1; }
+            nm -C "${core}" > _core_syms 2>/dev/null || nm "${core}" > _core_syms
+            grep -q 'rgpot::XcKernel' _core_syms \
+              || { echo "wheel _core missing XcKernel; -Dwith_xckernel lost" >&2; exit 1; }
             if grep -q 'libtorch' < <(readelf -d "${core}"); then
               echo "_core NEEDs libtorch; pip import would require torch" >&2
               readelf -d "${core}"
@@ -349,10 +354,15 @@ jobs:
               || { echo "wheel missing D3Pot; -Dwith_dftd3 lost" >&2; exit 1; }
             grep -q 'rgpot::D4Pot' _syms \
               || { echo "wheel missing D4Pot; -Dwith_dftd4 lost" >&2; exit 1; }
-            grep -q 'rgpot::XcKernel' _syms \
-              || { echo "wheel missing XcKernel; -Dwith_xckernel lost" >&2; exit 1; }
+            if grep -q 'rgpot::XcKernel' _syms; then
+              echo "umbrella librgpot unexpectedly carries rgpot::XcKernel" >&2
+              exit 1
+            fi
             core=$(find _whlx -name '_core*.so' | head -1)
             test -n "${core}" || { echo "no _core in wheel" >&2; exit 1; }
+            nm "${core}" | c++filt > _core_syms
+            grep -q 'rgpot::XcKernel' _core_syms \
+              || { echo "wheel _core missing XcKernel; -Dwith_xckernel lost" >&2; exit 1; }
             otool -L "${core}" > _deps
             if grep -q 'libtorch' _deps; then
               echo "_core links libtorch; pip import would require torch" >&2

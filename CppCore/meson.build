@@ -861,8 +861,9 @@ if not get_option('with_rpc_client_only')
     endif
 
     if has_xckernel
-        subdir('rgpot/XcKernel')  # in-process XcKernel, not a Potential
-        rgpotentials += [xckernel]
+        # Standalone -fPIC librgpot_xckernel.a (BLAS-only; never link_whole'd
+        # into umbrella librgpot.so so standalone engines carry no librgpot NEEDED).
+        subdir('rgpot/XcKernel')
     endif
 
     if has_tblite
@@ -4350,7 +4351,7 @@ if get_option('with_tests')
             executable(
                 'xckernel_test',
                 sources: ['tests/XcKernelTest.cc'],
-                dependencies: test_deps,
+                dependencies: test_deps + [rgpot_xckernel_dep],
                 include_directories: _incdirs + ['.'],
                 cpp_args: test_args,
                 link_with: _linkto,
@@ -4362,7 +4363,7 @@ if get_option('with_tests')
         executable(
             'xckernel_bench',
             sources: ['tests/xckernel_bench.cc'],
-            dependencies: test_deps,
+            dependencies: test_deps + [rgpot_xckernel_dep],
             include_directories: _incdirs + ['.'],
             cpp_args: test_args,
             link_with: _linkto,
@@ -4372,13 +4373,51 @@ if get_option('with_tests')
         executable(
             'dump_xckernel_goldens',
             sources: ['tests/dump_xckernel_goldens.cc'],
-            dependencies: test_deps,
+            dependencies: test_deps + [rgpot_xckernel_dep],
             include_directories: _incdirs + ['.'],
             cpp_args: test_args,
             link_with: _linkto,
             link_language: 'cpp',
             install: false,
         )
+        if host_system == 'linux' and not get_option('with_rpc_client_only')
+            _xck_probe_lib = shared_library(
+                'xckernel_standalone_probe',
+                sources: ['tests/xckernel_standalone_probe.cc'],
+                dependencies: [rgpot_xckernel_dep],
+                gnu_symbol_visibility: 'hidden',
+                link_args: cppc.get_supported_link_arguments(
+                    [
+                        '-Wl,--exclude-libs,ALL',
+                        '-Wl,--no-undefined',
+                    ],
+                ),
+                install: false,
+            )
+            _xck_umbrella_has_blas = (
+                has_dftd4
+                or has_tblite
+                or has_xtb
+                or has_xtensor
+            ) ? '1' : '0'
+            test(
+                'XcKernelElfHermeticity',
+                find_program('python3', required: true),
+                args: [
+                    files('tests/check_xckernel_hermeticity.py'),
+                    '--probe',
+                    _xck_probe_lib.full_path(),
+                    '--umbrella',
+                    rgpot_plugin_umbrella.full_path(),
+                    '--blas-backend',
+                    rgpot_blas_backend,
+                    '--umbrella-has-blas',
+                    _xck_umbrella_has_blas,
+                ],
+                depends: [_xck_probe_lib, rgpot_plugin_umbrella],
+                suite: 'xckernel',
+            )
+        endif
     endif
 
     if has_xtb
@@ -5030,6 +5069,18 @@ if not meson.is_subproject()
             subdirs: ['.'],
             extra_cflags: ['-DRGPOT_HAS_MPI'],
             filebase: 'rgpot-mpi',
+        )
+    endif
+    if has_xckernel and not get_option('with_python') and not get_option('with_rpc_client_only')
+        pkg.generate(
+            rgpot_xckernel,
+            name: 'rgpot-xckernel',
+            description: 'Standalone BLAS-only libxckernel XC contraction static library',
+            url: 'https://github.com/OmniPotentRPC/rgpot',
+            version: meson.project_version(),
+            subdirs: ['.', 'rgpot/XcKernel'],
+            extra_cflags: ['-DRGPOT_HAS_XCKERNEL=TRUE'] + _fp_contract_off,
+            filebase: 'rgpot-xckernel',
         )
     endif
 endif
