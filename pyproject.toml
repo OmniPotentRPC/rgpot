@@ -234,6 +234,7 @@ repair-wheel-command = """
   # file onto librgpot.so.<soversion>, which _core actually loads.
   for w in {dest_dir}/*.whl; do
     bash scripts/rgpot_repair_wheel.sh --refresh-soname "$w"
+    python scripts/rgpot_wheel_commands.py "$w"
   done
 """
 
@@ -268,4 +269,7 @@ repair-wheel-command = """
       --exclude libmetatomic_torch \
       --exclude libmetatensor
   rm -rf "$tmp"
+  for w in {dest_dir}/*.whl; do
+    python scripts/rgpot_wheel_commands.py "$w"
+  done
 """
