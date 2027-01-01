@@ -4,4 +4,4 @@ The keys of `UmaPot`, `MetatomicPot` and of the `uma` and `metatomic` engines na
 They held only the path, so a new model at the same path gave the old model's energies.
 The key of `UmaPot` also holds `cutoff` and `max_neighbors`, which decide the energy when the package names none.
 Entries stored under the old keys are not used any more, and these energies are computed again.
-`UmaPot` throws when its model file was replaced between its construction and its first call.
+`UmaPot` throws when its model file, or the package with its Hessian products, was replaced between its construction and its first use.
