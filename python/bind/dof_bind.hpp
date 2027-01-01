@@ -540,12 +540,14 @@ inline void bind_dof(nb::module_ &m) {
           [](const FrozenAtomsMap &self) {
             return matrix_to_numpy(self.referencePositions());
           },
+          nb::rv_policy::move,
           "Reference (n_atoms, 3) Cartesian positions for frozen directions.")
       .def_prop_ro(
           "fixed_mask",
           [](const FrozenAtomsMap &self) {
             return bool_matrix_to_numpy(self.fixedMask(), self.nAtoms(), 3);
           },
+          nb::rv_policy::move,
           "Boolean (n_atoms, 3) mask where True marks a frozen direction.")
       .def(
           "pack",
@@ -686,6 +688,7 @@ inline void bind_dof(nb::module_ &m) {
           [](const RigidBody &self) {
             return vec3_list_to_numpy(self.local_positions);
           },
+          nb::rv_policy::move,
           "Body-frame offsets d_a with shape (k, 3) in Angstrom.");
 
   nb::class_<RigidBodiesMap>(m, "RigidBodiesMap")
