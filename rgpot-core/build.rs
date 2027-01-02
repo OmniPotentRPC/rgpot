@@ -219,8 +219,18 @@ fn main() {
         .file(cppcore.join("rgpot").join("simd").join("exp.cc"))
         .file(cppcore.join("rgpot").join("nlist").join("MinimumImage.cpp"))
         .file(cppcore.join("rgpot").join("Slices.cc"))
-        .file(cppcore.join("rgpot").join("nlist").join("LinkcellClient.cc"))
-        .file(cppcore.join("rgpot").join("nlist").join("MinimageClient.cc"))
+        .file(
+            cppcore
+                .join("rgpot")
+                .join("nlist")
+                .join("LinkcellClient.cc"),
+        )
+        .file(
+            cppcore
+                .join("rgpot")
+                .join("nlist")
+                .join("MinimageClient.cc"),
+        )
         .file(cppcore.join("rgpot").join("nlist").join("MinimageWrap.cc"))
         .file(cppcore.join("rgpot").join("nlist").join("NeighbourList.cc"))
         .file(cppcore.join("rgpot").join("nlist").join("Neighbours.cc"))

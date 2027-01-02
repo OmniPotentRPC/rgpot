@@ -31,7 +31,10 @@ use rgweave_rt::CoalescerConfig;
 
 fn make_lj_cluster(id: u64, n_atoms: usize) -> HeterogeneousGeometry {
     let mut positions = Vec::with_capacity(3 * n_atoms);
-    let side = (n_atoms as f64).cbrt().ceil() as usize;
+    let mut side = 1usize;
+    while side * side * side < n_atoms {
+        side += 1;
+    }
     let mut s = id
         .wrapping_mul(6364136223846793005)
         .wrapping_add(1442695040888963407);
@@ -156,10 +159,11 @@ fn main() {
     let mut rr_wall = Vec::new();
     for iter in 0..7 {
         let t0 = Instant::now();
-        let handles: Vec<_> = (0..4usize)
-            .map(|r| {
+        let handles: Vec<_> = rr_worker_items
+            .iter()
+            .map(|idxs| {
                 let gs = Arc::clone(&geoms_arc);
-                let idxs = rr_worker_items[r].clone();
+                let idxs = idxs.clone();
                 std::thread::spawn(move || {
                     let mut sum_e = 0.0_f64;
                     for idx in idxs {
@@ -183,10 +187,11 @@ fn main() {
     let mut lpt_wall = Vec::new();
     for iter in 0..7 {
         let t0 = Instant::now();
-        let handles: Vec<_> = (0..4usize)
-            .map(|r| {
+        let handles: Vec<_> = lpt_worker_items
+            .iter()
+            .map(|idxs| {
                 let gs = Arc::clone(&geoms_arc);
-                let idxs = lpt_worker_items[r].clone();
+                let idxs = idxs.clone();
                 std::thread::spawn(move || {
                     let mut sum_e = 0.0_f64;
                     for idx in idxs {
@@ -314,9 +319,9 @@ fn main() {
     for iter in 0..11 {
         let t0 = Instant::now();
         let mut cur = Vec::with_capacity(64);
-        for i in 0..64usize {
-            let s = offsets[i] as usize;
-            let e = offsets[i + 1] as usize;
+        for w in offsets.windows(2) {
+            let s = w[0] as usize;
+            let e = w[1] as usize;
             cur.push(repro_sum(&values[s..e]));
         }
         let ms = t0.elapsed().as_secs_f64() * 1e3;
