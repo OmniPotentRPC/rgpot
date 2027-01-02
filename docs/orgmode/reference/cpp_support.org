@@ -10,8 +10,8 @@ there at namespace scope is part of the C++ surface.
 This page covers the value types, handles, enums and helper classes that the
 potential classes of [[file:cpp_potentials.org][C++ potentials]] and
 [[file:cpp_backends.org][C++ engine-backed potentials]] take or return.
-Nested types are described with the type that holds them.
-The UMA loader keeps its unpacking and executable-stack helpers in
+Nested types are described with the type that defines them.
+The UMA loader keeps its archive-extraction and executable-stack helpers in
 =aoti_unpack.hpp= and =aoti_execstack.hpp=, and =ZipReader.hpp= and
 =NpzReader.hpp= read ZIP and NumPy archives.
 None of the four is a supported interface.
@@ -158,7 +158,7 @@ entry says otherwise.
 *** =rgpot::cache::PotentialCache=
 
 - Inputs ::
-  =PotentialCache(db_path, create_if_missing = true)= opens a RocksDB database; the default constructor holds none, and =set_db=
+  =PotentialCache(db_path, create_if_missing = true)= opens a RocksDB database; the default constructor leaves it closed, and =set_db=
   adopts an open one.
 - Units :: none; the stored energy, forces, variance and stress are in the units
   of the potential that produced them.
@@ -271,7 +271,7 @@ entry says otherwise.
   potential without the interface.
   =rgpot::CBEPot= implements it.
 - Errors :: =maxJetOrder= is =noexcept=.
-  =gradientJet= may throw; the engine table holds the jet in a scratch buffer
+  =gradientJet= may throw; the engine table writes the jet to a scratch buffer
   and returns =RGPOT_ENGINE_ERR_EVAL= with the message, leaving the caller's jet
   and report untouched.
   The engine table refuses an order above =maxJetOrder()= with
@@ -333,7 +333,7 @@ entry says otherwise.
   kept.
 - Units :: none.
 - Outputs :: what a kept potential was built for.
-  The key holds up to 16 eight-byte fields (=kBytes= is 128).
+  The key stores up to 16 eight-byte fields (=kBytes= is 128).
   A key that outgrows it never matches, so every call builds.
   The key compares bits: 0.0 and -0.0 differ and a NaN matches itself.
 - Errors :: none; the methods are =noexcept=.
@@ -375,7 +375,8 @@ entry says otherwise.
 - Units :: =pos= is in the host's length unit.
 - Outputs :: a host's half neighbour list over its own atoms and their copies.
   Atoms =[0, nOwned)= are owned and =[nOwned, nAtoms)= are copies.
-  =pos= holds 3 * =nAtoms= coordinates and =atmnrs= one atomic number per atom.
+  =pos= contains 3 * =nAtoms= coordinates and =atmnrs= one atomic number per
+  atom.
   Row =k= belongs to owned atom =rows[k]=, whose neighbours are
   =neighbours[i][0 .. count[i])=, the layout of a LAMMPS =NeighList=.
   =indexMask= clears bits a host sets in an entry besides the index, and
@@ -682,9 +683,9 @@ entry says otherwise.
 - Units :: none.
 - Outputs :: an in-process exchange-correlation contraction kernel over the
   =libxckernel= C ABI.
-  It is not a geometry potential and has no =PotentialConfig= arm: the operands
-  are collocation values, named Libxc derivative arrays and fields, and the
-  results are AO matrices.
+  It operates on collocation values, named Libxc derivative arrays, and fields
+  rather than atomic geometries, has no =PotentialConfig= arm, and writes AO
+  matrices.
   =contract(grid, scal, out)= assembles the scalar operands in the order of
   =scalNames()= and accumulates into =out= (=nbf * nbf=, added to).
   The static members =fieldsFromDensity=, =transitionDm=, =rpaTransitionDm=,
@@ -1104,7 +1105,7 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   integers of an earlier reduction as well.
 - Units :: Angstrom.
 - Outputs :: the same lattice in the vectors with the widest face spacings.
-  =box= holds the vectors, =inverse= the matrix to fractional coordinates,
+  =box= stores the vectors, =inverse= the matrix to fractional coordinates,
   =height= the face spacings, and =change= the integers that make each vector
   from the caller's.
   =changed= is false when the caller's vectors were kept, bit for bit.
@@ -1192,9 +1193,9 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   and =range= as the distance beyond which two atoms do not interact.
 - Units :: Angstrom.
 - Outputs :: =get()= is the call for the kernel.
-  For a cell with one or two vectors of length zero it holds a cell with a long
-  vector in place of each and asks for no stress.
-  Any other call comes back as it is.
+  For a cell with one or two vectors of length zero it constructs a cell with a
+  long vector in place of each and asks for no stress.
+  Any other call returns unchanged.
   =changed()= says whether a vector was replaced.
 - Errors :: =std::invalid_argument= when the other two vectors are parallel or
   not finite.
@@ -1203,8 +1204,8 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
 
 - Inputs :: =skin=, the extra search distance in Angstrom.
 - Units :: Angstrom.
-- Outputs :: the coordinates of the pair list a Stillinger-Weber or Tersoff
-  kernel holds.
+- Outputs :: the coordinates of the pair list maintained by a Stillinger-Weber
+  or Tersoff kernel.
   The pairs themselves stay in the kernel.
   With a positive =skin= the kernel searches that far beyond its cutoff.
   It then sets =built= and writes the positions =ref=, the cell =box=, the atom
@@ -1235,13 +1236,13 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
 - Errors :: =require(what)= throws =std::domain_error= when a pair was noted,
   with the sentence =what= and, in brackets, both atoms, counted from zero.
 
-=CppCore/rgpot/nlist/Coincident.hpp= holds the class and the functions around
+=CppCore/rgpot/nlist/Coincident.hpp= defines the class and the functions around
 it.
 =onePoint(r2)= is the test: true for zero and for a separation between 1e-20 and
 1e-10 Angstrom.
 =requireSeparateAtoms(pos, n, box, what)= makes the test for all atoms at once,
 in a time that grows with their number and not with the number of pairs.
-=box= holds the lattice vectors in rows, null for an open system, and a lattice
+=box= stores the lattice vectors in rows, null for an open system, and a lattice
 vector of length zero is an open direction.
 An atom on a lattice image of another counts, and an atom with a coordinate that
 is not finite is left to the kernel.
@@ -1499,8 +1500,8 @@ is not finite is left to the kernel.
 
 ** Projected Langevin dynamics
 
-=rgpot/MDSession/ProjectedLangevin.hpp= holds the BAOAB driver that every MD
-session engine shares, in the namespace =rgpot::md=.
+=rgpot/MDSession/ProjectedLangevin.hpp= implements the BAOAB driver that every
+MD session engine shares, in the namespace =rgpot::md=.
 The driver knows no units: its arrays have one entry per coordinate, three per
 atom in atom-major order, =kT= is in mass times velocity squared of those
 arrays, the friction in inverse time and the time step in time.
@@ -1570,9 +1571,9 @@ arrays, the friction in inverse time and the time step in time.
 
 - Inputs :: none; a struct of the atom indices =first= and =second= and the
   =length= between them.
-  Atom =a= owns the coordinates =3a=, =3a + 1= and =3a + 2=.
+  Atom =a= corresponds to coordinates =3a=, =3a + 1= and =3a + 2=.
 - Units :: the length unit of the positions.
-- Outputs :: one fixed distance that holds in every step, through the SHAKE
+- Outputs :: one fixed distance enforced at every step, through the SHAKE
   iteration on the positions and a conjugate gradient projection of the
   velocities on all constraint gradients.
 - Errors :: the =ProjectedLangevin= constructor throws =std::invalid_argument=
@@ -1608,8 +1609,8 @@ arrays, the friction in inverse time and the time step in time.
 *** =rgpot::md::ProjectedLangevin=
 
 - Inputs :: =ProjectedLangevin(masses, distances = {})= with one mass per
-  coordinate, where zero marks a coordinate that does not move, and the
-  =DistanceConstraint= list that holds in every run.
+  coordinate, where zero fixes a coordinate in place, and the
+  =DistanceConstraint= list enforced during every run.
   =run(settings, plane, walls, x, v, forces, rng)= takes a =LangevinSettings=, a
   =PlaneSpec= pointer that may be null, a vector of =WallSpec=, the positions
   and velocities, updated in place, a =ForceFunction= that returns the energy
@@ -1622,11 +1623,11 @@ arrays, the friction in inverse time and the time step in time.
   half drift.
   It returns a =LangevinResult=.
   =dimension()= returns the coordinate count.
-  The object holds no state between runs, so the stream lives in the caller's
+  The object stores no state between runs, so the stream lives in the caller's
   generator.
 - Errors :: the constructor throws =std::invalid_argument= for a negative or
   non-finite mass, no massive coordinate, distance constraints on a coordinate
-  count that is not a multiple of three, or a malformed constraint.
+  count other than a multiple of three, or a malformed constraint.
   =run= throws =std::invalid_argument= for bad settings, plane or walls.
   It throws the same for positions that start outside a wall.
   It throws =std::runtime_error= when the constraints are degenerate, the

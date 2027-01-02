@@ -35,7 +35,7 @@ It prints =Loading LJ potential...= and then
 
 ** Step 2: send one geometry
 
-The client below is the whole conversation.
+This client script runs the full request cycle.
 It loads the schema, connects, fills one =ForceInput= with positions, atomic
 numbers and the cell, and reads energy and forces from the =PotentialResult=.
 

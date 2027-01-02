@@ -36,7 +36,7 @@ Fortran potentials keep one neighbour table per instance, so each thread also
 has its own table.
 
 =evaluate_batch= does not use that map.
-It builds one instance per worker, and no more workers than there are
+It creates one instance per worker, and no more workers than there are
 configurations.
 
 The saved parameter block in each Fortran

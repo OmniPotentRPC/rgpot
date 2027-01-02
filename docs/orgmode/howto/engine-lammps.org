@@ -101,8 +101,8 @@ An unknown element symbol stops the run.
 After the options comes one word per LAMMPS type: an element symbol, or =NULL=
 for a type the style should not see.
 The symbol sets the atomic number passed to the potential.
-=NULL= types are left out of the box the potential sees, so they are only useful
-under =pair_style hybrid/overlay=, where another style handles them.
+=NULL= types are omitted from the box the potential sees, so they are only
+useful under =pair_style hybrid/overlay=, where another style handles them.
 
 #+attr_rgpot: skip LAMMPS input, read by lmp
 #+begin_src lammps
@@ -148,8 +148,7 @@ forces on its atoms.
 The energy and the virial are tallied once, on rank 0.
 The result does not depend on the number of ranks or the domain decomposition.
 
-The cost is that of a serial evaluation plus a gather and a scatter of all atoms
-every step.
+Each step costs one serial evaluation plus a gather and a scatter of all atoms.
 More ranks do not make the potential faster; they only spread the rest of the
 LAMMPS work.
 The atom count must fit in a 32-bit int.
@@ -157,7 +156,7 @@ The atom count must fit in a 32-bit int.
 Rank 0 hands the potential the atoms in tag order on every step, so a potential
 that keeps its own pair list (=LJ=, =Morse=, =SuttonChen=, =EAMTable= and the
 other potentials on =nlist::Neighbours=) reuses it across steps.
-The list holds the pairs within the cutoff plus the potential's skin, 1 Å for
+The list stores the pairs within the cutoff plus the potential's skin, 1 Å for
 =LJ= and =EAMTable= (=skin= in =pair_coeff * * EAMTable ...=), and is kept while
 every atom stays within half the skin of where it was at the last build.
 That move is measured to the nearest periodic image, so the atoms that the
@@ -177,8 +176,8 @@ cutoff.
 For a many-body potential such as EAM it also depends on the densities at those
 atoms, and so on atoms up to twice the cutoff away.
 =pair_style eam= does not widen its ghost shell for that.
-It sums the densities in one pass over its neighbour list, exchanges them
-between the ranks, and takes the forces in a second pass.
+It sums the densities on the first traversal of its neighbour list, exchanges
+them between the ranks, and takes the forces on the next traversal.
 The domain path runs every rgpot potential that has these two stages the same
 way (see the C++ interface under per-atom energy below).
 
@@ -222,8 +221,9 @@ Its force stage evaluates owned centres on the full list and writes the forces
 on ghosts for the same reverse communication.
 
 =pair_style eam= sends \(F'(\rho)\) instead of \(\rho\).
-Sending \(\rho\) and taking \(F'\) of the ghosts on every rank means a potential
-needs two stages, not a third one between the reverse and the forward exchange.
+Sending \(\rho\) and taking \(F'\) of the ghosts on every rank keeps the
+potential to two stages instead of adding an extra stage between the reverse and
+forward exchanges.
 The messages are the same size, one value per density and atom, and the extra
 work is one spline evaluation per ghost.
 
@@ -231,7 +231,8 @@ Energies and virials follow the convention of the native styles.
 A pair that one rank lists counts fully there.
 Under =newton off= a pair of an owned atom and a ghost is listed on both ranks,
 and each counts half.
-The site energy, \(F(\rho_i)\) for EAM, counts on the rank that owns the atom.
+The site energy, \(F(\rho_i)\) for EAM, counts on the rank responsible for the
+atom.
 LAMMPS sums the energy and the virial over the ranks.
 A rank that owns no atoms still takes part in the exchanges.
 
@@ -253,8 +254,8 @@ another order.
 =mode domain= takes the domain path even on one rank, and stops at =init= when
 the potential cannot use it.
 
-The gather path sees the periodic box, not the neighbour list, so it does not
-know which pairs LAMMPS keeps off that list.
+The gather path reads only the periodic box rather than the LAMMPS neighbour
+list, so it cannot observe pair exclusions.
 =mode auto= therefore takes the domain path on one rank too when
 
 - the run is two dimensional (=dimension 2=), where LAMMPS has no images along
@@ -382,9 +383,9 @@ With =virial fd= the global virial is the strain difference and the per-atom
 virial stays analytic.
 On the domain path =StageTally::stress= is set for a global or per-atom virial
 when the potential advertises stress.
-The strain difference is not a domain step.
-When the potential does not advertise stress, =mode domain= errors at =init=, as
-it does for any potential that cannot use that path.
+The strain-difference path runs only on gathered boxes.
+Without advertised stress, =mode domain= errors at =init=, as it does for any
+potential unsupported on that path.
 Only =mode auto= falls back to the gather path.
 When the potential returns a stress, that stress is the global virial.
 Otherwise, and always with =pair_style rgpot cutoff virial fd=, each component
@@ -461,7 +462,7 @@ gathers.
 
 The engine form and the other potentials (=SWSi1985=, =TersoffSi=, =EAMCell= and
 the Fortran potentials) have no per-atom split.
-A per-atom request with them stops the run with an error that names the
+A per-atom request with them stops the run with an error identifying the
 potential, for example
 =pair_style rgpot: the rgpot potential TersoffSi has no per-atom energy or virial=.
 
@@ -519,7 +520,7 @@ The meson test =lammps_lj= runs LAMMPS =pair_style lj/cut= with
 
 With =lammps_exe= set and pytest installed, the test =lammps_pair_rgpot= runs.
 It drives =engines/lammps/test_pair_rgpot.py= against that binary.
-The numbers below are from one run; the tests assert looser bounds.
+These numbers come from one run; the tests assert looser bounds.
 
 - Jiggled fcc Lennard-Jones against =lj/cut= with shifted energy.
   The parameters are \(u_0 = 0.0104\) eV, \(\psi = 3.40\) Å and an 8.5 Å cutoff.
@@ -617,7 +618,7 @@ The numbers below are from one run; the tests assert looser bounds.
   range is twice the cutoff.
 - =StagedTest= (C++) splits a periodic box into one to three slabs and adds a
   host that owns no atoms.
-  Each host holds the images within the cutoff and a 1 Å skin as copies, and
+  Each host keeps the images within the cutoff and a 1 Å skin as copies, and
   builds a half list as LAMMPS does, with =newton= on and off, in shuffled order
   and with marked entries.
   The two stages with the exchange between them give the owned atoms the forces,
@@ -629,7 +630,7 @@ The numbers below are from one run; the tests assert looser bounds.
 - =Staged3BodyTest= (C++) splits periodic silicon and silicon carbide cells into
   2, 4 and 8 slabs, and adds a triclinic cell and a slab thinner than two
   cutoffs.
-  Each host holds the images within twice the cutoff plus a skin, and builds a
+  Each host keeps the images within twice the cutoff plus a skin, and builds a
   full list with =nlist::build=.
   Summing the owned energies and reverse summing the forces on the copies
   matches =forceImpl= to a relative tolerance of 1e-10 for =StillingerWeberSi=
@@ -647,7 +648,7 @@ The numbers below are from one run; the tests assert looser bounds.
 - =units metal= and =boundary p p p= only.
 - A =special_bonds= weight between 0 and 1 is not applied, as in the many-body
   styles of LAMMPS: such a pair counts in full.
-  The same holds for a zero weight that LAMMPS leaves to the pair style, as it
+  The same applies to a zero weight that LAMMPS leaves to the pair style, as it
   does with a KSpace solver or when only one of the LJ and Coulomb weights is 0.
 - The bonds are read at =init=, so a bond that =fix bond/create= makes during a
   run on the gather path counts from the next =run=.

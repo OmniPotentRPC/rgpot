@@ -56,8 +56,8 @@
       const size_t key = si * n_species + (size_t)slot[j];
       const double r = sqrt(r2);
       const double u = r / r0[key] - 1.0;
-      const double phi = 2.0 * a[key] * exp(-p[key] * u);
-      const double psi = xi[key] * xi[key] * exp(-2.0 * q[key] * u);
+      const double phi = 2.0 * a[key] * rgpot_pair_gupta_exp(-p[key] * u);
+      const double psi = xi[key] * xi[key] * rgpot_pair_gupta_exp(-2.0 * q[key] * u);
       total += phi;
       rho[i] += psi;
       rho[j] += psi;

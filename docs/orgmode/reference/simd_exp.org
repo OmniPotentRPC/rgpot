@@ -6,7 +6,8 @@
 
 The classical pair kernels return the same bits on every x86-64 instruction set,
 on AArch64, and with any C library.
-This page lists what that rests on.
+This page describes the FMA dispatch and fixed =exp= kernel that guarantee those
+bits.
 
 ** Fused multiply-add
 

@@ -60,8 +60,8 @@ hold.
 
 Each build has a =test_list_parity= test, which runs
 =CppCore/tests/check_test_registry.py= against the configured build.
-It fails when a registered test has no line, when a test whose gate holds is
-missing, and when a test's options differ from its line.
+It fails when a registered test has no line, when a test whose gate is satisfied
+is missing, and when a test's options differ from its line.
 =tools/check_test_parity.sh= configures the plain, the RPC and cache, and the
 client-only builds with both build systems, without building them.
 It runs both checks, then compares the features each build system found and the
@@ -320,7 +320,7 @@ project, not by rgpot.
 =doi.org= redirects each one to a Wiley or AIP page, and that page answers a
 non-browser client with 403.
 The Wine leftover check in =ci/gha/test_wine_wrapper.py= matches program names.
-A harness command that merely contains the letters =ping= is not a leftover.
+A runner command that merely contains the letters =ping= is not a leftover.
 The suite runs once, on the first signal prologue.
 =tests/python/test_ase_contract.py= and =tests/python/test_qsc.py= ask the
 per-atom call for stress.

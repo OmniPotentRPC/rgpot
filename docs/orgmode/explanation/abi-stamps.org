@@ -31,7 +31,7 @@ field type; callers and libraries with different layout revisions never match.
 
 The stamp is not an ELF soversion.
 In a Meson build with =with_rust_core=, a shared =librgpot= on Linux or macOS
-exports the public C ABI of =rgpot-core= and nothing else of its archive.
+exports solely the public C ABI of =rgpot-core= from its archive.
 On macOS ld64 makes the object (=-r=,
 =-force_load= and an =-exported_symbols_list= from the same baselines); a
 Windows DLL keeps its export mechanism and links the archive as it is.
@@ -41,8 +41,8 @@ when rpc is on (=scripts/rust_core_public_object.py=).
 That link also dissolves the COMDAT groups of the C++ code in the archive.
 The final link then keeps the inline functions that =librgpot= refers to.
 =librgpot= links that object, so it exports 134 =rgpot_*= symbols, or 142 with
-rpc: the 80 of the C++ side and the 54 (or 62) of the core.
-Two of the C++ side's are =rgpot_builtin_muller_brown_new= and
+rpc: the 80 from C++ and the 54 (or 62) from the core.
+Two of the C++ exports are =rgpot_builtin_muller_brown_new= and
 =rgpot_muller_brown_config_default=, three are
 =rgpot_leps_collinear_config_historical=, =rgpot_builtin_leps_collinear_new= and
 =rgpot_builtin_leps_collinear_eval=, 22 are the =rgpot_md_session_*= entry
@@ -118,7 +118,7 @@ consumer compiled against.
 =rgpot::abi::library_stamp()= calls the exported =rgpot_cxx_layout_stamp()=: the
 stamp of the loaded library.
 =rgpot::abi::layout_compatible()= is true when revision, feature bits and hash are equal; =rgpot_cxx_layout_compatible()=
-is the same check for a caller that holds only the C struct, and returns 0 for
+is the same check for a caller passing only the C struct, and returns 0 for
 NULL.
 
 #+attr_rgpot: run link=rgpot
@@ -218,7 +218,7 @@ layout revision stays at 1.
 It raises the minor to 9 for the =rgpot_mdi_server_start= export.
 The symbol is present in every build, so a library that reports minor 9 has it.
 A build without the Cargo feature =mdi= answers the call with =RGPOT_RPC_ERROR=
-and a message that names the feature.
+and a message naming the feature.
 It raises the minor to 10 for =rgpot_rpc_client_select_orbitals=, which is an
 additive export behind =RGPOT_HAS_RPC=, so the layout revision stays at 1.
 The unreleased version raises the minor to 12 for
@@ -288,10 +288,10 @@ Soversion 12 changes no stamped type, so the layout hash is that of soversion 11
 The stamp does not cover that struct, but the exported =ORCACPot= constructor
 takes it by value, and a program compiled for soversion 11 leaves the byte
 unset.
-The stamp covers neither =nlist::NeighborList= nor =TersoffSiC=, which holds
+The stamp covers neither =nlist::NeighborList= nor =TersoffSiC=, which stores
 one.
 Both are smaller, because the record has no pair columns.
 A program compiled for soversion 11 does not load =librgpot.so.12=.
 
 Soversion 13 stamps =LJConfig::tail_correction=.
-=LJConfig= grows, and =LJPot=, which holds one, grows with it.
+=LJConfig= grows, and =LJPot=, which embeds one, grows with it.

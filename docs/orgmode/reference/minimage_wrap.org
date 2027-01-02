@@ -18,7 +18,7 @@ these functions, link it into a static program on MinGW, where the C++20 members
 of =std::string= would otherwise be defined twice.
 The loader tries, in order, the path given to
 =rgpot::nlist::setMinimageLibrary=, the path in =RGPOT_MINIMAGE_LIBRARY=,
-=libminimage= in the directory that holds =librgpot=, and =libminimage= in the
+=libminimage= in the same directory as =librgpot=, and =libminimage= in the
 library directory of the prefix rgpot was built for.
 The first candidate that loads, serves the ABI of those headers (the same major
 and layout revision), and has lattices, open axes, the wrap and the nearest
@@ -57,7 +57,7 @@ int32_t rgpot_minimage_wrap(const double *cell9, const int32_t *periodic,
 
 - Inputs :: =cell9=, the lattice; =periodic=, three ints, nonzero for an axis
   that folds; and =diffs=, =n= difference vectors as =3 * n= doubles.
-  =out= holds =3 * n= doubles and may be =diffs=.
+  =out= stores =3 * n= doubles and may be =diffs=.
 - Units :: =cell9=, =diffs= and =out= share the caller's length unit.
 - Outputs :: =out= receives each vector with its periodic components folded and
   its open components unchanged, and the call returns 0.

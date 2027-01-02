@@ -28,7 +28,7 @@ A =Setfl= density depends only on the neighbor, so ~rho_ab = rho_b~.
 The =FinnisSinclair= layout carries a density for each ordered pair of elements.
 It is the form of Finnis and Sinclair, Philosophical Magazine A 50, 45 (1984).
 Section b of an =.eam.fs= file lists F_b and then ~rho_1b~ to ~rho_Nb~, the
-density b puts at a site of each element in turn.
+density b puts at a site of each element sequentially.
 
 The potential is opt-in.
 Meson builds it with =-Dwith_eam_table=true= and CMake with
@@ -63,7 +63,7 @@ table above.
 C++ calls =rgpot::PotentialHandle::eam_table=, which throws =rgpot::Error=
 instead of returning NULL.
 
-The Rust crate holds its own evaluation of the table, in
+The Rust crate provides its own evaluation of the table, in
 =rgpot_core::eam_table=, because =rgpot-core= links no C++ kernel and the handle
 must work in a build that has none.
 =EamTablePotential::open(path, format, periodic)= builds it and
@@ -72,7 +72,7 @@ must work in a build that has none.
 cell.
 It repeats the steps of the previous section.
 Both evaluations are checked against the same LAMMPS data and against each
-other, in wide and in short cells.
+other, in wide and short cells.
 It differs from =EAMTablePot= in what it leaves out: no per-atom terms.
 The stress callback writes the Cauchy stress of a periodic cell when the caller
 asks.
@@ -98,7 +98,7 @@ The list is then rebuilt after any move and reused while the geometry stays the
 same.
 A clone starts with an empty list.
 Several threads can evaluate one potential at the same time.
-One of them holds the kept list, and the others search for their own pairs.
+One of them uses the kept list, and the others search for their own pairs.
 
 One force call on perfect fcc copper was timed on one thread
 (=RAYON_NUM_THREADS=1= and =OMP_NUM_THREADS=1=) from a release build
@@ -137,7 +137,7 @@ the cutoff.
 The crate packages the required C++ source closure, so downstream Rust crates do
 not need a separate =librgpot= installation.
 
-Python builds the C++ potential, not the Rust one:
+Python wraps the C++ potential rather than the Rust implementation:
 =rgpot.EAMTablePot(file, format)= is in [[file:python_api.org][the Python API]].
 
 * Agreement with LAMMPS
@@ -216,10 +216,10 @@ The move is measured to the nearest periodic image, so atoms that the caller
 wraps back into the cell keep the list.
 A new cell that can bring an image into reach, another atom count, or a move
 past half the skin rebuilds it.
-Another element on a site does not, as the list holds positions only.
+Another element on a site does not, as the list stores positions only.
 The pairs within the cutoff are visited in the same order with any skin, so the
-skin changes how often the list is built, not the bits of the result, and it is
-not part of =paramsKey()=.
+skin changes only rebuild frequency without altering the bits of the result, and
+it is not part of =paramsKey()=.
 =skin = 0= rebuilds the list whenever an atom moves.
 =setNeighbourMode(nlist::Mode::Stream)= walks the cells on every call and keeps
 no list.
@@ -290,8 +290,7 @@ coordinate (seed 23), removes the first atom, and runs LAMMPS with
 The cell is a 10.845 Angstrom cube, so every face spacing is 2.19 times the 4.95
 Angstrom cutoff.
 The file is
-=Cu_u3.eam= with sha256 =3436c491a4c75ea8b7141adbc6ee382a118f5fdb47f609c2a660fc1eb772599f=, the copy in the LAMMPS =potentials= directory that =CppCore/tests/data/eam_table=
-holds.
+=Cu_u3.eam= with sha256 =3436c491a4c75ea8b7141adbc6ee382a118f5fdb47f609c2a660fc1eb772599f=, the copy from the LAMMPS =potentials= directory stored under =CppCore/tests/data/eam_table=.
 The energy is -371.54901154618921 eV.
 
 | Case          | energy gap (eV) | largest force gap (eV/Angstrom) |

@@ -5,7 +5,7 @@
 
 * eOn Potentials Over rgpot
 
-The **eOn ↔ rgpot** integration gives eOn access to rgpot's quantum-chemistry
+The **eOn and rgpot** integration gives eOn access to rgpot's quantum-chemistry
 backends (**NWChem** via =nwchemc=, **CPMD** e.g. BLYP via =cpmdc=) through two
 independent roles:
 
@@ -26,7 +26,7 @@ Why the integration is shaped this way is in
 
 * Landed Work Items
 
-1. **eOn potential class** (eOn tree): =client/potentials/Rgpot/= —
+1. **eOn potential class** (eOn tree): =client/potentials/Rgpot/=,
 =RgpotPot= (eOn =Potential= subclass) over an opaque =RGPotEngine= TU that
 isolates rgpot / Cap'n Proto headers from eOn's own =Potential= type.
 2. **CPMD BLYP example** (eOn tree): =examples/rgpot_cpmd_blyp/= with the
@@ -35,7 +35,7 @@ in-process =[RgpotPot]= configuration.
 and =scripts/rgpot_nwchem_vs_socket.sh= compare =RgpotPot= against eOn's
 =SocketNWChem= on a fixed deck class.
 4. **rgpot ergonomics** (this repo): typed
-   NWChem/CPMD arms and the metatomic outputs surface in =Potentials.capnp=, the schema ledger tests (Meson suite =schema=), and the in-process CPMD timing harness (=scripts/cpmd_inprocess_vs_subprocess_timing.sh=).
+   NWChem/CPMD arms and the metatomic outputs surface in =Potentials.capnp=, the schema ledger tests (Meson suite =schema=), and the in-process CPMD timing script (=scripts/cpmd_inprocess_vs_subprocess_timing.sh=).
 =Potentials.capnp= is rgconf's =potential.capnp= at the commit
 =CppCore/rgpot/rpc/schema.pin= names.
 
@@ -82,7 +82,7 @@ See =CppCore/rgpot/NWChemPot/README.md=, =CppCore/rgpot/CPMDPot/README.md=, and
 
 * Related
 
-- =docs/orgmode/howto/eindir-anneal.org= — minimizers via embedded eindir
+- =docs/orgmode/howto/eindir-anneal.org=: minimizers via embedded eindir
 objective in =rgpot-core= (orthogonal to eOn's own optimizers, but shares the
 potential energy API story).
 - eOn user guide pages =rgpot_pot.md= / =rgpot_integration.md= (eOn tree) for

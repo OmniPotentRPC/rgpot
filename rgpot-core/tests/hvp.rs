@@ -54,7 +54,7 @@ impl Morse {
 
     /// Pair energy and its first two radial derivatives.
     fn pair(&self, de: f64, r: f64) -> (f64, f64, f64) {
-        let e = (-self.a * (r - self.re)).exp();
+        let e = rgsafemath_core::exp_certified(-self.a * (r - self.re));
         let phi = de * (1.0 - e) * (1.0 - e) - de;
         let dphi = 2.0 * de * self.a * e * (1.0 - e);
         let d2phi = 2.0 * de * self.a * self.a * e * (2.0 * e - 1.0);
@@ -490,7 +490,10 @@ fn errors(scheme: i32, steps: &[f64]) -> Vec<f64> {
 
 /// `log2` of successive error ratios when the step halves.
 fn observed_orders(errors: &[f64]) -> Vec<f64> {
-    errors.windows(2).map(|w| (w[0] / w[1]).log2()).collect()
+    errors
+        .windows(2)
+        .map(|w| rgsafemath_core::log2_certified(w[0] / w[1]))
+        .collect()
 }
 
 #[test]

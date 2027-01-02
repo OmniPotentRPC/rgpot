@@ -72,7 +72,7 @@ See [[file:sw_si.org][Stillinger-Weber silicon (1985)]].
 so a domain-decomposed host can evaluate owned atoms and reverse sum the forces
 on the copies.
 The Fortran =SWPot= kernel (=PotType::SWSi=) uses eOn's rescaled epsilon,
-2.16826 × 1.06767385 = 2.3149945 eV.
+2.16826 * 1.06767385 = 2.3149945 eV.
 The ratio of that epsilon to the published value is 1.068176741337.
 The factor 1.06767385 is copied from eOn's =SWFortran.f90= and is untraced.
 - =TersoffSiC= (=PotType::TersoffSi=) :: 1989 Tersoff kernel for silicon,
@@ -193,7 +193,7 @@ See [[file:meam.org][Modified embedded-atom method]].
 
 - =XTBPot= (=-Dwith_xtb=true=) :: GFN tight-binding methods (GFN-FF, GFN0-xTB,
   GFN1-xTB, GFN2-xTB) via the [[https://github.com/grimme-lab/xtb][xtb]] C API.
-=XTBConfig= holds the method, accuracy, electronic temperature (K), iteration
+=XTBConfig= stores the method, accuracy, electronic temperature (K), iteration
 limit, charge, unpaired electrons (=uhf=) and =warm_move=, the largest atom move
 in Angstrom that still reuses the previous wavefunction.
 Do not share one instance across threads; create separate instances for parallel
@@ -244,10 +244,9 @@ The vendored OpenMM Lepton (=third_party/lepton=) compiles the expression.
 The constructor takes an energy string and a list of names with
 =unique_ptr<PotentialBase>= children.
 It throws =std::invalid_argument= for an empty expression, no terms, a null
-term, a name that is not a Lepton identifier (including an empty name), a
-duplicate name, a name the expression does not use, an identifier in the
-expression that is not a term, and an expression Lepton cannot parse or
-differentiate.
+term, an invalid Lepton identifier (including an empty name), a duplicate name,
+an unused term name, an expression identifier absent from the term list, and an
+expression Lepton cannot parse or differentiate.
 Forces are the chain rule, with the weights from
 =ParsedExpression::differentiate(name)=.
 =D3Pot= and =D4Pot= can be children.
@@ -263,7 +262,8 @@ as one eindir objective.
 =-Dwith_cuda=true= compiles the CUDA path with nvcc.
 
 - =XcKernel= (=-Dwith_xckernel=true=) :: In-process libxckernel XC kernel.
-It is not a =Potential=.
+It implements an exchange-correlation collocation interface rather than
+=Potential=.
 
 - =MetatomicPot= (=-Dwith_metatomic=true=) :: Pre-trained ML atomistic models
   via [[https://github.com/metatensor/metatomic][metatomic]] and PyTorch, loaded
@@ -364,7 +364,7 @@ a factor that is zero or not finite.
 =validate_unit(quantity, unit)= checks a unit against a known quantity
 (=length=, =energy=, =force=, =pressure=, =momentum=, =mass=, =velocity=,
 =charge=).
-The table below holds every accepted spelling.
+The following table lists every accepted spelling.
 - RPC negotiation: Cap'n Proto =ForceInput= carries =lengthUnit= and
   =energyUnit= (default ="angstrom"= and ="eV"=).
 The server converts inbound positions and box into Angstrom before =forceImpl=,
@@ -409,7 +409,7 @@ A backend loaded through the potential profile reports a =Capabilities= message
 through =<prefix>_capabilities_result=.
 Before a session is created, =ProfileSession::load= (Rust) and
 =rgpot::abi::checked_load= (C++) compare it with the host's expectation.
-They refuse the backend with a message that names the first mismatch.
+They refuse the backend with a message identifying the first mismatch.
 =ProfileSession::load= returns a =ProfileError=, and
 =checked_load= throws =std::runtime_error=.
 
@@ -468,8 +468,8 @@ Both refuse a server whose capabilities are incompatible.
 The bridge asks again on a new connection, which it opens when the server closed
 the last one, for example in a restart.
 A server that does not implement the call answers UNIMPLEMENTED.
-The client refuses it with a message that names =Potential.getCapabilities= and
-asks for an rgpot release whose =Potentials.capnp= carries it.
+The client refuses it with a message naming =Potential.getCapabilities= and asks
+for an rgpot release whose =Potentials.capnp= carries it.
 
 A callback handle (=rgpot_potential_t=) takes the peer's message through
 =rgpot_potential_set_peer_capabilities=, which exists only when the crate is
@@ -478,7 +478,7 @@ When the peer is incompatible, =rgpot_potential_calculate=,
 =eindir_objective_eval= and =eindir_objective_grad= fail before the callback
 runs.
 =rgpot_potential_calculate= returns =RGPOT_INVALID_PARAMETER=, and
-=rgpot_last_error= holds =peer refused: <first mismatch>=.
+=rgpot_last_error= reports =peer refused: <first mismatch>=.
 A handle that never receives a message keeps the plain callback contract.
 The C entry point is listed in [[file:c_abi.org][C ABI of rgpot-core]].
 

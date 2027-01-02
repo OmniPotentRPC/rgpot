@@ -26,6 +26,6 @@ We aim to acknowledge reports promptly and coordinate disclosure once a fix is t
 In scope: remote/code-exec issues in shipped library code, unsafe defaults in public APIs,
 dependency issues in directly vendored or required components.
 
-Out of scope (unless trivially fixed): issues only in unreleased experimental branches,
+Out of scope (unless fixed with a small, self-contained patch): issues only in unreleased experimental branches,
 user-supplied models/binaries (e.g. TorchScript weights), or third-party backends (xtb,
 tblite, PyTorch/metatomic) without a clear rgpot-specific misuse.

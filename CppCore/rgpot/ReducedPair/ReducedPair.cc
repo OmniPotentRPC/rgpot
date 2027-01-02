@@ -15,6 +15,8 @@
 #include <cstdint>
 // clang-format on
 
+#include <rgsafemath_exp.h>
+
 #include "rgpot/ReducedPair/ReducedPair.hpp"
 
 namespace {
@@ -95,7 +97,7 @@ void add_pair(double *gradient, int32_t i, int32_t j, const double d[3],
 void morse_unit(double rho, double r2, double *energy, double *coef,
                 double *curv) {
   const double r = std::sqrt(r2);
-  const double a = std::exp(rho * (1.0 - r));
+  const double a = rgsafemath_exp_scalar(rho * (1.0 - r));
   *energy = a * (a - 2.0);
   *coef = 2.0 * rho * (a - a * a) / r;
   if (curv != nullptr) {
@@ -106,7 +108,7 @@ void morse_unit(double rho, double r2, double *energy, double *coef,
 void morse_general(double epsilon, double rho, double re, double r2,
                    double *energy, double *coef, double *curv) {
   const double r = std::sqrt(r2);
-  const double b = std::exp(rho * (1.0 - r / re));
+  const double b = rgsafemath_exp_scalar(rho * (1.0 - r / re));
   *energy = epsilon * b * (b - 2.0);
   *coef = epsilon * 2.0 * rho / re * b * (1.0 - b) / r;
   if (curv != nullptr) {

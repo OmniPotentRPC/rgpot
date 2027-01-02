@@ -95,10 +95,10 @@ are concatenated in slice order, so a cluster list keeps the one-thread
 order; a pair list may store its rows in a different order. Vesin merges
 per-thread lists without promising an order. Below 512 atoms a pair list
 is a direct loop over atom pairs, without cells. The loop includes a
-cell that holds one atom, and so does the image stencil on a larger
+cell with a single atom, and so does the image stencil on a larger
 cell, so that atom's periodic images inside the cutoff are listed. A
 cell narrower than twice the search radius lists every image of a pair
-inside the cutoff, not only the nearest.
+inside the cutoff, including farther periodic images beyond the nearest.
 
 Matscipy's `neighbour_list` returns whichever of pairs, distances and
 vectors the caller names in a string
@@ -198,7 +198,7 @@ A moved-from object is left as a default-constructed one with a cleared
 generation, so its next update builds from its own coordinates.
 
 `Mode::Stored` keeps a Verlet list and reuses it while every atom has moved by at most half the skin.
-The list holds partner indices and each walk takes the image from the current coordinates, so the move is measured to the nearest periodic image of the reference position: an atom that the caller wraps back through a face of the cell has moved by its step, not by a cell vector, and keeps the list.
+The list stores partner indices and each walk takes the image from the current coordinates, so the move is measured to the nearest periodic image of the reference position: an atom that the caller wraps back through a face of the cell has moved by its step, not by a cell vector, and keeps the list.
 The bins are redone after such a wrap.
 A change of the atom count or of the spec rebuilds the list, and so does a change of the cell that can bring an image into reach.
 A new edge along an open axis does not, and neither does a new length of a periodic edge of an orthogonal cell that stays longer than the spread of the atoms by more than the search radius.
@@ -220,7 +220,7 @@ When `MemAvailable` cannot be read, both modes store.
 There is no cutoff on the atom count.
 
 From 8192 atoms, with more than one thread requested, the stored index
-is gathered on contiguous atom slices when the stencil holds at least
+is gathered on contiguous atom slices when the stencil contains at least
 4096 candidates and more candidates than atoms. The slices are joined
 in atom order. Each row is sorted by partner index, which is what one
 thread stores, so the list does not depend on the slice count. Each
@@ -281,7 +281,7 @@ stream on the tiles visits each pair from the atom that comes first by
 cell and then by index. A row there takes every atom of the stencil
 cells before its own, by cell, then the atoms before it in its cell,
 then, in stencil order, the atoms after it in its cell and every atom of
-the later cells. On a stored list that holds at least 4096 candidate
+the later cells. On a stored list with at least 4096 candidate
 upper pairs (`kMinParallelHalfPairs`), once `MorsePot::kTeamFrom` opens
 a team for the thread count, from 2048 atoms on three threads and from
 24 on four or more but never on two, `MorsePot` evaluates each upper
@@ -296,7 +296,7 @@ older `libc++`: Meson checks `_LIBCPP_VERSION < 190000` and probes
 `__atomic_fetch_or`, while CMake probes `std::atomic_ref<std::uint64_t>`
 directly and then probes the compiler intrinsic fallback, failing at
 configure time if neither is supported. `fastTiles` runs only when
-`streaming()` holds, so `forCellTeam` on a stored list walks `walkStored`
+`streaming()` is true, so `forCellTeam` on a stored list walks `walkStored`
 instead of rebuilding a 27-cell tile stencil. Stillinger-Weber and Tersoff
 (`CppCore/rgpot/CentreTerms.hpp`) sum the terms of each centre into one
 force on the centre and on each partner, an energy and a strain, and add
@@ -339,7 +339,7 @@ The extra memory is the bins, the coordinates, and one scratch row.
 
 One Intel Xeon socket, 8 cores, 1 thread per core. g++ 13.3.0,
 `-O3 -DNDEBUG -fopenmp`. Each time is the median of seven warm calls
-after two discarded calls. The peak resident set below is from a
+after two discarded calls. The table lists peak resident set sizes from a
 separate process per potential, one million-atom streaming call:
 
 | potential | atoms | peak RSS (kB) |
@@ -421,7 +421,7 @@ Stored EAM at 108,000 atoms: 0.107392 s, 0.074392 s (1.44x), 0.037288 s
 (2.88x), 0.020593 s (5.22x). Streaming EAM at the same size: 0.501968 s,
 0.260581 s (1.93x), 0.132694 s (3.78x), 0.068205 s (7.36x). Two threads
 used to be slower than one because the stream recomputed the density
-exponential in a second pass. The stream now makes two cell walks, one
+exponential during the force sweep. The stream now makes two cell walks, one
 for the density and one for the forces, with the pair terms read from
 tabulated splines, and each slice keeps its own density and force rows.
 Tersoff's parallel stress used to land on one shared array. It now uses
@@ -452,7 +452,7 @@ Diamond repeats are 4, 5, 6 and 8 (512, 1,000, 1,728 and 4,096 atoms).
 
 `thread_count_bench` times the force call of each potential on a free
 cluster: the N sites of its lattice nearest one site, with Gaussian noise
-of 0.02 on each coordinate, over 16 frames in turn. LJ, with a cutoff of
+of 0.02 on each coordinate, sequentially across 16 frames. LJ, with a cutoff of
 2.5, Morse, EAM, SW and Tersoff put the cluster in the middle of a cell
 with vacuum on every side. The LJ cluster, ZBL and Sutton-Chen take no
 cell, and Sutton-Chen has no cutoff, as a global optimisation calls it.
@@ -935,7 +935,7 @@ orthogonal cell itself while a pair of atoms has at least half an image
 inside the cutoff on average, and reads the linkcell rows in a larger
 cell.
 `LJClusterPot` walks every pair of a cluster that fits inside the cutoff.
-`EMTPot` holds the Asap list. `pair_loop_bench` times each of them
+`EMTPot` wraps the Asap list. `pair_loop_bench` times each of them
 against the layer on the same eight frames, with the same work on both
 sides, and exits with 1 when the two sides differ. Above 1 in the last
 column the own loop is the faster one.
@@ -979,7 +979,7 @@ of the Asap list.
 `benches/neighbour_api_bench.py` times the public query against vesin
 0.6.2, ASE 3.29.0 and matscipy 1.3.1. FCC copper uses lattice 3.615 and
 a strict cutoff of 5. A 30-cube cell is 108,000 atoms and a 64-cube
-cell is 1,048,576. The triclinic cell is a 4×4×4 grid in
+cell is 1,048,576. The triclinic cell is a 4x4x4 grid in
 
 <!-- rgpot-doc: skip cell matrix copied from benches/neighbour_api_bench.py, not a program -->
 ```text
@@ -1082,13 +1082,13 @@ the loop above with `--threads 1,2,4,8`, its stream table takes
 
 `morse_omp_bench` (`CppCore/tests/morse_omp_bench.cc`, Meson benchmark
 `morse_omp_bench`) runs a smoke check for `MorsePot` at 1, 2, 4, 8 and
-16 threads on a 6×6×6 Cu vacancy (863 atoms, below the neighbour-list
-default of 8192 atoms), a 14×14×14 Cu vacancy (10,975 atoms, stored list)
+16 threads on a 6x6x6 Cu vacancy (863 atoms, below the neighbour-list
+default of 8192 atoms), a 14x14x14 Cu vacancy (10,975 atoms, stored list)
 and the 10,000-atom Pt cluster, checking bit-for-bit agreement against 1
 thread. On the 8-core Xeon host above (GCC 13.3.0, release build),
 evaluating each stored upper pair once and batching `simd::exp_fixed_n`
-moves the 14×14×14 Cu vacancy median from 10,795 / 11,317 / 5,771 µs at
-1 / 2 / 4 threads to 5,591 / 3,459 / 1,789 µs (1.62× at 2 threads, 3.12×
+moves the 14x14x14 Cu vacancy median from 10,795 / 11,317 / 5,771 us at
+1 / 2 / 4 threads to 5,591 / 3,459 / 1,789 us (1.62x at 2 threads, 3.12x
 at 4 threads), the 10,000-atom Pt cluster from 36,007 / 45,698 / 23,290
-µs to 25,026 / 17,672 / 9,185 µs (1.42× at 2 threads, 2.72× at 4 threads),
-and the 863-atom Cu vacancy from 805 µs to 457 µs.
+us to 25,026 / 17,672 / 9,185 us (1.42x at 2 threads, 2.72x at 4 threads),
+and the 863-atom Cu vacancy from 805 us to 457 us.

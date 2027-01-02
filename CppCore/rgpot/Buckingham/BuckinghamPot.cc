@@ -24,6 +24,8 @@
 #include <vector>
 // clang-format on
 
+#include <rgsafemath_exp.h>
+
 #include "rgpot/Buckingham/BuckinghamPot.hpp"
 #include "rgpot/nlist/ClosedInput.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
@@ -46,7 +48,7 @@ void requireFinitePositiveRange(double rho, double A, double C) {
 double BuckinghamPot::bareEnergy(const Coeff &c, double r) {
   const double r2 = r * r;
   const double r6 = r2 * r2 * r2;
-  return c.A * std::exp(-r / c.rho) - c.C / r6;
+  return c.A * rgsafemath_exp_scalar(-r / c.rho) - c.C / r6;
 }
 
 BuckinghamPot::Coeff BuckinghamPot::coefficient(double A, double rho, double C,
@@ -222,7 +224,7 @@ void BuckinghamPot::compute(const ForceInput &given, ForceOut *out,
           std::to_string(in.atmnrs[j]));
     }
     const double r = std::sqrt(r2);
-    const double rexp = std::exp(-r / c.rho);
+    const double rexp = rgsafemath_exp_scalar(-r / c.rho);
     // Powers of 1/r^2. Dividing by r^8 overflows for a tiny r, and with
     // C == 0 that division is 0 * inf.
     const double inv_r2 = 1.0 / r2;

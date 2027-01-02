@@ -67,8 +67,8 @@ pub fn zhou_cu_pair(r: f64) -> (f64, f64) {
 
 fn raw_pair(r: f64) -> (f64, f64) {
     let x = r / RE;
-    let exp_a = (-ALPHA * (x - 1.0)).exp();
-    let exp_b = (-BETA * (x - 1.0)).exp();
+    let exp_a = rgsafemath_core::exp_certified(-ALPHA * (x - 1.0));
+    let exp_b = rgsafemath_core::exp_certified(-BETA * (x - 1.0));
     let d_kappa = 1.0 + (x - KAPPA).powi(20);
     let d_lambda = 1.0 + (x - LAMBDA).powi(20);
     let phi = A_PAIR * exp_a / d_kappa - B_PAIR * exp_b / d_lambda;
@@ -88,8 +88,8 @@ pub fn zhou_cu_embedding(rho: f64) -> f64 {
         F0 + F1 * y + F2 * y * y + F3 * y * y * y
     } else {
         let z = (rho / RHO_S).max(1.0e-30);
-        let ln = z.ln();
-        FE_EMB * (1.0 - ETA * ln) * z.powf(ETA)
+        let ln = rgsafemath_core::ln_certified(z);
+        FE_EMB * (1.0 - ETA * ln) * rgsafemath_core::pow_certified(z, ETA)
     }
 }
 

@@ -166,7 +166,7 @@ exporter applies `OMP_NUM_THREADS` to torch before the compile.
 
 ## Unpack cache
 
-The first force call unpacks the `.pt2` (`aoti_unpack.hpp`) into
+The first force call extracts the `.pt2` (`aoti_unpack.hpp`) into
 `<root>/aoti/<sha256 of the .pt2>.model/` and builds the AOTI runner
 from there. `<root>` is `UmaConfig.cache_dir` (`UmaParams.cacheDir`
 for the engine), else `$RGPOT_CACHE_DIR`, else `$XDG_CACHE_HOME/rgpot`,

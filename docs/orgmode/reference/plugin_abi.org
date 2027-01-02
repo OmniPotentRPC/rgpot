@@ -9,8 +9,8 @@ The header needs only =<stddef.h>= and =<stdint.h>=.
 A plugin shared library exports one function, =rgpot_plugin_init=, of type
 =rgpot_plugin_init_fn=.
 =RGPOT_PLUGIN_API_VERSION= is 1.
-=RGPOT_PLUGIN_EXPORT= marks a symbol for export: =__declspec(dllexport)= on
-Windows, default visibility elsewhere.
+=RGPOT_PLUGIN_EXPORT= exports a symbol: =__declspec(dllexport)= on Windows,
+default visibility elsewhere.
 
 The host side is in =CppCore/rgpot/plugin/=.
 =rgpot::plugin::PluginRegistry::discover= reads =RGPOT_PLUGIN_PATH=, a list of
@@ -25,9 +25,9 @@ A plugin whose name is already registered is refused.
 The existing registration, including a built-in, keeps the name.
 The host prints =[rgpot] plugin name collision PATH: NAME is already registered=
 on standard error and =load_plugin= returns false.
-The registry always holds the built-in plugins =lennard-jones=,
+The registry always registers the built-in plugins =lennard-jones=,
 =classical-morse= and =sutton-chen=.
-When tabulated EAM is built it also holds =eam-funcfl= and =eam-setfl=.
+When tabulated EAM is built it also registers =eam-funcfl= and =eam-setfl=.
 =lennard-jones= ignores its configuration string.
 =classical-morse= reads a flat JSON object whose keys are =De=, =a=, =re=,
 =cutoff= and =switch_width=; a null string, an empty string or ="{}"= selects
@@ -39,7 +39,7 @@ Its default is periodic, unlike the C++ struct, because the plugin advertises
 null cell.
 =eam-funcfl= and =eam-setfl= read =path=, =format= (=funcfl=, =setfl= or =fs=),
 =periodic=, =stress= and =skin=.
-A string that is not a JSON object is the table path.
+Any non-JSON string is treated as the table path.
 A missing path is rejected.
 An unknown or duplicate key is rejected.
 A built-in =calculate= returns =RGPOT_PLUGIN_INVALID_PARAM= when =n_atoms= is
@@ -211,7 +211,7 @@ typedef const char *(*rgpot_plugin_last_error_fn)(
   =last_error= may be null.
 - Units :: =length_unit= and =energy_unit= set the units of every number the
   plugin sees and returns.
-- Outputs :: none; the plugin owns the descriptor.
+- Outputs :: none; the plugin manages the descriptor lifetime.
 - Errors :: the host throws =std::invalid_argument= when =descriptor_size= does
   not reach =capabilities= ("plugin descriptor is missing required fields"),
   when =api_version= differs ("plugin API version mismatch"), or when =name= is

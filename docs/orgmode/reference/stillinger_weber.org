@@ -92,15 +92,13 @@ class existed.
 - Units :: =epsilon= in eV, =sigma= in Angstrom, =a=, =lambda=, =gamma=, =A=,
   =B=, =p=, =q= and =tol= dimensionless, =cos_theta0= a cosine.
 - Outputs :: the parameters of =rgpot::StillingerWeberPot=.
-- Errors :: =fromFile= throws =std::invalid_argument= when the file cannot be
-  read, a line is not a triplet, or the file has no rows.
-  A file that cannot be opened or read throws "StillingerWeber: cannot read "
-  followed by the path.
-  The end of the file is not a read failure.
-  A failure before that end throws the same message, so a short read does not
-  return a partial table.
-  =fromStream= reads the same columns from a stream.
-  A stream that cannot be read throws "StillingerWeber: cannot read the table".
+- Errors :: =fromFile= throws =std::invalid_argument= on an unreadable file, a
+  malformed triplet line, or an empty file.
+  An open or read error throws "StillingerWeber: cannot read " followed by the
+  path.
+  Reaching EOF finishes normally, whereas an
+  I/O failure before EOF throws the same error so a short read fails instead of returning a partial table. =fromStream= reads the same columns from a stream and throws "StillingerWeber: cannot read the table" on an I/O
+  error.
   The constructor throws =std::invalid_argument= for the errors of
   =rgpot::StillingerWeberPot=.
 

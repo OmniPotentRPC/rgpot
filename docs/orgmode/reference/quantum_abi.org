@@ -143,7 +143,7 @@ The engine is =libcpmdc=, documented at
 [[https://cpmdc.rgoswami.me][cpmdc.rgoswami.me]].
 Two call styles exist.
 The one-shot calls take the parameter message on every call.
-A session holds the parameters once, and each step then passes a serialized
+A session stores the parameters once, and each step then passes a serialized
 =ForceInput= and receives an unpacked flat =PotentialResult=.
 Positions are in Angstrom and energies in Hartree.
 A gradient is in Hartree/Bohr; a force is the negative of a gradient.
@@ -250,7 +250,7 @@ CPMDCSession *cpmdc_session_create(const void *params_capnp, size_t params_capnp
 
 - Inputs :: the unpacked flat =CPMDParams= message and its size.
 - Units :: none.
-- Outputs :: a new session that holds a copy of the message.
+- Outputs :: a new session containing a copy of the message.
 - Errors :: the stub returns NULL.
 
 *** =cpmdc_session_set_params=
@@ -866,7 +866,7 @@ void mopacc_finalize(void);
 ** CP2K: =cp2kc_abi.h=
 
 The header is =CppCore/rgpot/CP2KPot/cp2kc_abi.h=.
-The shim =libcp2kc_rgpot= owns the libcp2k state: initialisation, the MPI
+The shim =libcp2kc_rgpot= manages the libcp2k state: initialisation, the MPI
 communicator, one force environment per orbital key, and the SCF convergence
 check.
 It speaks CP2K's atomic units and takes no Cap'n Proto.

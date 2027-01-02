@@ -33,6 +33,9 @@
  */
 
 #include <cmath>
+#include <rgsafemath_exp.h>
+#include <rgsafemath_log.hpp>
+#include <type_traits>
 
 namespace rgpot::ad {
 
@@ -124,15 +127,26 @@ template <typename T> Dual<T> sqrt(const Dual<T> &x) {
 
 template <typename T> Dual<T> exp(const Dual<T> &x) {
   RGPOT_AD_UNFUSED
-  using std::exp;
-  const T e = exp(x.v);
+  T e;
+  if constexpr (std::is_same_v<T, double>) {
+    e = rgsafemath_exp_scalar(x.v);
+  } else {
+    using std::exp;
+    e = exp(x.v);
+  }
   return {e, e * x.d};
 }
 
 template <typename T> Dual<T> log(const Dual<T> &x) {
   RGPOT_AD_UNFUSED
-  using std::log;
-  return {log(x.v), x.d / x.v};
+  T l;
+  if constexpr (std::is_same_v<T, double>) {
+    l = rgsafemath::log_table(x.v);
+  } else {
+    using std::log;
+    l = log(x.v);
+  }
+  return {l, x.d / x.v};
 }
 
 /// @f$x + \varepsilon_1 + \varepsilon_2@f$, the seed of a second derivative.

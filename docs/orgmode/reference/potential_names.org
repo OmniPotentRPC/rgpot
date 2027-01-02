@@ -68,7 +68,8 @@ Its =format= also accepts =eam=, =alloy=, =eam/alloy= and =eam/fs=.
 Without =format=, the suffix decides: =.eam.alloy= or =.setfl= is =setfl=,
 =.eam.fs= is =fs=, and =.eam= is =funcfl=.
 =skin= is the Verlet skin of its own pair list in Angstrom, 1 by default (see
-:doc:`eam_table`); it changes how often the list is rebuilt, not the result.
+:doc:`eam_table`); it changes rebuild frequency while leaving the result
+unchanged.
 =SuttonChen= and =EAMTable= are built periodic.
 The host asks for the stress because =caps().stress= is true.
 Their config stress flag stays off, so a force-only call skips the virial.
@@ -120,7 +121,7 @@ An unknown name stops with a message that lists the names this build accepts.
 An option the potential does not take, an option given twice, or a value that is
 not a number (or not an integer, for SuttonChen =n= and =m=, for MEAM =periodic=
 and =stress=, for Buckingham, Born and Mie =shift=, and for StillingerWeber
-=threebody=) stops with a message that names the option.
+=threebody=) stops with a message identifying the option.
 A Buckingham, Born or Mie =shift= other than =0= or =1= is rejected.
 A StillingerWeber =threebody= other than =0= or =1= throws "StillingerWeber:
 threebody is 0 or 1".

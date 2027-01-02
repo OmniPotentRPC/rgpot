@@ -51,7 +51,7 @@ tags][Pre-release / RC tags]]).
 Requires [[https://docs.cocogitto.io][cocogitto]] *7+* locally and in CI
 (=setup-ci-tools= installs cocogitto 7.0.0 for =release-prepare.yml=), plus a
 normal Rust toolchain so =potctl= (=potctl/= workspace crate;
-=cargo run -p potctl -- …=) can run lockstep commands.
+=cargo run -p potctl -- ...=) can run lockstep commands.
 In =release.yml= and =release-prepare.yml=, the =setup-ci-tools= action builds a
 portable =potctl= (an =x86_64-unknown-linux-musl= binary on Linux, a universal
 binary on macOS).
@@ -71,10 +71,10 @@ Tooling:
 | =potctl= (=potctl/=, =publish = false=) | Project CLI: =release sync= / =release assert= / =release notes= |
 | =.github/actions/setup-ci-tools= | Build =potctl= (+ optional =cog=) once with =Swatinem/rust-cache=; optional artifact upload |
 | =.github/actions/restore-ci-tools= | Later jobs/runners: download =ci-tools= artifact, put =bin/= on =PATH= (no second cargo build) |
-| =.github/workflows/release.yml= | Staged on =v*=: =tools= → =gate= → (=cpp-smoke= ∥ =rust-test=) → =publish= (stable) or =publish-skip-rc= (pre-release) → =gh-release= |
+| =.github/workflows/release.yml= | Staged on =v*=: =tools=, then =gate=, then =cpp-smoke= and =rust-test= in parallel, then =publish= (stable) or =publish-skip-rc= (pre-release), then =gh-release= |
 | =.github/workflows/publish.yml= | On =v*= tags: =cargo publish --locked --no-verify -p rgpot-core= with a crates.io trusted-publishing token |
 | =.github/workflows/wheels.yml= | On =v*= tags: builds and tests the Python wheels and uploads them to PyPI, first the Linux wheels, then the macOS wheels with the source package |
-| =.github/workflows/release-prepare.yml= | Pull requests that touch release files, and =workflow_dispatch=: =tools= (=potctl=+=cog= artifact) → =prepare= (lockstep, towncrier draft, =cargo check=, cog dry-run, cog check) |
+| =.github/workflows/release-prepare.yml= | Pull requests that touch release files, and =workflow_dispatch=: =tools= (=potctl=+=cog= artifact), then =prepare= (lockstep, towncrier draft, =cargo check=, cog dry-run, cog check) |
 | =.github/workflows/stack-scripts.yml= | Once a week and by =workflow_dispatch=: the tutorial commands =ase-anneal-compare=, =pes-double-well= and =eon-min-landscape= from the locked pixi environments |
 | =CI (orchestrator)= / =towncrier= | =towncrier check= on PRs (orchestrator job) |
 | =CI (orchestrator)= / potentials | Feature-gated C++ backends (xtb+tblite, tblite 0.6, metatomic/vesin, engine plugins, plugins) on PRs |
@@ -119,7 +119,7 @@ Types (see =towncrier.toml=): =breaking= (section Breaking, listed first),
 =scripts/check_news_fragments.py= does not check the type.
 Preview with =uvx towncrier build --draft= or =pixi r towncrier-draft=.
 
-A fragment holds only the text of the entry.
+A fragment contains only the text of the entry.
 The template =ci/release-notes.md= writes the bullet and the heading, so:
 
 - Do not start a fragment with a list marker.
@@ -143,9 +143,9 @@ The =pull_request= trigger in =.github/workflows/ci-orchestrator.yml= reads:
 #+attr_rgpot: syntax excerpt of the orchestrator workflow trigger
 #+begin_src yaml
 pull_request:
+  types: [opened, synchronize, reopened, closed]
   branches: [main, develop]
   paths-ignore:
-    - docs/**
     - '**/*.md'
     - newsfragments/**
     - LICENSE
@@ -155,7 +155,7 @@ The workflow skips a pull request whose files all match these patterns.
 Such a pull request runs neither the =towncrier= job nor the =prek= job.
 The =prek= job runs the fragment checker.
 Any other pull request runs the =towncrier= job, so it needs a fragment.
-This covers code, build files and CI files such as the workflows.
+This covers code, =docs/=, build files and CI files such as the workflows.
 The job runs =potctl ci towncrier-check --compare-with <base sha>=.
 That command runs =towncrier check=, which fails without a new fragment.
 =towncrier check= passes without one when the pull request changes
@@ -218,7 +218,7 @@ The prepare check ignores that subject as well.
    =cog bump= runs the =pre_bump_hooks= of =cog.toml= in this order:
 
    - =cargo run -q -p potctl --bin potctl -- release sync {{version}}= writes
-     =[workspace.package] version= in =Cargo.toml= and nothing else
+     only =[workspace.package] version= in =Cargo.toml=
    - =uvx towncrier build --yes --version {{version}}= updates =CHANGELOG.md=
      and clears the fragments
    - =pixi r -e version release-cog= regenerates the copies, and takes the
@@ -284,7 +284,7 @@ git push origin HEAD --follow-tags
   share the semver in =Cargo.toml= (optionally with a =-[a-z0-9.]+= suffix for
   RCs).
   =potctl= keeps its own version, because it does not publish.
-- *One global tag*: =vX.Y.Z= or =vX.Y.Z-rc.N= (not =rgpot-core-v…=).
+- *One global tag*: =vX.Y.Z= or =vX.Y.Z-rc.N= (not =rgpot-core-v...=).
 - *Crate publish* ships =rgpot-core= only; =release.yml= publishes it on stable
   tags and =publish.yml= on every =v*= tag.
   C++ consumers track the git tag / source tarball, not crates.io.

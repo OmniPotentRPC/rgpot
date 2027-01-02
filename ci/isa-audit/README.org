@@ -16,7 +16,7 @@ The baseline is x86-64 on x86_64 files and armv8-a on aarch64 files.
 ~--baseline x86-64-v2~ also accepts SSE3, SSSE3, SSE4.1, SSE4.2 and
 POPCNT.
 ENDBR (~cet_ibt~) is baseline because it is a NOP on CPUs without CET.
-TZCNT is baseline for the same reason.
+TZCNT is baseline as well because it is a NOP-like legacy encoding on older CPUs.
 Its encoding is ~F3 0F BC~ (with REX, ~F3 48 0F BC~), which is REP BSF.
 LLVM emits that form for count-trailing-zeros on x86-64 with no ~-mbmi~
 (LLVM D130956 and D132520).
@@ -24,8 +24,7 @@ It does not trap.
 ~andn~ is a different BMI1 encoding and stays above the baseline.
 ~rdssp~ and ~incssp~ (~cet_ss~) are baseline only in unwinder code.
 On aarch64, hint-space instructions (~bti~, ~paciasp~, ~autiasp~ and
-the other pointer-authentication hints) are baseline for the same
-reason: they do not trap on armv8.0.
+the other pointer-authentication hints) are baseline because they do not trap on armv8.0.
 SVE, SVE2, SME, LSE atomics, FCMA, dot-product, I8MM, BF16 and the
 other named extensions are not baseline.
 A macOS arm64 Mach-O slice is the exception for ~lse~ and ~rcpc~.

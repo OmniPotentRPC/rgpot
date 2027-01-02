@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <rgsafemath_exp.h>
 #include <cstdint>
 #include <cstring>
 #include <stdexcept>
@@ -590,7 +591,7 @@ void MEAMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     const Element &eb = elem[static_cast<std::size_t>(tb)];
     const double x = r / eb.re - 1.0;
     for (int l = 0; l < 4; ++l) {
-      double v = eb.rho0 * std::exp(-eb.beta[l] * x);
+      double v = eb.rho0 * rgsafemath_exp_scalar(-eb.beta[l] * x);
       if (ialloy == 1 && l > 0) {
         v *= eb.t[l];
       }

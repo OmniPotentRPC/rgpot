@@ -6,6 +6,8 @@
  */
 
 #include <cmath>
+#include <rgsafemath_exp.h>
+#include <rgsafemath_log.hpp>
 
 inline void vsqrt(double res[], const double a[], const int *n) {
   int nn = *n;
@@ -16,7 +18,7 @@ inline void vsqrt(double res[], const double a[], const int *n) {
 inline void vexp(double res[], const double a[], const int *n) {
   int nn = *n;
   for (int i = 0; i < nn; i++)
-    res[i] = exp(a[i]);
+    res[i] = rgsafemath_exp_scalar(a[i]);
 }
 
 inline void vrec(double res[], const double a[], const int *n) {
@@ -28,5 +30,5 @@ inline void vrec(double res[], const double a[], const int *n) {
 inline void vlog(double res[], const double a[], const int *n) {
   int nn = *n;
   for (int i = 0; i < nn; i++)
-    res[i] = log(a[i]);
+    res[i] = rgsafemath::log_table(a[i]);
 }

@@ -57,7 +57,7 @@ impl Morse {
 
     /// The pair energy and its first two radial derivatives.
     fn pair(&self, r: f64) -> (f64, f64, f64) {
-        let e = (-self.a * (r - self.re)).exp();
+        let e = rgsafemath_core::exp_certified(-self.a * (r - self.re));
         (
             self.de * (1.0 - e) * (1.0 - e) - self.de,
             2.0 * self.de * self.a * e * (1.0 - e),
@@ -453,7 +453,9 @@ fn last_error() -> String {
 }
 
 fn direction(dim: usize) -> Vec<f64> {
-    (0..dim).map(|k| (0.9 * k as f64 + 0.2).cos()).collect()
+    (0..dim)
+        .map(|k| rgsafemath_core::cos_certified(0.9 * k as f64 + 0.2))
+        .collect()
 }
 
 fn largest(v: &[f64]) -> f64 {
@@ -704,7 +706,7 @@ fn a_central_hessian_costs_6n_calls_and_converges_at_second_order() {
             .unwrap();
         largest_difference(&h, &want) / scale
     };
-    let order = (error(2e-2) / error(1e-2)).log2();
+    let order = rgsafemath_core::log2_certified(error(2e-2) / error(1e-2));
     assert!((order - 2.0).abs() < 0.1, "order {order}");
 }
 

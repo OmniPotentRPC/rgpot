@@ -728,7 +728,6 @@ The spline data are in
 =CppCore/rgpot/fortran/rgpot_lenosky.f90= as the arrays =cof_<stem>= (knot
 values) and =dof_<stem>= (the spline second derivatives at the knots), which
 descend from eOn.
-They are not copied here.
 The five stems and their knot grids are:
 
 | Stem | Role                 | Knots | Range                         |
@@ -750,7 +749,7 @@ Anchor values read from the source, first and last knot of each =cof_*= array:
 | =cof_ggg= | 5.25416          | 5.61799         |
 
 I did not compare the arrays with the tables of the paper.
-=lenosky_params_t= holds only the cutoff; the splines are fixed data.
+=lenosky_params_t= stores only the cutoff; the splines are fixed data.
 
 *** Example
 

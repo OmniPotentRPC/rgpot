@@ -20,6 +20,9 @@
 #include <vector>
 // clang-format on
 
+#include <rgsafemath_exp.h>
+#include <rgsafemath_log.hpp>
+
 #include "rgpot/MEAM/MEAMModel.hpp"
 #include "rgpot/ParamHash.hpp"
 
@@ -72,7 +75,7 @@ double zbl(double r, int z1, int z2) {
   const double x = r / a;
   double result = 0.0;
   for (int i = 0; i < 4; ++i) {
-    result += c[i] * std::exp(-d[i] * x);
+    result += c[i] * rgsafemath_exp_scalar(-d[i] * x);
   }
   if (r > 0.0) {
     result = result * z1 * z2 / r * cc;
@@ -112,12 +115,17 @@ void shape_for(MEAMLattice latt, double sthe, double cthe, double s[3]) {
     s[2] = 0.0;
     break;
   case MEAMLattice::ZIG:
-  case MEAMLattice::TRI:
-    s[0] = 4.0 * std::pow(cthe, 2);
-    s[1] = 4.0 * (std::pow(cthe, 4) + std::pow(sthe, 4) - 1.0 / 3.0);
-    s[2] = 4.0 * (std::pow(cthe, 2) * (3 * std::pow(sthe, 4) + std::pow(cthe, 4)));
+  case MEAMLattice::TRI: {
+    const double c2 = cthe * cthe;
+    const double c4 = c2 * c2;
+    const double s2 = sthe * sthe;
+    const double s4 = s2 * s2;
+    s[0] = 4.0 * c2;
+    s[1] = 4.0 * (c4 + s4 - 1.0 / 3.0);
+    s[2] = 4.0 * (c2 * (3 * s4 + c4));
     s[2] -= 0.6 * s[0];
     break;
+  }
   default:
     s[0] = 0.0;
     break;
@@ -399,13 +407,13 @@ bool MEAMModel::G(double gamma, int ibar, double *value, double *slope) const {
     return true;
   }
   case 1: {
-    const double g = std::exp(gamma / 2.0);
+    const double g = rgsafemath_exp_scalar(gamma / 2.0);
     *value = g;
     *slope = g / 2.0;
     return true;
   }
   case 3: {
-    const double g = 2.0 / (1.0 + std::exp(-gamma));
+    const double g = 2.0 / (1.0 + rgsafemath_exp_scalar(-gamma));
     *value = g;
     *slope = g * (2.0 - g) / 2;
     return true;
@@ -432,7 +440,7 @@ double MEAMModel::embedding(int element, double rhobar, double *slope) const {
   const MEAMElement &e = m_p.m_elements[static_cast<std::size_t>(element)];
   const double aec = e.asub * ec(element);
   if (rhobar > 0.0) {
-    const double lrb = std::log(rhobar);
+    const double lrb = rgsafemath::log_table(rhobar);
     *slope = aec * (1.0 + lrb);
     return aec * rhobar * lrb;
   }
@@ -457,14 +465,15 @@ double MEAMModel::rose(double r, int i, int j) const {
       a3 = m_p.m_repuls[at];
     }
     const double ecij = m_p.m_ec[at];
+    const double e_neg = rgsafemath_exp_scalar(-astar);
     if (m_p.m_erose_form == 1) {
       result = -ecij *
                (1 + astar + (-m_p.m_attrac[at] + m_p.m_repuls[at] / r) * cube(astar)) *
-               std::exp(-astar);
+               e_neg;
     } else if (m_p.m_erose_form == 2) {
-      result = -ecij * (1 + astar + a3 * cube(astar)) * std::exp(-astar);
+      result = -ecij * (1 + astar + a3 * cube(astar)) * e_neg;
     } else {
-      result = -ecij * (1 + astar + a3 * cube(astar) / (r / reps)) * std::exp(-astar);
+      result = -ecij * (1 + astar + a3 * cube(astar) / (r / reps)) * e_neg;
     }
   }
   return result;
@@ -754,7 +763,7 @@ void MEAMModel::reference_density() {
       const int z2 = second_neighbours(latt, cmin(a, a, a), cmax(a, a, a),
                                        stheta(a, a), &arat, &scrn);
       const double rho0_2nn =
-          m_p.m_elements[ia].rho0 * std::exp(-m_p.m_elements[ia].beta[0] * (arat - 1.0));
+          m_p.m_elements[ia].rho0 * rgsafemath_exp_scalar(-m_p.m_elements[ia].beta[0] * (arat - 1.0));
       rho0 += z2 * rho0_2nn * scrn;
     }
     m_rho_ref[ia] = rho0 * gbar;
@@ -799,8 +808,8 @@ void MEAMModel::reference_t(double *t11, double *t21, double *t31, double *t12,
   default: {
     const double a1 = r / re(a) - 1.0;
     const double a2 = r / re(b) - 1.0;
-    const double rhoa01 = rho0(a) * std::exp(-beta(a, 0) * a1);
-    const double rhoa02 = rho0(b) * std::exp(-beta(b, 0) * a2);
+    const double rhoa01 = rho0(a) * rgsafemath_exp_scalar(-beta(a, 0) * a1);
+    const double rhoa02 = rho0(b) * rgsafemath_exp_scalar(-beta(b, 0) * a2);
     if (latt == MEAMLattice::L12) {
       const double rho01 = 8 * rhoa01 + 4 * rhoa02;
       *t12 = ta1;
@@ -828,14 +837,14 @@ void MEAMModel::reference_densities(double r, int a, int b, double *rho01,
   const double a1 = r / re(a) - 1.0;
   const double a2 = r / re(b) - 1.0;
 
-  const double rhoa01 = rho0(a) * std::exp(-beta(a, 0) * a1);
-  const double rhoa11 = rho0(a) * std::exp(-beta(a, 1) * a1);
-  const double rhoa21 = rho0(a) * std::exp(-beta(a, 2) * a1);
-  const double rhoa31 = rho0(a) * std::exp(-beta(a, 3) * a1);
-  const double rhoa02 = rho0(b) * std::exp(-beta(b, 0) * a2);
-  const double rhoa12 = rho0(b) * std::exp(-beta(b, 1) * a2);
-  const double rhoa22 = rho0(b) * std::exp(-beta(b, 2) * a2);
-  const double rhoa32 = rho0(b) * std::exp(-beta(b, 3) * a2);
+  const double rhoa01 = rho0(a) * rgsafemath_exp_scalar(-beta(a, 0) * a1);
+  const double rhoa11 = rho0(a) * rgsafemath_exp_scalar(-beta(a, 1) * a1);
+  const double rhoa21 = rho0(a) * rgsafemath_exp_scalar(-beta(a, 2) * a1);
+  const double rhoa31 = rho0(a) * rgsafemath_exp_scalar(-beta(a, 3) * a1);
+  const double rhoa02 = rho0(b) * rgsafemath_exp_scalar(-beta(b, 0) * a2);
+  const double rhoa12 = rho0(b) * rgsafemath_exp_scalar(-beta(b, 1) * a2);
+  const double rhoa22 = rho0(b) * rgsafemath_exp_scalar(-beta(b, 2) * a2);
+  const double rhoa32 = rho0(b) * rgsafemath_exp_scalar(-beta(b, 3) * a2);
 
   const MEAMLattice lat = lattice(a, b);
   const int zij = meam_coordination(lat);
@@ -967,8 +976,8 @@ void MEAMModel::reference_densities(double r, int a, int b, double *rho01,
     double scrn = 0.0;
     int z2nn = second_neighbours(lat, cmin(a, a, b), cmax(a, a, b), stheta(a, b),
                                  &arat, &scrn);
-    const double rhoa01nn = rho0(a) * std::exp(-beta(a, 0) * (arat * r / re(a) - 1.0));
-    const double rhoa02nn = rho0(b) * std::exp(-beta(b, 0) * (arat * r / re(b) - 1.0));
+    const double rhoa01nn = rho0(a) * rgsafemath_exp_scalar(-beta(a, 0) * (arat * r / re(a) - 1.0));
+    const double rhoa02nn = rho0(b) * rgsafemath_exp_scalar(-beta(b, 0) * (arat * r / re(b) - 1.0));
     if (lat == MEAMLattice::L12) {
       // The second neighbours of an L12 pair are screened by a different
       // mix of first neighbours for each of the two elements.

@@ -17,16 +17,16 @@ Two limits apply to every call.
 - Forces are not returned.
   Over RPC the reply has =forcesValid = false= and an empty =forces= list.
   In process every entry of =ForceOut::F= is a NaN.
-- The caller owns the mapping from a geometry to its orbital file. rgpot does
-  not run the density functional step that produces the orbitals.
+- The caller maintains the mapping from a geometry to its orbital file. rgpot
+  does not run the density functional step that produces the orbitals.
   The caller prepares one file per geometry and names it with an integer key.
 
 The class is in =CppCore/rgpot/QMCPot/= and reports =PotType::QMC=.
 It is the frontend of the split qmcpackc engine: it opens =libqmcpackc= at run
 time and keeps one engine session.
 The engine renders the input, runs QMCPACK, reads the =scalar.dat= and estimates
-the error, so rgpot links no QMCPACK library and carries no QMCPACK code, parser
-or estimator.
+the error, so rgpot neither links QMCPACK nor bundles QMCPACK code, parsers, or
+estimators.
 The energy of a geometry is cumulative.
 A call for the geometry of the call before it makes the engine sample further
 and pool the new blocks with the earlier ones, so the error bar shrinks from
@@ -47,7 +47,7 @@ The library is opened when a =QMCPot= is configured: from
 =QMCConfig::engine_path= when it is set, otherwise from =QMCPACKC_LIBRARY=,
 =RGPOT_QMCPACKC_ENGINE= or the default names of =libqmcpackc=.
 Build it from the qmcpackc repository, whose default build runs the =qmcpack=
-executable as a child process and needs no QMCPACK to compile.
+executable as a child process and compiles without QMCPACK installed.
 
 #+attr_rgpot: syntax runs the QMCPot tests of a build with the RPC stack
 #+begin_src bash
@@ -63,9 +63,9 @@ over it.
 ** Write the two templates
 
 The input is yours, in two files.
-The system template holds the project, the particle sets, the wavefunction and
+The system template defines the project, the particle sets, the wavefunction and
 the Hamiltonian, and no =qmc= section.
-The section template holds one =qmc= element, the sampling section the engine
+The section template defines one =qmc= element, the sampling section the engine
 runs once or many times.
 The engine substitutes tokens in both.
 The system template must hold =@RGPOT_POSITIONS@=; every other token is
@@ -120,7 +120,7 @@ A template that uses none of the optional tokens fixes those choices itself.
 ** Configure the arm
 
 The =qmcpack= arm of =PotentialConfig= carries a =QmcpackParams=.
-=QMCConfig= holds the same fields in process.
+=QMCConfig= stores the same fields in process.
 
 | Field                     | Default   | Meaning                                                      |
 |---------------------------+-----------+--------------------------------------------------------------|
@@ -132,14 +132,15 @@ The =qmcpack= arm of =PotentialConfig= carries a =QmcpackParams=.
 | =timeStep=                | 0         | Fills =@RGPOT_TIMESTEP@=; 0 leaves it to the section         |
 | =blocksPerSection=        | 0         | Fills =@RGPOT_BLOCKS@=; 0 leaves the count to the section    |
 | =stepsPerBlock=           | 0         | Fills =@RGPOT_STEPS@=; 0 leaves the count to the section     |
-| =targetEnergyUncertainty= | 0         | Pooled standard error to reach; 0 sets no target             |
+| =targetEnergyUncertainty= | 0         | Pooled standard error to reach; 0 disables the target        |
 | =maxBlocks=               | 0         | Most pooled blocks of one geometry; required with a target   |
 | =equilibrationBlocks=     | 0         | Leading blocks discarded from a section that starts new walkers; 0 chooses the count from the series |
 | =energyUnit=              | =hartree= | Unit of =LocalEnergy= in the =scalar.dat=                    |
 | =workDir=                 | empty     | Parent of the run directory; empty uses the temp directory   |
 | =orbitalFileTemplate=     | empty     | Path with =@RGPOT_ORBITAL_KEY@=                              |
 
-=command= is an argument vector, not a shell line, so no quoting applies.
+=command= is an argv vector passed directly to exec without shell parsing or
+quoting.
 In each argument,
 =@RGPOT_INPUT@= becomes the input file name and =@RGPOT_WORKDIR@= the run
 directory, which is also the working directory of the process.
@@ -152,10 +153,9 @@ a build of the engine linked to QMCPACK has it.
 
 Without =targetEnergyUncertainty= each request runs one section.
 With it, one request runs sections until the pooled standard error is at or
-below the target or the pool holds =maxBlocks= blocks, so =maxBlocks= is
+below the target or the pool reaches =maxBlocks= blocks, so =maxBlocks= is
 required with a target.
-A request that finds the target already met runs nothing and returns the pooled
-result.
+A request that finds the target already met returns the pooled result directly.
 
 #+attr_rgpot: fragment needs a potserv on port 12345 started as QMCPACK, pycapnp, libqmcpackc and QMCPACK
 #+begin_src python
@@ -192,7 +192,7 @@ and beads.
 selects =/work/h2/orbitals/image-7.h5=.
 The key belongs to one request, and a request with another key is another
 geometry to the engine: it starts a new pool.
-A request without a key, sent to a system template that holds
+A request without a key, sent to a system template containing
 =@RGPOT_ORBITAL_FILE@= or =@RGPOT_ORBITAL_KEY@=, fails before anything runs.
 Neither rgpot nor the engine checks that the file exists or that it belongs to
 the geometry; QMCPACK reports a missing file, and the wrong orbitals for a
@@ -209,7 +209,7 @@ geometry give a wrong energy without any error.
 | =PotentialResult.forces=            | empty                                                |
 
 =Capabilities.energyStochastic= is true for this backend and its operations list
-holds =energy= only, so a client can learn both before the first call.
+contains =energy= only, so a client can learn both before the first call.
 
 #+attr_rgpot: fragment continues the block above
 #+begin_src python
@@ -235,8 +235,8 @@ The Rust client call is =RpcClient::calculate_energy=, which returns an
 
 The engine computes it; its documentation has the full statement.
 QMCPACK writes one =scalar.dat= per section, with one row per block and a header
-line that names the columns, and the engine takes =LocalEnergy=,
-=LocalEnergy_sq= and =BlockWeight= by name.
+line naming the columns, and the engine takes =LocalEnergy=, =LocalEnergy_sq=
+and =BlockWeight= by name.
 
 1. A section that starts new walkers loses its leading =equilibrationBlocks=
    rows.
@@ -258,7 +258,7 @@ line that names the columns, and the engine takes =LocalEnergy=,
    ratio of the standard error at level 0 to the one reported.
 
 The call is an error while fewer than 16 rows are pooled.
-When the level reported holds fewer than 16 merged blocks the estimate was still
+When the level reported has fewer than 16 merged blocks the estimate was still
 growing; the engine then reports the largest standard error of any level and
 does not count a target as met.
 Plan a section for at least 64 blocks.
@@ -270,10 +270,10 @@ The message is the engine's and ends with the tail of what QMCPACK wrote.
 Over RPC it is the error of the =calculate= call.
 The cases are:
 
-- a =libqmcpackc= that cannot be loaded or lacks a symbol of the profile;
-- a command that cannot be started, exits with a non-zero status or is ended by
+- an unloadable =libqmcpackc= or one missing a profile symbol;
+- a command that fails to start, exits with a non-zero status, or terminates on
   a signal;
-- no =scalar.dat= for a section;
+- a missing =scalar.dat= for a section;
 - more than one =scalar.dat= for a section, which is a run with several twists
   or groups;
 - a malformed =scalar.dat=;

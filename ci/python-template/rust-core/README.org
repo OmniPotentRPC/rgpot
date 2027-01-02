@@ -3,8 +3,7 @@
 
 * Copy this directory
 
-The template is a scikit-build-core project.
-It builds a Rust crate as a =staticlib= with Corrosion, then a nanobind
+The template is a scikit-build-core project that compiles a Rust crate as a =staticlib= with Corrosion, then compiles a nanobind
 module =rust_core_demo._core=.
 The importable package lives at =python/rust_core_demo/=.
 Python never calls a symbol that the C ABI does not export.

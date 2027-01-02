@@ -46,6 +46,11 @@ public:
   /// Rotations stay on the per-system path, which owns that average.
   void forceBatchImpl(const ForceBatch &batch) const override;
 
+  /// Exact Hessian-vector product H v via Torch higher-order autograd
+  /// (reverse-over-reverse through differentiable neighbour pair vectors).
+  void hessianVectorImpl(const ForceInput &in, const double *v,
+                         double *hv_out) const override;
+
   /// Change the charge and multiplicity the model reads. The parameter key
   /// follows, so a result cached under the previous values is never served for
   /// the new ones.
@@ -71,7 +76,8 @@ public:
   [[nodiscard]] PotCaps caps() const noexcept override {
     return {.reentrancy = Reentrancy::SharedInstance,
             .perImageInstances = true,
-            .batched = true};
+            .batched = true,
+            .analyticHvp = true};
   }
 
 private:
@@ -101,6 +107,12 @@ private:
   computeNeighbors(metatomic_torch::NeighborListOptions request, long nAtoms,
                    const double *positions, const double *box,
                    const bool periodic[3]) const;
+
+  metatensor_torch::TensorBlock computeNeighborsAutograd(
+      metatomic_torch::NeighborListOptions request, long nAtoms,
+      const double *positions, const double *box, const bool periodic[3],
+      const torch::Tensor &torch_positions,
+      const torch::Tensor &torch_cell) const;
 
   void attachSystemExtras(const metatomic_torch::System &system) const;
 };

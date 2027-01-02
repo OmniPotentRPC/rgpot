@@ -5,6 +5,8 @@
 #include <assert.h>
 #include <cmath>
 #include <iostream>
+#include <rgsafemath_exp.h>
+#include <rgsafemath_log.hpp>
 #include <string.h>
 
 using std::cerr;
@@ -263,7 +265,7 @@ void EMTDefaultParameterProvider::calc_cutoff() {
   r = cutoff * 2.0 * std::sqrt(static_cast<double>(shell0 + 1)) /
       (std::sqrt(static_cast<double>(shell0)) +
        std::sqrt(static_cast<double>(shell0 + 1)));
-  cutslope = std::log(9999.0) / (r - cutoff);
+  cutslope = rgsafemath::log_table(9999.0) / (r - cutoff);
 #if 0
   cerr << "cutoff " << cutoff << endl;
   cerr << "maxseq " << maxseq << endl;
@@ -288,12 +290,12 @@ void EMTDefaultParameterProvider::calc_gammas() {
     for (int is = 0; is < shell1 - 1 && is < 5; is++) // !!!!! xxxxx
     {
       d = std::sqrt(static_cast<double>(is + 1)) * Beta * e->seq;
-      w = 1. / (1. + std::exp(cutslope * (d - cutoff)));
-      e->gamma1 += w * shellpop[is] * std::exp(-d * e->eta2);
-      e->gamma2 += w * shellpop[is] * std::exp(-d * e->kappa / Beta);
+      w = 1. / (1. + rgsafemath_exp_scalar(cutslope * (d - cutoff)));
+      e->gamma1 += w * shellpop[is] * rgsafemath_exp_scalar(-d * e->eta2);
+      e->gamma2 += w * shellpop[is] * rgsafemath_exp_scalar(-d * e->kappa / Beta);
     }
-    e->gamma1 /= shellpop[0] * std::exp(-Beta * e->seq * e->eta2);
-    e->gamma2 /= shellpop[0] * std::exp(-e->seq * e->kappa);
+    e->gamma1 /= shellpop[0] * rgsafemath_exp_scalar(-Beta * e->seq * e->eta2);
+    e->gamma2 /= shellpop[0] * rgsafemath_exp_scalar(-e->seq * e->kappa);
   }
 }
 

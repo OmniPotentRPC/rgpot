@@ -629,3 +629,18 @@ TEST_CASE("RGPOT_CACHE_DIR unpacks without touching the temporary directory",
   for (const auto &path : unpacks_in_tmp(tmp_before, u.dir, sha256(data)))
     FAIL("unpacked files in " << path);
 }
+
+TEST_CASE("has_model inspects AOTI model presence without unpacking",
+          "[aoti][unpack]") {
+  Scratch s;
+  const auto pkg = write_package(s.path, "fake.pt2", zip(fake_members("w0")));
+  REQUIRE(unpack::has_model(pkg, "model"));
+  REQUIRE(unpack::has_model(pkg, "other"));
+  REQUIRE_FALSE(unpack::has_model(pkg, "hvp"));
+  REQUIRE_FALSE(unpack::has_model(pkg, "../model"));
+  REQUIRE_FALSE(unpack::has_model(pkg, ""));
+
+  const auto junk = write_package(s.path, "junk.pt2", bytes("not a zip"));
+  REQUIRE_FALSE(unpack::has_model(junk, "model"));
+  REQUIRE_FALSE(unpack::has_model(s.path / "missing.pt2", "model"));
+}

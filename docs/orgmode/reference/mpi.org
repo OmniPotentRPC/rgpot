@@ -18,7 +18,7 @@ meson setup bbdir -Dwith_tests=true -Dwith_rpc=true -Dwith_mpi=enabled
 =disabled= does not build =librgpot_mpi=.
 
 =librgpot= never links MPI.
-=librgpot_mpi= (meson dependency and pkg-config name =rgpot-mpi=) holds every
+=librgpot_mpi= (meson dependency and pkg-config name =rgpot-mpi=) contains every
 MPI call of the calculator groups.
 =bindCalculators= and =calculatorsUseMpi= load it with =dlopen= on first use, so
 a host that never asks for calculator groups never maps =libmpi= or its

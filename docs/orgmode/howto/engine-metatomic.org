@@ -58,7 +58,7 @@ data it declares in =requested_inputs=:
 
 Each is a =TensorMap= with one block, one sample (=system=) and one property
 named after the value: =charge=, =spin_multiplicity= or =spin=.
-A model declares the names it reads and nothing else:
+A model declares only the names it reads:
 
 #+attr_rgpot: fragment excerpt of a metatomic model class
 #+begin_src python

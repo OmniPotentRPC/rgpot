@@ -367,6 +367,37 @@ inline void remove_leftovers(const fs::path &aoti_dir,
 
 } // namespace detail
 
+/// Return true when `package` is a readable AOTI ZIP archive containing a
+/// compiled `.so` for `model` under `data/aotinductor/<model>/`.
+inline bool has_model(const fs::path &package, const std::string &model) {
+  if (!detail::safe_model_name(model))
+    return false;
+  try {
+    zip::ZipReader archive(package, "UmaPot", "AOTI package");
+    const auto &entries = archive.entries();
+    if (entries.empty())
+      return false;
+    std::string prefix;
+    if (entries.size() >= 2) {
+      const auto p0 = entries[0].name.substr(0, entries[0].name.find('/'));
+      const auto p1 = entries[1].name.substr(0, entries[1].name.find('/'));
+      if (!p0.empty() && p0 == p1 && p0 != entries[0].name)
+        prefix = p0 + "/";
+    }
+    const std::string model_prefix = prefix + "data/aotinductor/" + model + "/";
+    for (const auto &e : entries) {
+      if (e.name.empty() || e.name.back() == '/')
+        continue;
+      if (detail::starts_with(e.name, model_prefix) &&
+          detail::ends_with(e.name, ".so"))
+        return true;
+    }
+    return false;
+  } catch (...) {
+    return false;
+  }
+}
+
 /// Unpack `package` under `root` and return the unpacked paths. A valid
 /// earlier unpack of the same bytes is reused; no file is ever written
 /// outside `root`.

@@ -8,26 +8,26 @@ This layout is **better than eleven hand-edited workflows with pin drift**, but 
 | What is OK | What is still rough |
 |------------|---------------------|
 | One PR/main entrypoint (`ci-orchestrator.yml`) + `CI gate` for ruleset | Orchestrator is **hand-maintained YAML** (~650 lines), parallel to nickel mirrors |
-| Nickel generates the five special-purpose workflows; `gha-drift` catches hand-edits there | Job bodies duplicated: orchestrator truth vs `build.ncl`/`prek.ncl`/… audit mirrors |
+| Nickel generates the five special-purpose workflows; `gha-drift` catches hand-edits there | Job bodies duplicated: orchestrator truth vs `build.ncl`/`prek.ncl`/etc. audit mirrors |
 | `plan.ncl` + `export-plan` for traceability | Plan does **not** drive `needs:` (GHA cannot wire deps from JSON mid-run) |
 | Ruleset lists orchestrator-era check names only | Cosmo/release/docs still separate (correct for triggers/secrets, more mental load) |
 
 **Why the orchestrator is hand-edited (not a virtue, a tradeoff):**
 
-1. **GHA platform limit** — only committed `.github/workflows/*.yml` at run start are
+1. **GHA platform limit:** only committed `.github/workflows/*.yml` at run start are
    executable. You always need *some* committed workflow file; you cannot "run only
    Nickel in prepare and execute generated workflows as new files in the same run."
-2. **Speed vs ergonomics on the PR** — folding build/prek/potentials/docs into one
+2. **Speed vs ergonomics on the PR:** folding build/prek/potentials/docs into one
    workflow was done by assembling real GHA YAML first so CI could go green; lifting
-   ~650 lines of multi-step `run: |` / `if:` / matrices into Nickel `m%"..."%` strings
+   the ~650-line multi-step `run: |` / `if:` / matrices block into Nickel `m%"..."%` strings
    is tedious and easy to get wrong (see cosmo `working-directory` leak inside a run
    body).
 3. **Nickel is the composition language we already ship** (`cigen` env). A second
-   generator language (Nim, Elvish, …) does **not** remove the need for committed
+   generator language (Nim, Elvish, etc.) does **not** remove the need for committed
    YAML; it adds another runtime on the authoring path unless it clearly deletes a
    whole class of bugs.
 
-**The unfriendly part is not only "hand YAML" — it is shell-as-CI-logic.**
+**The unfriendly part is both hand YAML and shell-as-CI-logic.**
 
 Long `run: |` / Nickel `m%"..."%` blocks (meson setup, torch wheel fixes, cosmo
 smoke, prek/snapper installers) are hard to review, impossible to unit-test as
@@ -39,43 +39,48 @@ Copying those blocks into `ci/gha/scripts/*.sh` is only a *mild* improvement
 
 | Approach | What it fixes | Cost / fit for rgpot |
 |----------|---------------|----------------------|
-| **A. potctl (or pixi tasks) owns steps** | GHA becomes `potctl ci meson-matrix` / `pixi r ci-build` — logic in Rust/Python/pixi, testable in normal crates | Best incremental: potctl already has `ci darwin-env`, `ci preflight`, `release assert`; extend that surface instead of more fragments |
-| **B. Nix layer (flake checks / `nix run .#ci-*`)** | Hermetic envs, fewer `setup-pixi` + apt/curl/installer one-liners in GHA; one place for tool versions; optional pure builds | Real alternative to "shell + pixi in Actions"; competes with/alongside pixi unless you deliberately dual-stack or migrate. Still need *thin* GHA (or another runner) to invoke `nix build`/`nix run` — Nix does not remove the GHA platform limit |
-| **C. Nickel only for workflow *graph*** | `orchestrator.ncl` → committed yml; `gha-drift` on everything | Fixes dual authoring; does **not** fix shell friendliness if bodies stay multiline strings |
+| **A. potctl (or pixi tasks) owns steps** | GHA becomes `potctl ci meson-matrix` / `pixi r ci-build`, with logic in Rust/Python/pixi, testable in normal crates | Best incremental: potctl already has `ci darwin-env`, `ci preflight`, `release assert`; extend that surface instead of more fragments |
+| **B. Nix layer (flake checks / `nix run .#ci-*`)** | Hermetic envs, fewer `setup-pixi` + apt/curl/installer one-liners in GHA; one place for tool versions; optional pure builds | Real alternative to "shell + pixi in Actions"; competes with/alongside pixi unless you deliberately dual-stack or migrate. Still need *thin* GHA (or another runner) to invoke `nix build`/`nix run`; Nix does not remove the GHA platform limit |
+| **C. Nickel only for workflow *graph*** | `orchestrator.ncl` to committed yml; `gha-drift` on everything | Fixes dual authoring; does **not** fix shell friendliness if bodies stay multiline strings |
 | **D. scripts/*.sh only** | Slightly better diffs than inline strings | Still unfriendly; treat as interim at best |
-| **E. Janet (or similar Lisp)** | One small embeddable runtime for *step/plan logic* and glue (`jpm`/`janet` in `cigen` or a tiny binary); readable loops/conditionals without bash; easy to test as normal scripts | Good middle ground if potctl shouldn't own every leg yet and you don't want full Nix. **Not** a second workflow emitter (don't compile Janet → 11 yml files). GHA still thins to `janet ci/gha/run.janet meson-job …` |
+| **E. Janet (or similar Lisp)** | One small embeddable runtime for *step/plan logic* and glue (`jpm`/`janet` in `cigen` or a tiny binary); readable loops/conditionals without bash; easy to test as normal scripts | Good middle ground if potctl shouldn't own every leg yet and you don't want full Nix. **Not** a second workflow emitter (don't compile Janet into 11 yml files). GHA still thins to `janet ci/gha/run.janet meson-job ...` |
 
 **Recommendation (opinionated):** prefer **A before more shell files**; evaluate **B**
 seriously if the goal is "CI env and steps are declarative and reproducible," not
-just "generate yml from nickel." If you want programmable steps without growing
+just "generate yml from nickel." For programmable steps without growing
 Rust/potctl or a flake yet, **E (Janet)** is more plausible than Nim/Elvish-as-emitter
 or a `scripts/*.sh` tree: one binary, lisp for control flow, shell only at the
 edges (`os/spawn` meson/cmake). Still pair with **C** later so the *graph* is nickel
-(or hand yml) and the *bodies* are `janet …` / `potctl …` / `nix run …` — one line
-each.
+(or hand yml) and the *bodies* are one-line calls to `janet`, `potctl`, or `nix run`.
 
 Do **not** add Nim/Elvish/**Janet** as a third *workflow emitter* unless it
-validates a plan/graph with real tests (then it's a linter, not an authoring path).
+validates a plan/graph with real tests (in that role it acts strictly as a linter).
 
 **Avoid:** nickel *and* hand orchestrator *and* shell fragments *and* a half-migrated
-Nix flake *and* ad-hoc Janet — strictly worse.
+Nix flake *and* ad-hoc Janet (strictly worse).
 
 ## Decided architecture (pixi stays; no Nix for now)
 
 | Layer | Owner | Role |
 |-------|--------|------|
-| **Workflow graph / matrices / `needs:` / triggers** | **Nickel** (`ci/gha/*.ncl` → committed yml; goal: include `orchestrator.ncl`) | Structure only — no meson/torch/prek installers in `m%"..."%` |
-| **Env / packages** | **pixi** (`setup-pixi`, envs `devbld` / `metatomicbld` / …) | Unchanged; not Nix |
-| **Step bodies (thin)** | **`potctl ci …`** (primary) | One line per GHA step: `potctl ci meson-test` / `cmake-test` / `build-test --sys …`. Logic + tests live in the `potctl` crate; same binary CI already stages via `setup-ci-tools` / `ensure-potctl` |
-| **GHA / host** | Thin yaml | checkout, potctl artifact, pixi, `run: potctl ci …` only |
+| **Workflow graph / matrices / `needs:` / triggers** | **Nickel** (`ci/gha/*.ncl` to committed yml; goal: include `orchestrator.ncl`) | Structure only (no meson/torch/prek installers in `m%"..."%`) |
+| **Env / packages** | **pixi** (`setup-pixi`, envs `devbld` / `metatomicbld` / etc.) | Unchanged; not Nix |
+| **Step bodies (thin)** | **`potctl ci ...`** (primary) | One line per GHA step: `potctl ci meson-test` / `cmake-test` / `build-test --sys ...`. Logic + tests live in the `potctl` crate; same binary CI already stages via `setup-ci-tools` / `ensure-potctl` |
+| **GHA / host** | Thin yaml | checkout, potctl artifact, pixi, `run: potctl ci ...` only |
 | **Janet** | *Not chosen* as the step plane | Fine as a *future* maintainer-only experiment; do not add unless potctl is deliberately kept tiny and you accept a second control-plane binary in CI |
 
 **Why potctl over Janet here (decision):**
 
-1. **Maintainers run it locally when CI fails** — not “end users of the library,” but *you* debugging a red matrix leg. Same entrypoint as Actions beats a CI-only Janet that only exists on runners.
-2. **Already on the critical path** — orchestrator builds/restores potctl every run; darwin-env, preflight, release assert are already potctl. Growing `potctl ci` avoids a second runtime in `cigen`/PATH.
-3. **Pixi stays the env plane** — potctl *invokes* pixi/meson/cargo; it does not replace pixi (and we are not doing Nix yet).
-4. **Janet would fit only if** step glue must not live in Rust *and* you accept “CI/maintainer-only lisp, never expected locally except by people who install janet.” That is a valid small-team preference, but for rgpot it splits the control plane without a strong win over potctl.
+Maintainers run `potctl` locally when CI fails, debugging a red matrix leg directly
+instead of reproducing a runner-only Janet script.
+The orchestrator already builds and restores `potctl` on every run (`darwin-env`,
+`preflight`, and `release assert` already live there), so extending `potctl ci`
+avoids adding a second runtime to `cigen` and `PATH`.
+Pixi stays the environment layer because `potctl` invokes `pixi`, `meson`, and
+`cargo` rather than replacing `pixi`.
+Janet fits only when step glue must stay out of Rust and maintainers are willing
+to install Janet locally, which splits the control plane without an advantage
+over `potctl`.
 
 **Target shape (bodies thin):**
 
@@ -102,7 +107,7 @@ Until `orchestrator.ncl` exists, edit the orchestrator directly but **prefer add
 | File | How maintained | Trigger |
 |------|----------------|---------|
 | **`ci-orchestrator.yml`** | **Hand-maintained** (primary PR CI; should become nickel-exported) | `push` `main` and `feat/**`, `PR` `main` and `develop`, `workflow_dispatch`, weekly `schedule` (docs hygiene only) |
-| `release.yml` | Nickel `release.ncl` → `gen-gha` | `v*` tags |
+| `release.yml` | Nickel `release.ncl` via `gen-gha` | `v*` tags |
 | `release-prepare.yml` | Nickel `release_prepare.ncl` | path-filtered PR + `workflow_dispatch` |
 | `ci_docs.yml` | Nickel `ci_docs.ncl` | docs build/deploy (write + gh-pages) |
 | `gpu-sim.yml` | Nickel `gpu_sim.ncl` | `workflow_dispatch` and weekly `schedule` (optional, CUDA long-range test on a simulated GPU) |
@@ -117,13 +122,13 @@ Until `orchestrator.ncl` exists, edit the orchestrator directly but **prefer add
 
 Branch protection (ruleset `main` / id `12112837`): required contexts include
 **`CI gate`**, `prepare (nickel plan)`, `prek`, `snapper semantic line breaks`,
-`towncrier fragments`, `lychee link check`, `Build documentation` — not legacy
-`Build Matrix` / standalone potentials/docs_quality workflow names.
+`towncrier fragments`, `lychee link check`, and `Build documentation` (replaces legacy
+`Build Matrix` / standalone potentials/docs_quality workflow names).
 
 ## Orchestrator stages (`ci-orchestrator.yml`)
 
 ```text
-prepare (export-plan → ci-plan.json + audit artifact)
+prepare (export-plan -> ci-plan.json + audit artifact)
     ↓
 prek ∥ docs_snapper ∥ docs_lychee ∥ towncrier(PR) ∥ ci-tools
     ↓ (after ci-tools; skipped on schedule except docs_*)
@@ -232,8 +237,8 @@ at the **start** of a run. Writing `build.yml` mid-run does **not** execute it.
 | `pixi r -e cigen nickel-fmt` | Format all `ci/gha/**/*.ncl` |
 
 Edit orchestrator jobs in **`.github/workflows/ci-orchestrator.yml`** directly; keep
-`plan.ncl` stages in sync. Optional: mirror intent in `build.ncl` / `prek.ncl` /
-`potentials.ncl` / … (audit-only via `export-plan`, not live workflows).
+`plan.ncl` stages in sync. Optional: mirror intent in `build.ncl`, `prek.ncl`,
+and `potentials.ncl` (audit-only via `export-plan`, not live workflows).
 
 Edit **release/docs/cosmo** via Nickel (`ci/gha/*.ncl`), then `gen-gha` + commit yml.
 
@@ -243,9 +248,9 @@ Edit **release/docs/cosmo** via Nickel (`ci/gha/*.ncl`), then `gen-gha` + commit
 |------|------|
 | `lib/pins.ncl` | Action / pixi / runner pins (shared by nickel modules) |
 | `lib/steps.ncl` | Reusable builders for nickel-exported workflows |
-| `plan.ncl` | Runtime plan stages → `export-plan` |
-| `build.ncl`, `prek.ncl`, `potentials.ncl`, … | Audit/reference mirrors of orchestrator jobs |
-| `release.ncl`, `ci_docs.ncl`, … | Live committed workflows via `gen-gha` |
+| `plan.ncl` | Runtime plan stages for `export-plan` |
+| `build.ncl`, `prek.ncl`, `potentials.ncl`, etc. | Audit/reference mirrors of orchestrator jobs |
+| `release.ncl`, `ci_docs.ncl`, etc. | Live committed workflows via `gen-gha` |
 | `gen.sh` / `export-plan.sh` / `check-drift.sh` / `format.sh` | Tooling |
 
 ## Pins

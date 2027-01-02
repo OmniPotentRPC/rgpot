@@ -52,17 +52,17 @@ callback.
 
 *** Rust core (=rgpot-core/=)
 
-The crate owns the public C types.
+The crate defines the public C types.
 Every exported struct is =#[repr(C)]= and every exported function is
 =extern "C"=.
 
 - =rgpot_force_input_t= and =rgpot_force_out_t= :: the data exchange structs.
-  The input holds three borrowed DLPack tensors: positions, atomic numbers and
-  the box matrix.
-  The output holds a forces tensor that the callback allocates and the caller
+  The input contains three borrowed DLPack tensors: positions, atomic numbers
+  and the box matrix.
+  The output contains a forces tensor that the callback allocates and the caller
   frees with =rgpot_tensor_free=, plus the energy and the variance as plain
   doubles.
-  DLPack keeps the structs independent of the device that holds the data.
+  DLPack keeps the structs independent of the device storing the data.
 - =rgpot_status_t= :: the status codes
   =RGPOT_SUCCESS=, =RGPOT_INVALID_PARAMETER=, =RGPOT_INTERNAL_ERROR=, =RGPOT_RPC_ERROR=, =RGPOT_BUFFER_SIZE_ERROR=,
   =RGPOT_NO_JET=, =RGPOT_JET_BRANCH= and =RGPOT_JET_DOMAIN=.
@@ -114,8 +114,8 @@ The header is the contract between the Rust core and every C or C++ consumer.
 A change to the public API is made in the Rust source and the header is
 regenerated.
 
-The header holds the =#[repr(C)]= structs and enums, the function declarations,
-and the Rust doc comments as Doxygen comments.
+The header declares the =#[repr(C)]= structs and enums, the function
+declarations, and the Rust doc comments as Doxygen comments.
 =rgpot_fused_cache_t= and =rgpot_rpc_client_t= are opaque; =rgpot_potential_t=
 is a full struct.
 Declarations that need the =rpc= feature sit inside
@@ -129,9 +129,9 @@ place of status codes.
 - =errors.hpp= :: =rgpot::Error=, a
   =std::runtime_error=, and =rgpot::detail::check_status=.
   =check_status= reads =rgpot_last_error= and throws =rgpot::Error= with a
-  prefix that names the status category.
+  prefix naming the status category.
 - =types.hpp= :: =rgpot::InputSpec= wraps caller buffers in non-owning DLPack
-  tensors, and =rgpot::CalcResult= owns the forces tensor that a calculation
+  tensors, and =rgpot::CalcResult= manages the forces tensor that a calculation
   returns.
   The names differ from =rgpot::ForceInput= and =rgpot::ForceOut= in
   =ForceStructs.hpp=, so both sets can appear in one translation unit.

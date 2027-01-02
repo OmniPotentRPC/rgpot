@@ -3,7 +3,7 @@
 ## User options = rgpot `PotentialConfig` (Cap'n Proto)
 
 rgpot has **one** user-facing parameter carrier: `PotentialConfig` in
-`Potentials.capnp`, an extensible **union** of backend-specific option structs.
+`Potentials.capnp`, an extendable **union** of backend-specific option structs.
 `NWChemParams` is only the **nwchem arm**, not a separate config ecosystem.
 
 Same schema for RPC and in-process; add future arms without new TOML/JSON:

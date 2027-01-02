@@ -21,6 +21,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <numbers>
+#include <rgsafemath_exp.h>
+#include <rgsafemath_log.hpp>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -74,9 +76,9 @@ int elem(int z) {
 
 double zeta_of(double a, double c, double qref, double qmod) {
   if (qmod < 0.0) {
-    return std::exp(a);
+    return rgsafemath_exp_scalar(a);
   }
-  return std::exp(a * (1.0 - std::exp(c * (1.0 - qref / qmod))));
+  return rgsafemath_exp_scalar(a * (1.0 - rgsafemath_exp_scalar(c * (1.0 - qref / qmod))));
 }
 
 double dzeta_of(double a, double c, double qref, double qmod) {
@@ -84,7 +86,7 @@ double dzeta_of(double a, double c, double qref, double qmod) {
     return 0.0;
   }
   const double z = zeta_of(a, c, qref, qmod);
-  return -a * c * std::exp(c * (1.0 - qref / qmod)) * z * qref / (qmod * qmod);
+  return -a * c * rgsafemath_exp_scalar(c * (1.0 - qref / qmod)) * z * qref / (qmod * qmod);
 }
 
 double ref_c6(int za, int zb, int ia, int ib) {
@@ -109,7 +111,7 @@ void weights_of(int z, double cn, double q, Gw *g) {
     const int ng = kD4Ngw[iz * 7 + ir];
     for (int ig = 1; ig <= ng; ++ig) {
       const double wf = static_cast<double>(ig) * kWf;
-      const double gw = std::exp(-wf * (cn - cnref) * (cn - cnref));
+      const double gw = rgsafemath_exp_scalar(-wf * (cn - cnref) * (cn - cnref));
       norm += gw;
       dnorm += 2.0 * wf * (cnref - cn) * gw;
     }
@@ -134,7 +136,7 @@ void weights_of(int z, double cn, double q, Gw *g) {
     double expd = 0.0;
     for (int ig = 1; ig <= ng; ++ig) {
       const double wf = static_cast<double>(ig) * kWf;
-      const double gw = std::exp(-wf * (cn - cnref) * (cn - cnref));
+      const double gw = rgsafemath_exp_scalar(-wf * (cn - cnref) * (cn - cnref));
       expw += gw;
       expd += 2.0 * wf * (cnref - cn) * gw;
     }
@@ -182,7 +184,7 @@ void c6_of(const Gw &a, const Gw &b, int za, int zb, double *c6, double *dni, do
 
 double en_factor(int za, int zb) {
   const double d = std::abs(kD4En[elem(za)] - kD4En[elem(zb)]);
-  return kK4 * std::exp(-(d + kK5) * (d + kK5) / kK6);
+  return kK4 * rgsafemath_exp_scalar(-(d + kK5) * (d + kK5) / kK6);
 }
 
 double erf_count(double r, double rc) {
@@ -192,14 +194,18 @@ double erf_count(double r, double rc) {
 
 double erf_dcount(double r, double rc) {
   const double ex = kCnK * (r - rc) / rc;
-  return -(kCnK * std::exp(-ex * ex)) / (kSqrtPi * rc);
+  return -(kCnK * rgsafemath_exp_scalar(-ex * ex)) / (kSqrtPi * rc);
 }
 
 double log_cut(double cn) {
-  return std::log(1.0 + std::exp(kCnMax)) - std::log(1.0 + std::exp(kCnMax - cn));
+  return rgsafemath::log_table(1.0 + rgsafemath_exp_scalar(kCnMax)) -
+         rgsafemath::log_table(1.0 + rgsafemath_exp_scalar(kCnMax - cn));
 }
 
-double dlog_cut(double cn) { return std::exp(kCnMax) / (std::exp(kCnMax) + std::exp(cn)); }
+double dlog_cut(double cn) {
+  return rgsafemath_exp_scalar(kCnMax) /
+         (rgsafemath_exp_scalar(kCnMax) + rgsafemath_exp_scalar(cn));
+}
 
 struct Shell {
   std::vector<int> off;
@@ -484,7 +490,7 @@ struct Operator {
           const double bden = bmx[static_cast<std::size_t>(ix)] * bmy[static_cast<std::size_t>(iy)] *
                               bmz[static_cast<std::size_t>(iz)];
           recip_kernel[static_cast<std::size_t>(ix + kGrid * (iy + kGrid * iz))] =
-              fac * std::exp(-0.25 * g2 / (alpha * alpha)) / g2 / std::max(bden, 1e-30);
+              fac * rgsafemath_exp_scalar(-0.25 * g2 / (alpha * alpha)) / g2 / std::max(bden, 1e-30);
         }
       }
     }
@@ -798,7 +804,7 @@ double ewald_alpha(const CellGeom &cell) {
   const double vol = cell.volume / (kBohr * kBohr * kBohr);
   const double tol = 1.4901161193847656e-8;
   auto rec = [&](double alpha, double g) {
-    return 4.0 * kPi * std::exp(-0.25 * g * g / (alpha * alpha)) / (vol * g * g);
+    return 4.0 * kPi * rgsafemath_exp_scalar(-0.25 * g * g / (alpha * alpha)) / (vol * g * g);
   };
   auto dir = [&](double alpha, double r) { return std::erfc(alpha * r) / r; };
   auto diff = [&](double alpha) {
@@ -880,7 +886,7 @@ double ewald_pair(const double *ri, const double *rj, double gam, double alpha, 
         if (g2 < eps) {
           continue;
         }
-        const double w = 4.0 * kPi * std::exp(-0.25 * g2 / (alpha * alpha)) / (vol * g2);
+        const double w = 4.0 * kPi * rgsafemath_exp_scalar(-0.25 * g2 / (alpha * alpha)) / (vol * g2);
         acc += w * std::cos(gx * base[0] + gy * base[1] + gz * base[2]);
       }
     }
@@ -1376,7 +1382,7 @@ void d4_evaluate(const double *pos, const int *z, std::size_t n, const double *b
     const double vol = cell.volume / (kBohr * kBohr * kBohr);
     auto dradial = [](double c, double r) {
       const double arg = c * r;
-      return 2.0 * c * std::exp(-arg * arg) / (kSqrtPi * r) - std::erf(arg) / (r * r);
+      return 2.0 * c * rgsafemath_exp_scalar(-arg * arg) / (kSqrtPi * r) - std::erf(arg) / (r * r);
     };
     for (std::size_t i = 0; i < n; ++i) {
       for (std::size_t j = i; j < n; ++j) {
@@ -1416,7 +1422,7 @@ void d4_evaluate(const double *pos, const int *z, std::size_t n, const double *b
               if (g2 < eps) {
                 continue;
               }
-              const double w = 4.0 * kPi * std::exp(-0.25 * g2 / (alpha * alpha)) / (vol * g2);
+              const double w = 4.0 * kPi * rgsafemath_exp_scalar(-0.25 * g2 / (alpha * alpha)) / (vol * g2);
               const double s = -w * std::sin(gxv * base[0] + gyv * base[1] + gzv * base[2]);
               gx += s * gxv;
               gy += s * gyv;
@@ -1438,7 +1444,8 @@ void d4_evaluate(const double *pos, const int *z, std::size_t n, const double *b
     std::vector<double> eeq_w(n);
     for (std::size_t i = 0; i < n; ++i) {
       const double c = cn_eeq[i];
-      const double dx = kD4Kcn[elem(z[i])] * (0.5 * c + kReg) / std::pow(c + kReg, 1.5);
+      const double cr = c + kReg;
+      const double dx = kD4Kcn[elem(z[i])] * (0.5 * c + kReg) / (cr * std::sqrt(cr));
       eeq_w[i] = y[i] * dx;
     }
     cn_force(sh, z, n, std::min(kEeqCut, ewald_cut * to_b), false, true, cn_eeq_raw, eeq_w, grad.data());
@@ -1476,7 +1483,8 @@ void d4_evaluate(const double *pos, const int *z, std::size_t n, const double *b
     }
     for (std::size_t i = 0; i < n; ++i) {
       const double c = cn_eeq[i];
-      const double dx = kD4Kcn[elem(z[i])] * (0.5 * c + kReg) / std::pow(c + kReg, 1.5);
+      const double cr = c + kReg;
+      const double dx = kD4Kcn[elem(z[i])] * (0.5 * c + kReg) / (cr * std::sqrt(cr));
       dedcn[i] = y[i] * dx;
     }
     // Reuse dedcn as the EEQ-CN weight. cn_eeq_raw is the pre-log value.
@@ -1496,7 +1504,7 @@ void d4_evaluate(const double *pos, const int *z, std::size_t n, const double *b
         auto dtmp = [](double gamv, double r) {
           const double r2 = r * r;
           const double arg = gamv * gamv * r2;
-          return 2.0 * gamv * std::exp(-arg) / (kSqrtPi * r2) - std::erf(std::sqrt(arg)) / (r2 * r);
+          return 2.0 * gamv * rgsafemath_exp_scalar(-arg) / (kSqrtPi * r2) - std::erf(std::sqrt(arg)) / (r2 * r);
         };
         double d = dtmp(gam, a.r);
         if (op.periodic) {
