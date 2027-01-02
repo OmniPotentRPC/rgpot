@@ -376,19 +376,22 @@ fn checked_data<T>(
     } else {
         rgweave_ir::DlDataType::I32
     };
-    let view = rgweave_ir::DlTensorView::from_raw_parts(
-        t.data,
-        rgweave_ir::DlDevice {
-            device_type: rgweave_ir::DlDeviceType::Cpu,
-            device_id: t.device.device_id,
-        },
-        weave_dtype,
-        shape,
-        strides,
-        t.byte_offset,
-        None,
-        false,
-    );
+    // SAFETY: Caller upholds DLPack tensor pointer validity across this validation scope.
+    let view = unsafe {
+        rgweave_ir::DlTensorView::from_raw_parts(
+            t.data,
+            rgweave_ir::DlDevice {
+                device_type: rgweave_ir::DlDeviceType::Cpu,
+                device_id: t.device.device_id,
+            },
+            weave_dtype,
+            shape,
+            strides,
+            t.byte_offset,
+            None,
+            false,
+        )
+    };
     view.validate()
         .map_err(|e| format!("{label}: DLPack view invalid: {e}"))?;
     let count = view
@@ -399,7 +402,7 @@ fn checked_data<T>(
             "{label}: expected {expected_len} elements, got {count}"
         ));
     }
-    if !matches!(view.layout, rgweave_ir::LayoutKind::Contiguous) {
+    if !matches!(view.layout(), rgweave_ir::LayoutKind::Contiguous) {
         return Err(format!("{label}: tensor is not C-contiguous"));
     }
     let base = t.data.cast::<u8>();
