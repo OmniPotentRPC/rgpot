@@ -60,6 +60,7 @@
 //! The core types use DLPack tensors for device-agnostic data exchange.
 //! See [`tensor`] for helpers to create DLPack tensors from raw pointers.
 
+pub mod batch;
 pub mod c_api;
 pub mod ch5_2008;
 /// Process citation mask, banner, and BibTeX.

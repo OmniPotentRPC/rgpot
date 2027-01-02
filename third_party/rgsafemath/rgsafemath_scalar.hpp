@@ -38,6 +38,9 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#if defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 
 // Clang defines no macro for -fassociative-math or -freciprocal-math, so
 // functions that rely on their operations as written start with this. It ends
@@ -60,18 +63,50 @@
 namespace rgsafemath {
 
 namespace detail {
+// Clang in the MSVC driver mode defines __clang__ and not __GNUC__.
 static inline double round_barrier(double x) noexcept {
-#if defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__)) && defined(__SSE2__)
+#if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(__i386__)) && \
+    defined(__SSE2__)
     __asm__ volatile("" : "+x"(x));
     return x;
-#elif defined(__GNUC__) && defined(__aarch64__)
+#elif (defined(__GNUC__) || defined(__clang__)) && defined(__aarch64__)
     __asm__ volatile("" : "+w"(x));
     return x;
-#elif defined(__GNUC__)
+#elif defined(__GNUC__) || defined(__clang__)
     volatile double v = x;
     return v;
 #else
     return x;
+#endif
+}
+
+#if defined(__SSE2__)
+// Two numbers that no later operation fuses with.
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
+static inline __m128d round_barrier(__m128d x) noexcept {
+#if defined(__GNUC__) || defined(__clang__)
+    __asm__("" : "+x"(x));
+#endif
+    return x;
+}
+#endif
+
+// A product that rounds before any later sum. An x86 target without fused
+// instructions cannot contract, so there the value passes through and loops
+// still vectorize. AVX-512 has the instructions even under -mno-fma. The
+// macros are those of the file, so in a function with target("fma") the value
+// can still fuse. Code that has a barrier anyway takes round_barrier instead.
+template <class T>
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
+static inline T unfused(T x) noexcept {
+#if defined(__SSE2__) && !defined(__FMA__) && !defined(__FMA4__) && !defined(__AVX512F__)
+    return x;
+#else
+    return round_barrier(x);
 #endif
 }
 

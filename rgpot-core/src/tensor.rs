@@ -361,39 +361,51 @@ fn checked_data<T>(
     if t.shape.is_null() {
         return Err(format!("{label}: shape pointer is NULL"));
     }
+    if t.byte_offset > isize::MAX as u64 {
+        return Err(format!("{label}: byte_offset out of range"));
+    }
     let ndim = t.ndim as usize;
     let shape = unsafe { std::slice::from_raw_parts(t.shape, ndim) };
-    let mut count: usize = 1;
-    for &extent in shape {
-        let extent =
-            usize::try_from(extent).map_err(|_| format!("{label}: negative extent {extent}"))?;
-        count = count
-            .checked_mul(extent)
-            .ok_or_else(|| format!("{label}: element count overflows"))?;
-    }
+    let strides = if t.strides.is_null() {
+        None
+    } else {
+        Some(unsafe { std::slice::from_raw_parts(t.strides, ndim) })
+    };
+    let weave_dtype = if dtype == dtype_f64() {
+        rgweave_ir::DlDataType::F64
+    } else {
+        rgweave_ir::DlDataType::I32
+    };
+    let view = rgweave_ir::DlTensorView::from_raw_parts(
+        t.data,
+        rgweave_ir::DlDevice {
+            device_type: rgweave_ir::DlDeviceType::Cpu,
+            device_id: t.device.device_id,
+        },
+        weave_dtype,
+        shape,
+        strides,
+        t.byte_offset,
+        None,
+        false,
+    );
+    view.validate()
+        .map_err(|e| format!("{label}: DLPack view invalid: {e}"))?;
+    let count = view
+        .element_count()
+        .map_err(|e| format!("{label}: element count invalid: {e}"))?;
     if count != expected_len {
         return Err(format!(
             "{label}: expected {expected_len} elements, got {count}"
         ));
     }
-    if !t.strides.is_null() {
-        let strides = unsafe { std::slice::from_raw_parts(t.strides, ndim) };
-        let contiguous = if ndim == 1 {
-            strides[0] == 1 || shape[0] <= 1
-        } else {
-            (strides[1] == 1 || shape[1] <= 1) && (strides[0] == shape[1] || shape[0] <= 1)
-        };
-        if !contiguous {
-            return Err(format!("{label}: tensor is not C-contiguous"));
-        }
+    if !matches!(view.layout, rgweave_ir::LayoutKind::Contiguous) {
+        return Err(format!("{label}: tensor is not C-contiguous"));
     }
     let base = t.data.cast::<u8>();
-    if t.byte_offset > isize::MAX as u64 {
-        return Err(format!("{label}: byte_offset out of range"));
-    }
     let ptr = unsafe { base.add(t.byte_offset as usize) }.cast::<T>();
     let align = std::mem::align_of::<T>();
-    if !(ptr as usize).is_multiple_of(align) {
+    if (ptr as usize) % align != 0 {
         return Err(format!("{label}: data is not {align}-byte aligned"));
     }
     Ok(ptr)

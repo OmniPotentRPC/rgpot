@@ -15,6 +15,8 @@ pub enum RgpotError {
     EamTable(EamTableError),
     /// An argument is currently unsupported by this constructor.
     Unsupported(String),
+    /// A ragged batching, coalescing, or adaptive reduction error occurred.
+    Batch(String),
 }
 
 impl fmt::Display for RgpotError {
@@ -22,6 +24,7 @@ impl fmt::Display for RgpotError {
         match self {
             Self::EamTable(why) => write!(f, "{why}"),
             Self::Unsupported(why) => write!(f, "{why}"),
+            Self::Batch(why) => write!(f, "{why}"),
         }
     }
 }
